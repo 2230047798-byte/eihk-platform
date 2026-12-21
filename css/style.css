@@ -168,7 +168,7 @@ p { margin: 0 0 .8em; }
 
 /* ---------- 三维课堂 ---------- */
 .viewer { background: var(--stage); border-radius: var(--radius); overflow: hidden; border: 1px solid #2A333E; }
-.viewer-stage { position: relative; width: 100%; height: 380px; background: radial-gradient(ellipse at 50% 38%, #232D38 0%, #101418 70%); }
+.viewer-stage { position: relative; width: 100%; height: 380px; background: radial-gradient(ellipse at 50% 38%, #3a4550 0%, #2b333d 70%); }
 .viewer-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .viewer-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #C7D2CE; font-size: 14px; background: var(--stage); }
 .viewer-loading .bar { width: 200px; height: 5px; background: #2A333E; border-radius: 99px; overflow: hidden; }

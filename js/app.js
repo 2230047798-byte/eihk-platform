@@ -9,6 +9,7 @@ const app = document.getElementById('app');
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtAt = (iso) => { try { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } catch (e) { return ''; } };
 const VIDEO_BASE = () => (((window.CLOUD_CONFIG && window.CLOUD_CONFIG.videoCdn) || D.meta.videoCdn || '').replace(/\/$/, ''));
 const videoUrl = (p) => VIDEO_BASE() ? VIDEO_BASE() + '/' + p.replace(/^assets\/videos\//, '') : p;
 const fmtTime = (sec) => { sec = Math.round(sec); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
@@ -104,7 +105,7 @@ const I18N = {
     chatUI: '聊天界面', chatShotNote: '下载 {name} 后打开，就是这样的对话界面（截图来自官方应用页 / 产品实拍）。',
     backToCards: '← 返回全部卡片', noChatFallback: '该模型没有面向用户的聊天软件，所以没有聊天界面截图。', aiCardIconAlt: '图标',
     industryPoints: '行业要点', industryArticle: '行业要点文章', backToAi: '← 返回 AI 大模型', industryArticles: '行业文章',
-    newsSub: '具身智能与人形机器人行业动态。本页为静态快照（{date}），接通 Supabase 后由定时任务每小时自动更新。',
+    newsSub: '具身智能与人形机器人行业动态。本页为静态快照（{date}），云端接通时会每小时自动更新。',
     newsSynced: '具身智能与人形机器人行业动态。已同步云端最新新闻（每小时自动更新），共 {n} 条。',
     newsDetail: '详情', newsSnapshotNote: '本页为静态快照，只含标题与摘要；全文请到原网站阅读。',
     readFull: '去{source}阅读全文 ↗', sourceFallback: '原文', backToNews: '← 返回新闻列表',
@@ -118,9 +119,9 @@ const I18N = {
     localData: '学习数据（本机）', exportLabel: '导出学习数据', exportDesc: '把本机保存的进度、收藏与测验成绩导出为 JSON 文件。', exportJson: '导出 JSON',
     clearLabel: '清除学习记录', clearDesc: '删除本机保存的全部进度、收藏与测验成绩，不可恢复。', clearBtn: '清除',
     about: '关于本站',
-    about1: '具身智能人形机器人知识平台 · 公开静态版（部署第 1 步）。纯静态文件，可部署到 Cloudflare Pages 等静态托管。',
-    about2: '第 2 步路线图：Supabase 账号登录与邮箱验证、学习进度与收藏云端同步、评论同步、科技新闻每小时自动抓取、视频迁移到 R2 对象存储。',
-    about3: '已知缺口：约 22 款机器人档案暂缺（本地只有 31 款人形机器人 + 10 款机械臂）、机器人多图画廊暂缺、24 张 AI 模型官方图标暂缺（现用中性字母标识）、8 门课的 6 步原理专属配图暂缺（现用爆炸图）、夹爪 v3 专属文案待同步。',
+    about1: '具身智能人形机器人知识平台 · 已上线：账号登录与邮箱验证、学习进度与收藏云端同步、评论同步、科技新闻每小时自动更新。前端在 Cloudflare Pages，账号与数据在 Supabase。',
+    about2: '部署说明：两门超大视频已压缩到 Pages 限制内，直接由 Pages 提供，无需对象存储。',
+    about3: '已知缺口：约 22 款机器人档案暂缺（现有 30 款人形机器人 + 10 款机械臂）、机器人多图画廊暂缺、24 张 AI 模型官方图标暂缺（现用中性字母标识）、8 门课的 6 步原理专属配图暂缺（现用爆炸图）、夹爪 v3 专属文案待同步。',
     langSwitched: '已切换界面语言，内容保持中文。', exported: '已导出学习数据 JSON。', confirmClear: '确定清除本机全部学习记录吗？', cleared: '已清除本机学习记录。',
     accountOfflineSub: '账号系统在接通 Supabase 后开放。', loginNotOpen: '暂未开放登录',
     accountOffline1: '本站还没有填入 Supabase 配置（js/cloud-config.js），所以现在还不能注册或登录。这里不做假登录界面，也不编造账号。',
@@ -221,7 +222,7 @@ const I18N = {
     chatUI: 'Chat interface', chatShotNote: 'This is what you see after downloading {name} and opening it (screenshot from the official app page / product shots).',
     backToCards: '← Back to all cards', noChatFallback: 'This model has no consumer chat app, so there is no chat screenshot.', aiCardIconAlt: 'icon',
     industryPoints: 'Industry briefings', industryArticle: 'Industry briefing', backToAi: '← Back to AI models', industryArticles: 'Industry articles',
-    newsSub: 'Embodied intelligence and humanoid robot industry news. This page is a static snapshot ({date}); once Supabase is connected, an hourly job keeps it fresh.',
+    newsSub: 'Embodied intelligence and humanoid robot industry news. This page is a static snapshot ({date}); when the cloud is connected, an hourly job keeps it fresh.',
     newsSynced: 'Embodied intelligence and humanoid robot industry news. Synced with the cloud (updated hourly) — {n} stories.',
     newsDetail: 'Story', newsSnapshotNote: 'This is a static snapshot with title and summary only — read the full story on the source site.',
     readFull: 'Read the full story at {source} ↗', sourceFallback: 'the source', backToNews: '← Back to news',
@@ -235,9 +236,9 @@ const I18N = {
     localData: 'Learning data (this device)', exportLabel: 'Export learning data', exportDesc: 'Save the progress, favorites and quiz scores stored in this browser as a JSON file.', exportJson: 'Export JSON',
     clearLabel: 'Clear learning history', clearDesc: 'Delete all progress, favorites and quiz scores saved in this browser. This cannot be undone.', clearBtn: 'Clear',
     about: 'About this site',
-    about1: 'Embodied Intelligence Humanoid Robot Knowledge Platform · Public static edition (deployment step 1). Pure static files, deployable to Cloudflare Pages and other static hosts.',
-    about2: 'Step 2 roadmap: Supabase accounts with email verification, cloud sync for progress and favorites, comment sync, hourly news fetching, and videos moved to R2 object storage.',
-    about3: 'Known gaps: about 22 robot profiles still missing (31 humanoids + 10 arms on hand), multi-image robot galleries missing, official icons missing for 24 AI models (neutral letter marks used instead), dedicated step illustrations missing for 8 courses (exploded views used instead), and gripper v3 copy still to sync.',
+    about1: 'Embodied Intelligence Humanoid Robot Knowledge Platform · Live: accounts with email verification, cloud sync for progress and favorites, comment sync, and hourly news updates. Frontend on Cloudflare Pages, accounts and data on Supabase.',
+    about2: 'Deployment: the two oversized lesson videos were compressed to fit Pages and stream directly, so no object storage is needed.',
+    about3: 'Known gaps: about 22 robot profiles still missing (30 humanoids + 10 arms on hand), multi-image robot galleries missing, official icons missing for 24 AI models (neutral letter marks used instead), dedicated step illustrations missing for 8 courses (exploded views used instead), and gripper v3 copy still to sync.',
     langSwitched: 'Language switched. Content stays in Chinese.', exported: 'Learning data exported as JSON.', confirmClear: 'Clear all learning history saved in this browser?', cleared: 'Learning history cleared.',
     accountOfflineSub: 'Accounts open once Supabase is connected.', loginNotOpen: 'Sign-in is not open yet',
     accountOffline1: 'No Supabase configuration has been added yet (js/cloud-config.js), so sign-up and sign-in are not available. There is no fake login screen here, and no accounts are made up.',
@@ -714,7 +715,6 @@ async function renderComments(c, box) {
   const me = cloud.user;
   const isAdmin = profile && profile.is_admin;
   const canDelete = (cm) => me && (cm.user_id === me.id || isAdmin);
-  const fmtAt = (iso) => { try { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } catch (e) { return ''; } };
   box.innerHTML = `
     <div class="comment-list">
       ${list.length ? list.map(cm => `<div class="comment-item" data-cid="${esc(cm.id)}">
@@ -1007,7 +1007,7 @@ function viewNews() {
   const items = D.news;
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('news')}</div>
-      <h1>${t('news')}</h1><p class="sub" id="news-sub">${tf('newsSub', { date: esc(D.newsGenerated) })}</p></div>
+      <h1>${t('news')}</h1><p class="sub" id="news-sub">${tf('newsSub', { date: esc(fmtAt(D.newsGenerated) || D.newsGenerated) })}</p></div>
     <div class="news-list">${items.map(newsItemHtml).join('')}</div>
   </div>`;
   // 已接通时从云端拉最新新闻（云端在前、静态快照去重补后），失败则保留快照

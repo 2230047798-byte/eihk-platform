@@ -232,6 +232,13 @@ export class Viewer {
     if (this.modelRoot) this.scene.remove(this.modelRoot);
     this.modelRoot = scene;
     this.scene.add(scene);
+    // 每个 mesh 独占一份材质：GLB 里多个零件共用同一份材质（行星减速器 13 种材质对应 103 个零件），
+    // 高亮是改材质的 emissive，不克隆的话点一个零件会把共用材质的所有零件一起点亮。
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      if (Array.isArray(o.material)) o.material = o.material.map((m) => m.clone());
+      else o.material = o.material.clone();
+    });
     // 环境反光别太强：白塑料模型会曝掉，黑金属又需要反光，0.6 是折中
     scene.traverse((o) => {
       if (o.isMesh && o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.6;

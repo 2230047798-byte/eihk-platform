@@ -24,3 +24,25 @@
 - 透明底图片（PM01、ET1、KUAVO 3.0、NEO、H2）在白底卡片上显示正常。
 - 原图已备份在 `/tmp/robots-orig-backup/`（不在网站目录内）。
 - 其余 21 张（智元灵犀 X2 / 远征 A2、Agility Digit / Digit 5、波士顿 Atlas、众擎 SE01 / T800、傅利叶 GR-2、银河 G1、乐聚 4Pro / 5、魔法原子小麦、Roban 2、星动 STAR1、Sanctuary Phoenix、特斯拉 Optimus、Titan O1、优必选 Walker S2、宇树 G1 / H1、小鹏 IRON）本身就是全身照，未动。
+
+## 2026-12-21 第二批：白底统一
+
+用户要求机器人卡片图风格统一、全部白底。把上面“本身就是全身照”里背景不是纯白的 6 张换成白底全身图，Figure 02 顺手换了高清版，夸父五代裁成单台双足版。
+
+| 文件 | 型号 | 原图问题 | 新图来源 |
+|---|---|---|---|
+| `boston-atlas.webp` | 波士顿动力 Atlas（电动版） | 实验室实拍，黄围栏 + 蓝光背景 | https://adoptarobot.com/wp-content/uploads/2026/06/robot-atlas-boston-dynamics-3.png（电动版 Atlas 全身，透明底，1500×1500，压成 1000×1000 webp，90KB） |
+| `fourier-gr2.jpg` | 傅利叶 GR-2 | 深色背景 | https://softwareplanetgroup.co.uk/wp-content/uploads/2025/11/Fourier-Intelligence-–-GR-2.png（官方渲染图，白底全身，1024×1024，透明底压白存 JPG，62KB） |
+| `agility-digit.jpg` | Agility Digit 4 | 仓库照片背景 | https://www.freethink.com/wp-content/uploads/2024/04/Agility-Robotics-Digit.png（白底全身正视图，900×1255，79KB） |
+| `agility-digit5.jpg` | Agility Digit 5 | 照片背景 | https://techcrunch.com/wp-content/uploads/2026/11/Agility_Digit5_01.png（TechCrunch 官方新闻配图，三分之二正面全身；原图浅灰渐变底，用边缘梯度泛洪法洗成纯白，780×1300，104KB。注意：不要用 Digit 4 的图冒充 Digit 5，两代外观不同） |
+| `xpeng-iron.jpg` | 小鹏 Iron | 活动现场照片背景 | https://cdn.roboatlas.ai/media/products/xpeng-iron/primary/79a5c9d43a25053453ad01f537a6f1fa69bc6860305a4656a8c5cb09670fcbfd.webp（官方渲染图，白底全身，840×840，38KB；手托下巴的官方造型） |
+| `agibot-lingxi-x2.png` | 智元灵犀 X2 | 浅灰背景，且原文件 2.8MB | https://robodirectory.huskynarr.de/images/humanoid/agibot-lingxi-x2.webp（白底全身，黑头白身黄手/黄脚，451×654，165KB） |
+| `figure-02.webp` | Figure 02 | 已是全身白底，但只有 379px 宽 | https://ynbhdahfkqziymbofjvo.supabase.co/storage/v1/object/public/robot-assets/figure-ai-figure-02/cleaned-1783999263952.png（同款全身白底高清版，1536×1024，压成 1024×683 webp，19KB） |
+| `kuavo-5.png` | 乐聚 夸父五代 Kuavo-5 | 一张图并排两台机器人（双足版 + 轮式 5-W） | 未换图：原图裁剪，只留左边双足版（285×680，115KB） |
+
+## 说明（第二批）
+
+- 全部新图都是对应型号的真实产品照片/官方渲染图，没有 AI 生成图，也没有拿别型号冒充。换完后已逐张看过：每张都是对应型号、全身、白底。
+- Digit 5 的浅灰底处理：先试了普通泛洪（把机器人银白部件也吃掉了，作废），后用 GrabCut（留了一大圈灰色光晕，作废），最后用“边缘梯度最小代价泛洪”（Sobel 梯度做路障，阈值 20）洗成纯白，机器人本体完整。
+- 原图已备份在 `/tmp/robots-orig-backup/`（与第一批同一位置，不在网站目录内）。
+- 没动 `kuavo-4pro.png`（已核对乐聚官方 4Pro 图库，那张就是真正的 4Pro）；`kuavo-3.png` 条目已下掉，文件未动。

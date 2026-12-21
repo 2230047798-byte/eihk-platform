@@ -14,6 +14,7 @@ export class Viewer {
     this.explodeFactor = 0;
     this.units = [];       // {obj, base, dir}
     this.graspPivots = []; // {pivot, axis, angle}
+    this.graspTendons = []; // 通长腱绳：抓握时藏起来（刚性转不动，会变成斜插的棍子）
     this.selected = null;
     this.disposed = false;
     this._buildStage();
@@ -26,7 +27,7 @@ export class Viewer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.toneMappingExposure = 1.15;
     stage.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -41,18 +42,18 @@ export class Viewer {
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
     // 灯光：主光 + 补光 + 顶光 + 环境光，黑色金属也要看得清轮廓和细节
-    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x2a3138, 1.6);
+    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x2a3138, 1.2);
     this.scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xffffff, 3.2);
+    const key = new THREE.DirectionalLight(0xffffff, 2.6);
     key.position.set(0.5, 0.8, 0.6);
     this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0xcfe8ff, 1.5);
+    const fill = new THREE.DirectionalLight(0xcfe8ff, 1.2);
     fill.position.set(-0.6, 0.2, -0.4);
     this.scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffffff, 1.4);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.1);
     rim.position.set(0, -0.5, -0.8);
     this.scene.add(rim);
-    const top = new THREE.DirectionalLight(0xfff2dd, 1.2);
+    const top = new THREE.DirectionalLight(0xfff2dd, 0.9);
     top.position.set(0, 1, 0.2);
     this.scene.add(top);
 
@@ -149,6 +150,10 @@ export class Viewer {
     if (this.modelRoot) this.scene.remove(this.modelRoot);
     this.modelRoot = scene;
     this.scene.add(scene);
+    // 环境反光别太强：白塑料模型会曝掉，黑金属又需要反光，0.6 是折中
+    scene.traverse((o) => {
+      if (o.isMesh && o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.6;
+    });
 
     // 归一化：居中 + 缩放到统一尺寸
     const box = new THREE.Box3().setFromObject(scene);
@@ -293,15 +298,16 @@ export class Viewer {
     const C = this.modelCenter; // 模型包围盒中心（模型坐标）
     const toModel = (v) => v.clone().add(C);
     const fingers = [
-      { name: '食指', segs: ['食指近节指骨', '食指中节指骨', '食指远节指骨'], extra: ['食指指尖盖', '指尖触觉传感器（食指）'] },
-      { name: '中指', segs: ['中指近节指骨', '中指中节指骨', '中指远节指骨'], extra: ['中指指尖盖', '指尖触觉传感器（中指）'] },
-      { name: '无名指', segs: ['无名指近节指骨', '无名指中节指骨', '无名指远节指骨'], extra: ['无名指指尖盖', '指尖触觉传感器（无名指）'] },
-      { name: '小指', segs: ['小指近节指骨', '小指中节指骨', '小指远节指骨'], extra: ['小指指尖盖', '指尖触觉传感器（小指）'] },
-      { name: '拇指', segs: ['拇指近节指骨', '拇指远节指骨'], extra: ['指尖触觉传感器（拇指）'] },
+      { name: '食指', segs: ['食指近节指骨', '食指中节指骨', '食指远节指骨'] },
+      { name: '中指', segs: ['中指近节指骨', '中指中节指骨', '中指远节指骨'] },
+      { name: '无名指', segs: ['无名指近节指骨', '无名指中节指骨', '无名指远节指骨'] },
+      { name: '小指', segs: ['小指近节指骨', '小指中节指骨', '小指远节指骨'] },
+      { name: '拇指', segs: ['拇指近节指骨', '拇指远节指骨'] },
     ];
     const byName = {};
     scene.traverse((o) => { if (o.name) byName[o.name] = o; });
-    const maxAngles = [0.55, 0.75, 0.9]; // 近 / 中 / 远节最大卷曲角（弧度）
+    const maxAngles = [1.5, 1.8, 1.2]; // 近 / 中 / 远节最大卷曲角（弧度）——要握成拳，指尖得扣到掌心：真人握拳三节合计约 260°，之前 [0.55, 0.75, 0.9] 只卷一半，成不了拳
+    const thumbAngles = [1.1, 1.4]; // 拇指两节：横过掌心压住四指即可，太大反而穿进手指
     for (const f of fingers) {
       const meshes = f.segs.map(n => byName[n]).filter(Boolean);
       if (meshes.length < 2) continue;
@@ -315,6 +321,7 @@ export class Viewer {
       const axis = new THREE.Vector3().crossVectors(dir, PALM_NORMAL).normalize();
       let parent = scene;
       let parentBase = new THREE.Vector3(0, 0, 0);
+      const pivots = []; // { pivot, base }，供手指外壳/腱绳等附件挂靠
       meshes.forEach((mesh, i) => {
         const b = new THREE.Box3().setFromObject(mesh);
         const min = toModel(b.min), ctr = toModel(b.getCenter(new THREE.Vector3()));
@@ -329,19 +336,34 @@ export class Viewer {
         // 把 mesh 移进 pivot：保持世界位置不变
         mesh.position.copy(new THREE.Vector3(0, 0, 0).sub(base));
         pivot.add(mesh);
-        const angle = maxAngles[i] || 0.7;
+        const angles = f.name === '拇指' ? thumbAngles : maxAngles;
+      const angle = angles[i] || 0.7;
         this.graspPivots.push({ pivot, axis: axis.clone(), angle });
+        pivots.push({ pivot, base });
         parent = pivot;
         parentBase = base;
       });
-      // 指尖盖 / 触觉传感器跟随最远节
-      for (const n of f.extra) {
-        const extra = byName[n];
-        if (!extra) continue;
-        const lastBase = parentBase;
-        extra.position.copy(new THREE.Vector3(0, 0, 0).sub(lastBase));
-        parent.add(extra);
+      // 手指上的附件也要跟着卷，不然骨头卷了、外壳和腱绳还直挺挺留在原地，
+      // 从正面看手指就像没动（之前“握不成拳”就是这个原因）：
+      // 外壳挂近节枢轴（跟掌指关节走），触觉传感器挂中节，指尖盖和腱绳固定座挂远节。
+      // 腱绳是根通长细杆（从掌心一直到指尖），刚性转不动——卷起来会变成一根斜插的棍子，
+      // 所以不挂枢轴，抓握时藏起来（真手的腱绳藏在指肚里，本来也看不见）。
+      const extras = [
+        { name: `手指外壳（${f.name}）`, pivot: 0 },
+        { name: `指尖触觉传感器（${f.name}）`, pivot: 1 },
+        { name: `${f.name}指尖盖`, pivot: 2 },
+        { name: `腱绳固定座（${f.name}）`, pivot: 2 },
+      ];
+      for (const ex of extras) {
+        const mesh = byName[ex.name];
+        if (!mesh) continue;
+        const target = pivots[Math.min(ex.pivot, pivots.length - 1)];
+        if (!target) continue;
+        mesh.position.copy(new THREE.Vector3(0, 0, 0).sub(target.base));
+        target.pivot.add(mesh);
       }
+      const tendon = byName[`屈肌腱绳（${f.name}）`];
+      if (tendon) this.graspTendons.push(tendon);
     }
   }
 
@@ -349,6 +371,8 @@ export class Viewer {
     for (const g of this.graspPivots) {
       g.pivot.quaternion.setFromAxisAngle(g.axis, g.angle * v);
     }
+    // 腱绳是通长细杆，卷起来没法跟着弯，抓握一开始就藏起来（它在真手里藏在指肚内侧）
+    for (const t of this.graspTendons) t.visible = v < 0.02;
   }
 
   _fitStage() { this._resize(); }

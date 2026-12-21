@@ -4,6 +4,9 @@
 // 本模块不打印任何 console.error，避免污染验证；失败一律静默返回本地结果。
 
 const cfg = () => (window.CLOUD_CONFIG || {});
+// 界面语言：app.js 把 store 挂在 window.__store 上；cloud.js 的错误文案按它返回中/英文
+const isEn = () => Boolean(window.__store && window.__store.lang === 'en');
+const L = (zh, en) => (isEn() ? en : zh);
 export const cloudEnabled = () => Boolean(cfg().supabaseUrl && cfg().supabaseAnonKey && window.supabase);
 
 let client = null;
@@ -71,7 +74,7 @@ export const cloud = {
   // ---------- 账号 ----------
   async signUp(email, password, displayName, captchaToken) {
     const sb = getClient();
-    if (!sb) return { error: '未配置 Supabase' };
+    if (!sb) return { error: L('未配置 Supabase', 'Supabase is not configured') };
     const opts = { data: { display_name: displayName || '' }, emailRedirectTo: location.origin + '/' };
     if (captchaToken) opts.captchaToken = captchaToken;
     const { data, error } = await sb.auth.signUp({ email, password, options: opts });
@@ -83,7 +86,7 @@ export const cloud = {
 
   async signIn(email, password, captchaToken) {
     const sb = getClient();
-    if (!sb) return { error: '未配置 Supabase' };
+    if (!sb) return { error: L('未配置 Supabase', 'Supabase is not configured') };
     const opts = {};
     if (captchaToken) opts.captchaToken = captchaToken;
     const { data, error } = await sb.auth.signInWithPassword({ email, password, options: opts });
@@ -101,7 +104,7 @@ export const cloud = {
 
   async resetPassword(email) {
     const sb = getClient();
-    if (!sb) return { error: '未配置 Supabase' };
+    if (!sb) return { error: L('未配置 Supabase', 'Supabase is not configured') };
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' });
     if (error) return { error: error.message };
     return { ok: true };
@@ -118,7 +121,7 @@ export const cloud = {
 
   async updateProfile(fields) {
     const sb = getClient();
-    if (!sb || !user) return { error: '未登录' };
+    if (!sb || !user) return { error: L('未登录', 'Not signed in') };
     const row = { id: user.id, ...fields };
     const { error } = await sb.from('profiles').upsert(row, { onConflict: 'id' });
     if (error) return { error: error.message };
@@ -215,10 +218,10 @@ export const cloud = {
 
   async postComment(lessonId, body) {
     const sb = getClient();
-    if (!sb || !user) return { error: '请先登录' };
+    if (!sb || !user) return { error: L('请先登录', 'Please sign in first') };
     const text = String(body || '').trim();
-    if (!text) return { error: '评论内容不能为空' };
-    if (text.length > 2000) return { error: '评论不能超过 2000 字' };
+    if (!text) return { error: L('评论内容不能为空', 'Comment cannot be empty') };
+    if (text.length > 2000) return { error: L('评论不能超过 2000 字', 'Comments are limited to 2000 characters') };
     const { error } = await sb.from('comments').insert({
       lesson_id: lessonId, user_id: user.id, author_name: shortName(user), body: text
     });
@@ -228,7 +231,7 @@ export const cloud = {
 
   async deleteComment(id) {
     const sb = getClient();
-    if (!sb || !user) return { error: '请先登录' };
+    if (!sb || !user) return { error: L('请先登录', 'Please sign in first') };
     const { error } = await sb.from('comments').update({ is_deleted: true }).eq('id', id);
     if (error) return { error: error.message };
     return { ok: true };

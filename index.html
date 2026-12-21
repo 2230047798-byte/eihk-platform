@@ -35,21 +35,21 @@
   <button class="menu-btn" id="menu-btn" aria-label="打开菜单" aria-expanded="false">☰</button>
 </header>
 <nav class="mobile-nav" id="mobile-nav" aria-label="移动端导航">
-  <a href="#/">首页</a>
-  <a href="#/courses">课程库</a>
-  <a href="#/news">科技新闻</a>
-  <a href="#/learning">我的学习</a>
-  <a href="#/settings">设置</a>
-  <a href="#/account">我的账号</a>
+  <a href="#/" data-nav="home">首页</a>
+  <a href="#/courses" data-nav="courses">课程库</a>
+  <a href="#/news" data-nav="news">科技新闻</a>
+  <a href="#/learning" data-nav="learning">我的学习</a>
+  <a href="#/settings" data-nav="settings">设置</a>
+  <a href="#/account" data-nav="account">我的账号</a>
 </nav>
 
 <main id="app" aria-live="polite"></main>
 
 <footer class="footer">
   <div class="footer-inner">
-    <p><strong>具身智能人形机器人知识平台</strong> · 让普通人和行业人都能实时、全面地了解具身智能。</p>
-    <p class="footer-note">本站为公开静态版。未登录时学习进度与收藏只保存在本机浏览器；登录后可同步到云端。部分课程内容为通用示意模型，不针对具体产品型号。</p>
-    <p class="footer-links"><a href="#/settings">设置</a> · <a href="#/account">我的账号</a> · <a href="#/news">科技新闻</a></p>
+    <p><strong>具身智能人形机器人知识平台</strong> <span data-i18n="footerTagline">· 让普通人和行业人都能实时、全面地了解具身智能。</span></p>
+    <p class="footer-note" data-i18n="footerNote">本站为公开静态版。未登录时学习进度与收藏只保存在本机浏览器；登录后可同步到云端。部分课程内容为通用示意模型，不针对具体产品型号。</p>
+    <p class="footer-links"><a href="#/settings" data-nav="settings">设置</a> · <a href="#/account" data-nav="account">我的账号</a> · <a href="#/news" data-nav="news">科技新闻</a></p>
   </div>
 </footer>
 

@@ -1,6 +1,6 @@
 // 具身智能人形机器人知识平台 · 云端能力（Supabase）
 // 未配置（cloud-config.js 为空）或 CDN 加载失败时，全部函数静默走本地模式，
-// 网站照常可用：进度/收藏只保存在本机，评论与新闻用静态快照。
+// 网站照常可用：进度/收藏只保存在本机，评论与新闻用本地快照。
 // 本模块不打印任何 console.error，避免污染验证；失败一律静默返回本地结果。
 
 const cfg = () => (window.CLOUD_CONFIG || {});
@@ -237,20 +237,21 @@ export const cloud = {
     return { ok: true };
   },
 
-  // ---------- 新闻（云端优先，静态快照兜底） ----------
+  // ---------- 新闻（云端优先，本地快照兜底） ----------
   async loadNews(limit = 60) {
     const sb = getClient();
     if (!sb) return null;
     try {
       const { data } = await sb.from('news')
-        .select('id,title,summary,url,source_name,category,published_at')
+        .select('id,title,summary,url,source_name,category,published_at,image_url')
         .order('published_at', { ascending: false, nullsFirst: false })
         .limit(limit);
       if (!data || !data.length) return null;
       return data.map(n => ({
         id: String(n.id), title: n.title, summary: n.summary || '',
         url: n.url, source: n.source_name || '', category: n.category || '科技新闻',
-        published: n.published_at ? String(n.published_at).slice(0, 10) : ''
+        published: n.published_at ? String(n.published_at).slice(0, 10) : '',
+        image_url: n.image_url || ''
       }));
     } catch (e) { return null; }
   }

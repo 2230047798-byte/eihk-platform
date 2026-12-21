@@ -1,4 +1,4 @@
-// 具身智能人形机器人知识平台 · 公开静态版 SPA
+// 具身智能人形机器人知识平台 · 公开版 SPA
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
 import { Viewer } from './viewer.js';
@@ -35,17 +35,16 @@ const unmarkDone = (id) => { delete store.done[id]; saveStore(); };
 const I18N = {
   zh: {
     home: '首页', courses: '课程库', robots: '认识机器人', ai: '了解 AI 大模型', news: '科技新闻', learning: '我的学习', settings: '设置', account: '我的账号',
-    searchPh: '搜课程、机器人、大模型…', searchAria: '搜索', openMenu: '打开菜单', navAria: '主导航', mobileNavAria: '移动端导航', emailPh: '例如 2230047798@qq.com', start: '开始学习', next: '下一课', markDone: '标记已学完', unmark: '取消已学完',
+    searchPh: '搜课程、机器人、大模型…', searchAria: '搜索', openMenu: '打开菜单', navAria: '主导航', mobileNavAria: '移动端导航', emailPh: '例如 robot@example.com', start: '开始学习', next: '下一课', markDone: '标记已学完', unmark: '取消已学完',
     fav: '收藏', favd: '已收藏', favThis: '收藏这款', favdThis: '♥ 已收藏', allCourses: '全部课程', back: '返回',
     enterModule: '进入模块 →', noQuiz: '本课暂无练习题。', qNum: '第 {n} 题', explain: '解析：', quizSubmit: '提交判分', quizRetry: '重新作答',
     quizScore: '答对 {score} / {total} 题。', quizScoreAll: '全部答对，本节已掌握。', quizScoreRetry: '可以修改答案后再次提交，或点“重新作答”。',
     bestScore: '最佳成绩：{score} / {total} 题', videoHint: '点播播放 · 章节可跳转 · 视频较大时请耐心等待加载',
     heroL1: '机器人，', heroL2: '拆开来看。', seeRobots: '看看机器人档案', fourModules: '四大模块 · 并行', todayQuiz: '今日一题', goCourses: '去课程库 →',
     dailyQuiz: '每天一题 · {from}', dailyQuizFrom: '出自「{from}」课后练习 · 每天换一题',
-    teardownTitle: '拆解课程', reducersTitle: '三大减速器统一拆解',
-    reducersDesc: '谐波、行星、RV 一次讲透：速比、齿数、输出方向与选型，一张表看懂。',
-    reducersDesc2: '谐波、行星、RV 一次讲透：速比、齿数、输出方向与选型，一张表看懂；RV 完整课程也已上线。',
-    enterReducers: '进入统一模块 →', publicNote: '公开静态版说明：',
+    teardownTitle: '拆解课程', jointModuleTitle: '关节模组',
+    jointModuleDesc: '行星、谐波、RV 三种减速器：课程拆解加统一对比，速比、齿数、输出方向一次看懂。',
+    otherTeardownTitle: '其他拆解课程', publicNote: '本站说明：',
     coursesSub: '四大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案和 AI 大模型帮你把行业拼完整。',
     teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集',
     dcArticleTitle: '数据采集方法总览', dcArticleDesc: '有本体采集与无本体采集，五种方法、一张总表、常见误区。',
@@ -62,10 +61,10 @@ const I18N = {
     viewerHintShort: '左键拖动旋转 · 右键/中键拖动平移 · 滚轮缩放 · 点击零件查看名称',
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
+    gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
     seeInModel: '模型里看：', viewPart: '看{look} ↗', explodedAlt: '爆炸拆解图',
-    principleNote: '运转原理每步配图：目前用爆炸拆解图作为步骤配图；各步专属示意图待后续从平台同步补齐。',
     lastBest: '上次最佳成绩：{score} / {total} 题',
     commentsLoading: '评论加载中…', commentsOfflineTitle: '讨论区尚未接通',
     commentsOffline1: '评论同步需要接通 Supabase（在 js/cloud-config.js 里填入项目 URL 与 anon key，见部署指南）。接通前这里不显示假评论，也不接受发表。',
@@ -73,12 +72,12 @@ const I18N = {
     noComments: '还没有人讨论，来发表第一条吧。', commentPh: '写下你的问题或心得（2000 字以内）…', postComment: '发表评论', posting: '发表中…',
     commentLoginHint: '评论所有人可见；发表评论请先登录。', goLogin: '去登录 / 注册 →', commentEmpty: '评论内容不能为空。', postFailed: '发表失败：',
     del: '删除', confirmDelComment: '确定删除这条评论吗？', student: '学员',
-    ratio: '速比', ratioText: '速比 {t}', compareTitle: '三者对比 · 同样输入 3000 转/分',
+    ratio: '速比', ratioText: '速比 {t}', compareTitle: '三种减速器对比',
     cmpReducer: '减速器', cmpRatio: '速比', cmpOutSpeed: '输出转速', cmpDirection: '输出方向', cmpTeeth: '齿数关键',
     cmpHarm: '谐波减速器', cmpPlan: '行星减速器', cmpRv: 'RV 减速器', cmpReverse: '反向', cmpSame: '同向',
     cmpHarmTeeth: '柔轮 100 齿，刚轮 102 齿', cmpPlanTeeth: '太阳轮 18 齿，内齿圈 54 齿', cmpRvTeeth: '一级 18→24 齿；摆线轮 23 齿配 24 根针齿',
     cmpOutHarm: '60 转/分', cmpOutPlan: '750 转/分', cmpOutRv: '约 91 转/分',
-    reducerQuiz: '课后练习 · 6 道', seeMore: '想看完整深挖：', linkHarmonic: '谐波减速器拆解 →', linkJoint: '行星关节模组 →', linkRv: 'RV 减速器拆解 →',
+    reducerQuiz: '课后练习 · 6 道', seeMore: '想看完整深挖：', linkHarmonic: '谐波减速器拆解 →', linkJoint: '行星减速器 →', linkRv: 'RV 减速器拆解 →',
     inputLabel: '输入', meshLabel: '啮合', outputLabel: '输出',
     rvWorking: 'RV 减速器三维模型制作中',
     rvWorkingBody: 'RV 减速器包含一级齿轮减速与二级摆线传动，结构复杂，模型正在制作。先看下面的结构数据、运转原理与对比表；模型完成后会在此上线（预留路径 assets/models/rv.glb）。',
@@ -101,13 +100,14 @@ const I18N = {
     armsNote: '人形机器人之外，{n} 款机械臂也在列表里：', goArmsList: '去机械臂列表 →',
     aiSub: '{n} 张模型卡片：通用大模型与具身大模型（VLA）并行；下面还有 8 篇行业要点文章。',
     aiArticles: '行业要点文章 · 8 篇',
-    aiNote: '除 Muse 使用官方图标外，其他模型卡片使用中性字母标识，不冒用官方 Logo；简介为公开信息的概括，不含未公开的版本号与参数。',
+    aiNote: '聊天类模型卡片使用官方图标（共 14 张），研究型模型与 Llama 卡片使用中性字母标识，不冒用官方 Logo；简介为公开信息的概括，不含未公开的版本号与参数。',
     chatUI: '聊天界面', chatShotNote: '下载 {name} 后打开，就是这样的对话界面（截图来自官方应用页 / 产品实拍）。',
+    prosTitle: '优势', consTitle: '不足',
     backToCards: '← 返回全部卡片', noChatFallback: '该模型没有面向用户的聊天软件，所以没有聊天界面截图。', aiCardIconAlt: '图标',
     industryPoints: '行业要点', industryArticle: '行业要点文章', backToAi: '← 返回 AI 大模型', industryArticles: '行业文章',
-    newsSub: '具身智能与人形机器人行业动态。本页为静态快照（{date}），云端接通时会每小时自动更新。',
+    newsSub: '具身智能与人形机器人行业动态。本页为本地快照（{date}），云端接通时会每小时自动更新。',
     newsSynced: '具身智能与人形机器人行业动态。已同步云端最新新闻（每小时自动更新），共 {n} 条。',
-    newsDetail: '详情', newsSnapshotNote: '本页为静态快照，只含标题与摘要；全文请到原网站阅读。',
+    newsDetail: '详情', newsSnapshotNote: '本页只含标题与摘要；全文请到原网站阅读。',
     readFull: '去{source}阅读全文 ↗', sourceFallback: '原文', backToNews: '← 返回新闻列表',
     learningSubIn: '已登录，学习进度与收藏会同步到云端。', learningSubGuest: '未登录：进度只保存在本机浏览器；登录后同步到云端。',
     learningSubOff: '学习进度与收藏只保存在本机浏览器；接通账号后可同步到云端。',
@@ -115,13 +115,13 @@ const I18N = {
     courseProgressTitle: '课程进度', doneMark: '✓ 已学完', notDone: '未学完', bestQuiz: '测验最佳 {score}/{total}', review: '复习', learn: '学习',
     myFavs: '我的收藏', noFavs: '还没有收藏。点课程或机器人卡片上的 ♡ 即可收藏。',
     settingsSub: '界面语言、学习数据与版本信息。', uiLang: '界面语言',
-    uiLangDesc: '只切换导航与按钮等界面文字；课程内容、视频与图片保持中文（多语言内容是后续大工程）。',
+    uiLangDesc: '只切换导航与按钮等界面文字；课程内容、视频与图片保持中文。',
     localData: '学习数据（本机）', exportLabel: '导出学习数据', exportDesc: '把本机保存的进度、收藏与测验成绩导出为 JSON 文件。', exportJson: '导出 JSON',
     clearLabel: '清除学习记录', clearDesc: '删除本机保存的全部进度、收藏与测验成绩，不可恢复。', clearBtn: '清除',
     about: '关于本站',
     about1: '具身智能人形机器人知识平台 · 已上线：账号登录与邮箱验证、学习进度与收藏云端同步、评论同步、科技新闻每小时自动更新。前端在 Cloudflare Pages，账号与数据在 Supabase。',
     about2: '部署说明：两门超大视频已压缩到 Pages 限制内，直接由 Pages 提供，无需对象存储。',
-    about3: '已知缺口：约 22 款机器人档案暂缺（现有 30 款人形机器人 + 10 款机械臂）、机器人多图画廊暂缺、24 张 AI 模型官方图标暂缺（现用中性字母标识）、8 门课的 6 步原理专属配图暂缺（现用爆炸图）、夹爪 v3 专属文案待同步。',
+    about3: '已知缺口：约 22 款机器人档案暂缺（现有 30 款人形机器人 + 10 款机械臂）、机器人多图画廊暂缺、13 张 AI 模型官方图标已补（剩下 11 张：10 个研究型模型 + Llama，仍用字母标识）、8 门课的 6 步原理专属配图暂缺（现用爆炸图）、夹爪 v3 专属文案待同步。',
     langSwitched: '已切换界面语言，内容保持中文。', exported: '已导出学习数据 JSON。', confirmClear: '确定清除本机全部学习记录吗？', cleared: '已清除本机学习记录。',
     accountOfflineSub: '账号系统在接通 Supabase 后开放。', loginNotOpen: '暂未开放登录',
     accountOffline1: '本站还没有填入 Supabase 配置（js/cloud-config.js），所以现在还不能注册或登录。这里不做假登录界面，也不编造账号。',
@@ -148,21 +148,19 @@ const I18N = {
     searchCrumb: '搜索', notFound: '页面不存在', notFoundSub: '这个链接可能写错了，或者内容还没上线。', goHome: '回首页 →',
     courseCoverAlt: '课程封面',
     footerTagline: '· 让普通人和行业人都能实时、全面地了解具身智能。',
-    footerNote: '本站为公开静态版。未登录时学习进度与收藏只保存在本机浏览器；登录后可同步到云端。部分课程内容为通用示意模型，不针对具体产品型号。',
   },
   en: {
     home: 'Home', courses: 'Courses', robots: 'Robots', ai: 'AI Models', news: 'News', learning: 'My Learning', settings: 'Settings', account: 'Account',
-    searchPh: 'Search courses, robots, models…', searchAria: 'Search', openMenu: 'Open menu', navAria: 'Main navigation', mobileNavAria: 'Mobile navigation', emailPh: 'e.g. 2230047798@qq.com', start: 'Start learning', next: 'Next lesson', markDone: 'Mark as done', unmark: 'Mark as not done',
+    searchPh: 'Search courses, robots, models…', searchAria: 'Search', openMenu: 'Open menu', navAria: 'Main navigation', mobileNavAria: 'Mobile navigation', emailPh: 'e.g. robot@example.com', start: 'Start learning', next: 'Next lesson', markDone: 'Mark as done', unmark: 'Mark as not done',
     fav: 'Favorite', favd: 'Favorited', favThis: 'Favorite this one', favdThis: '♥ Favorited', allCourses: 'All courses', back: 'Back',
     enterModule: 'Enter module →', noQuiz: 'No practice questions for this lesson yet.', qNum: 'Question {n}', explain: 'Explanation: ', quizSubmit: 'Check answers', quizRetry: 'Try again',
     quizScore: 'You got {score} of {total} right. ', quizScoreAll: 'All correct — you have mastered this lesson.', quizScoreRetry: 'You can change your answers and submit again, or start over.',
     bestScore: 'Best score: {score} / {total}', videoHint: 'Tap to play · Jump between chapters · Large videos may take a moment to load',
     heroL1: 'Robots,', heroL2: 'taken apart.', seeRobots: 'Browse robot profiles', fourModules: 'Four modules, side by side', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
     dailyQuiz: 'Daily question · {from}', dailyQuizFrom: 'From the “{from}” practice set · A new question every day',
-    teardownTitle: 'Teardown courses', reducersTitle: 'The three main reducers, explained',
-    reducersDesc: 'Harmonic, planetary and RV — ratios, tooth counts, output direction and how to choose, all in one table.',
-    reducersDesc2: 'Harmonic, planetary and RV — ratios, tooth counts, output direction and selection, in one table. The full RV course is live too.',
-    enterReducers: 'Open the module →', publicNote: 'About this public edition: ',
+    teardownTitle: 'Teardown courses', jointModuleTitle: 'Joint Module',
+    jointModuleDesc: 'Planetary, harmonic and RV reducers: teardown courses plus a unified comparison — ratios, tooth counts and output direction, all in one place.',
+    otherTeardownTitle: 'More Teardowns', publicNote: 'About this site: ',
     coursesSub: 'Four modules in parallel: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles plus AI models complete the picture.',
     teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection',
     dcArticleTitle: 'Data collection methods at a glance', dcArticleDesc: 'Embodied and non-embodied collection: five methods, one comparison table, common pitfalls.',
@@ -179,10 +177,10 @@ const I18N = {
     viewerHintShort: 'Left-drag to rotate · Right/middle-drag to pan · Scroll to zoom · Tap a part to see its name',
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
+    gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
     seeInModel: 'See in the model: ', viewPart: 'View {look} ↗', explodedAlt: 'Exploded view',
-    principleNote: 'Step illustrations currently reuse the exploded view; dedicated diagrams for each step will be added later.',
     lastBest: 'Last best score: {score} / {total}',
     commentsLoading: 'Loading comments…', commentsOfflineTitle: 'Discussion is not connected yet',
     commentsOffline1: 'Comment sync needs Supabase — add the project URL and anon key in js/cloud-config.js (see the deployment guide). Until then, no placeholder comments are shown and posting is disabled.',
@@ -190,12 +188,12 @@ const I18N = {
     noComments: 'No discussion yet — be the first to post.', commentPh: 'Write your question or thoughts (up to 2000 characters)…', postComment: 'Post comment', posting: 'Posting…',
     commentLoginHint: 'Comments are visible to everyone. Sign in to post.', goLogin: 'Sign in / Sign up →', commentEmpty: 'Comment cannot be empty.', postFailed: 'Failed to post: ',
     del: 'Delete', confirmDelComment: 'Delete this comment?', student: 'Learner',
-    ratio: 'Ratio', ratioText: 'Ratio {t}', compareTitle: 'All three compared · Same 3000 rpm input',
+    ratio: 'Ratio', ratioText: 'Ratio {t}', compareTitle: 'Three-Reducer Comparison',
     cmpReducer: 'Reducer', cmpRatio: 'Ratio', cmpOutSpeed: 'Output speed', cmpDirection: 'Output direction', cmpTeeth: 'Key tooth counts',
     cmpHarm: 'Harmonic reducer', cmpPlan: 'Planetary reducer', cmpRv: 'RV reducer', cmpReverse: 'Reverse', cmpSame: 'Same direction',
     cmpHarmTeeth: 'Flexspline 100 teeth, circular spline 102 teeth', cmpPlanTeeth: 'Sun gear 18 teeth, ring gear 54 teeth', cmpRvTeeth: 'Stage 1: 18→24 teeth; cycloidal disc 23 teeth with 24 pins',
     cmpOutHarm: '60 rpm', cmpOutPlan: '750 rpm', cmpOutRv: '≈ 91 rpm',
-    reducerQuiz: 'Practice · 6 questions', seeMore: 'Go deeper: ', linkHarmonic: 'Harmonic reducer teardown →', linkJoint: 'Planetary joint module →', linkRv: 'RV reducer teardown →',
+    reducerQuiz: 'Practice · 6 questions', seeMore: 'Go deeper: ', linkHarmonic: 'Harmonic reducer teardown →', linkJoint: 'Planetary reducer →', linkRv: 'RV reducer teardown →',
     inputLabel: 'Input', meshLabel: 'Meshing', outputLabel: 'Output',
     rvWorking: 'RV reducer 3D model in progress',
     rvWorkingBody: 'The RV reducer combines a first-stage gear reduction with a second-stage cycloidal drive — a complex build, and the model is still in production. See the specs, working principle and comparison below; the model will appear here when ready.',
@@ -218,13 +216,14 @@ const I18N = {
     armsNote: 'Besides humanoids, {n} robotic arms are in the list too: ', goArmsList: 'See the arm list →',
     aiSub: '{n} model cards: general-purpose models and embodied (VLA) models side by side — plus 8 industry briefing articles below.',
     aiArticles: 'Industry briefings · 8 articles',
-    aiNote: 'Only Muse uses its official icon; other cards use neutral letter marks and never borrow official logos. Intros summarize public information, with no unpublished version numbers or specs.',
+    aiNote: 'The 14 chat-model cards use official icons; research-model cards and Llama use neutral letter marks and never borrow official logos. Intros summarize public information, with no unpublished version numbers or specs.',
     chatUI: 'Chat interface', chatShotNote: 'This is what you see after downloading {name} and opening it (screenshot from the official app page / product shots).',
+    prosTitle: 'Strengths', consTitle: 'Limitations',
     backToCards: '← Back to all cards', noChatFallback: 'This model has no consumer chat app, so there is no chat screenshot.', aiCardIconAlt: 'icon',
     industryPoints: 'Industry briefings', industryArticle: 'Industry briefing', backToAi: '← Back to AI models', industryArticles: 'Industry articles',
-    newsSub: 'Embodied intelligence and humanoid robot industry news. This page is a static snapshot ({date}); when the cloud is connected, an hourly job keeps it fresh.',
+    newsSub: 'Embodied intelligence and humanoid robot industry news. This page is a local snapshot ({date}); when the cloud is connected, an hourly job keeps it fresh.',
     newsSynced: 'Embodied intelligence and humanoid robot industry news. Synced with the cloud (updated hourly) — {n} stories.',
-    newsDetail: 'Story', newsSnapshotNote: 'This is a static snapshot with title and summary only — read the full story on the source site.',
+    newsDetail: 'Story', newsSnapshotNote: 'Title and summary only — read the full story on the source site.',
     readFull: 'Read the full story at {source} ↗', sourceFallback: 'the source', backToNews: '← Back to news',
     learningSubIn: 'Signed in — progress and favorites sync to the cloud.', learningSubGuest: 'Not signed in: progress is saved in this browser only; sign in to sync it to the cloud.',
     learningSubOff: 'Progress and favorites are saved in this browser only; they sync to the cloud once accounts are connected.',
@@ -232,13 +231,13 @@ const I18N = {
     courseProgressTitle: 'Course progress', doneMark: '✓ Done', notDone: 'Not done', bestQuiz: 'Best quiz {score}/{total}', review: 'Review', learn: 'Learn',
     myFavs: 'My favorites', noFavs: 'No favorites yet. Tap ♡ on a course or robot card to save it.',
     settingsSub: 'Interface language, learning data and version info.', uiLang: 'Interface language',
-    uiLangDesc: 'Switches navigation, buttons and other interface text only. Course content, videos and images stay in Chinese (multilingual content is a bigger project for later).',
+    uiLangDesc: 'Switches navigation, buttons and other interface text only. Course content, videos and images stay in Chinese.',
     localData: 'Learning data (this device)', exportLabel: 'Export learning data', exportDesc: 'Save the progress, favorites and quiz scores stored in this browser as a JSON file.', exportJson: 'Export JSON',
     clearLabel: 'Clear learning history', clearDesc: 'Delete all progress, favorites and quiz scores saved in this browser. This cannot be undone.', clearBtn: 'Clear',
     about: 'About this site',
     about1: 'Embodied Intelligence Humanoid Robot Knowledge Platform · Live: accounts with email verification, cloud sync for progress and favorites, comment sync, and hourly news updates. Frontend on Cloudflare Pages, accounts and data on Supabase.',
     about2: 'Deployment: the two oversized lesson videos were compressed to fit Pages and stream directly, so no object storage is needed.',
-    about3: 'Known gaps: about 22 robot profiles still missing (30 humanoids + 10 arms on hand), multi-image robot galleries missing, official icons missing for 24 AI models (neutral letter marks used instead), dedicated step illustrations missing for 8 courses (exploded views used instead), and gripper v3 copy still to sync.',
+    about3: 'Known gaps: about 22 robot profiles still missing (30 humanoids + 10 arms on hand), multi-image robot galleries missing, 13 AI model icons added (11 left — 10 research models + Llama — still use letter marks), dedicated step illustrations missing for 8 courses (exploded views used instead), and gripper v3 copy still to sync.',
     langSwitched: 'Language switched. Content stays in Chinese.', exported: 'Learning data exported as JSON.', confirmClear: 'Clear all learning history saved in this browser?', cleared: 'Learning history cleared.',
     accountOfflineSub: 'Accounts open once Supabase is connected.', loginNotOpen: 'Sign-in is not open yet',
     accountOffline1: 'No Supabase configuration has been added yet (js/cloud-config.js), so sign-up and sign-in are not available. There is no fake login screen here, and no accounts are made up.',
@@ -265,7 +264,6 @@ const I18N = {
     searchCrumb: 'Search', notFound: 'Page not found', notFoundSub: 'This link may be mistyped, or the content is not live yet.', goHome: 'Back to home →',
     courseCoverAlt: 'course cover',
     footerTagline: '· Helping everyone — newcomers and professionals alike — keep up with embodied intelligence, in real time and in full.',
-    footerNote: 'This is the public static edition. While signed out, progress and favorites are saved in this browser only; they sync to the cloud after sign-in. Some course content uses generic schematic models and does not depict specific products.',
   },
 };
 const t = (k) => (I18N[store.lang] || I18N.zh)[k] || k;
@@ -274,6 +272,35 @@ const tf = (k, vars) => {
   for (const [key, val] of Object.entries(vars || {})) s = s.split('{' + key + '}').join(String(val));
   return s;
 };
+const isEn = () => store.lang === 'en';
+/* 内容字段的英文对照：界面标签按语言切换，深层内容（详情正文、参数值）保持中文 */
+const CATEGORY_EN = { '传动': 'Transmission', '末端执行器': 'End Effector', '感知系统': 'Perception', '驱动系统': 'Drive System' };
+const catLabel = (c) => isEn() ? (CATEGORY_EN[c.category] || c.category) : c.category;
+const DIFF_EN = { '入门': 'Beginner', '进阶': 'Intermediate' };
+const diffLabel = (c) => isEn() ? (DIFF_EN[c.difficulty] || c.difficulty) : c.difficulty;
+const partsLabel = (c) => {
+  if (!isEn()) return c.partsLabel;
+  const m = /(\d+)\s*组\s*·\s*(\d+)\s*个零件/.exec(c.partsLabel || '');
+  return m ? m[1] + ' groups · ' + m[2] + ' parts' : c.partsLabel;
+};
+const badgeLabel = (c) => isEn() ? (c.badge === '通用示意模型' ? 'Generic schematic model' : c.badge) : c.badge;
+const AI_KIND_EN = {
+  '通用大模型 · 个人 AI 助手': 'General model · Personal AI assistant',
+  '通用大模型': 'General-purpose model',
+  '通用大模型 · 开源': 'General model · Open source',
+  'VLA · 具身大模型': 'VLA · Embodied model',
+  'VLA · 开源具身模型': 'VLA · Open-source embodied model',
+  'VLA · 人形机器人': 'VLA · Humanoid robots',
+  '具身基础模型': 'Embodied foundation model',
+  '具身大模型': 'Embodied model',
+  'VLA · 抓取操作': 'VLA · Grasping & manipulation',
+  '具身智能 · 方向': 'Embodied intelligence',
+};
+const aiKindLabel = (a) => isEn() ? (AI_KIND_EN[a.kind] || a.kind) : a.kind;
+const NEWS_CAT_EN = { 'AI 大模型': 'AI models', '具身智能': 'Embodied intelligence', '前沿科技': 'Frontier tech' };
+const newsCatLabel = (n) => isEn() ? (NEWS_CAT_EN[n.category] || n.category || '') : (n.category || '');
+const ARTICLE_TAG_EN = { '世界模型': 'World models', '数据': 'Data', '仿真': 'Simulation', '触觉': 'Touch', '端侧部署': 'On-device deployment', '量产': 'Mass production', '安全': 'Safety' };
+const articleTagLabel = (a) => isEn() ? (ARTICLE_TAG_EN[a.tag] || a.tag) : a.tag;
 function applyLang() {
   document.documentElement.lang = store.lang === 'en' ? 'en' : 'zh-CN';
   const nav = { home: t('home'), courses: t('courses'), robots: t('robots'), ai: t('ai'), news: t('news'), learning: t('learning'), settings: t('settings'), account: t('account') };
@@ -343,20 +370,22 @@ function favBtn(id, label) {
 }
 function courseCard(c) {
   const done = store.done[c.id];
+  const mainTitle = isEn() ? c.en : c.title;
+  const subTitle = isEn() ? c.title : c.en;
   return `<article class="card">
     ${done ? `<span class="done-mark">${t('doneMark')}</span>` : ''}
     ${favBtn('course:' + c.id)}
     <a href="#/course/${c.id}" style="display:block;color:inherit">
       <img class="cover" src="${esc(c.cover)}" alt="${esc(c.title)} ${t('courseCoverAlt')}" loading="lazy" onerror="this.style.visibility='hidden'">
       <div class="c-body">
-        <h3>${esc(c.title)}</h3>
-        <div class="c-en">${esc(c.en)}</div>
+        <h3>${esc(mainTitle)}</h3>
+        <div class="c-en">${esc(subTitle)}</div>
         <p class="c-desc">${esc(c.intro)}</p>
         <div class="c-meta">
-          <span class="tag">${esc(c.category)}</span>
-          <span class="tag gray">${esc(c.difficulty)}</span>
-          <span class="tag gray">${esc(c.partsLabel)}</span>
-          ${c.badge ? `<span class="tag warn">${esc(c.badge)}</span>` : ''}
+          <span class="tag">${esc(catLabel(c))}</span>
+          <span class="tag gray">${esc(diffLabel(c))}</span>
+          <span class="tag gray">${esc(partsLabel(c))}</span>
+          ${c.badge ? `<span class="tag warn">${esc(badgeLabel(c))}</span>` : ''}
         </div>
       </div>
     </a>
@@ -364,16 +393,19 @@ function courseCard(c) {
 }
 function moduleCard(m) {
   const href = m.id === 'disassembly' ? '#/courses' : m.id === 'data' ? '#/dc' : m.id === 'robots' ? '#/robots' : '#/ai';
+  const mainTitle = isEn() ? m.en : m.title;
+  const subTitle = isEn() ? m.title : m.en;
+  const desc = isEn() && m.descEn ? m.descEn : m.desc;
   return `<a class="module-card" href="${href}">
     <img src="${esc(m.cover)}" alt="${esc(m.title)}" loading="lazy" onerror="this.style.visibility='hidden'">
-    <div class="mc-body"><h3>${esc(m.title)}<span class="en">${esc(m.en)}</span></h3><p>${esc(m.desc)}</p><span class="go">${t('enterModule')}</span></div>
+    <div class="mc-body"><h3>${esc(mainTitle)}<span class="en">${esc(subTitle)}</span></h3><p>${esc(desc)}</p><span class="go">${t('enterModule')}</span></div>
   </a>`;
 }
 function allQuizzes() {
   const out = [];
   for (const c of D.courses) for (const [i, q] of (c.quiz || []).entries()) out.push({ ...q, from: c.title, qid: 'course:' + c.id + ':' + i });
   for (const [i, q] of (D.dataCollection.quiz || []).entries()) out.push({ ...q, from: '数据采集', qid: 'dc:' + i });
-  for (const [i, q] of (D.reducer.quiz || []).entries()) out.push({ ...q, from: '三大减速器', qid: 'reducer:' + i });
+  for (const [i, q] of (D.reducer.quiz || []).entries()) out.push({ ...q, from: '关节模组', qid: 'reducer:' + i });
   return out;
 }
 /* 测验组件：渲染题目，提交后判分并保存最佳成绩 */
@@ -454,21 +486,22 @@ function bindVideo(container) {
 /* ---------------- 首页 ---------------- */
 function viewHome() {
   const stats = D.meta.stats;
+  const ht = isEn() && D.meta.heroTitleEn ? D.meta.heroTitleEn : D.meta.heroTitle;
   const qs = allQuizzes();
   const day = Math.floor(Date.now() / 86400000);
   const today = qs[day % qs.length];
   app.innerHTML = `<div class="page">
     <section class="hero">
-      <h1><span class="line1">${t('heroL1')}</span><span class="line2">${t('heroL2')}</span></h1>
+      <h1><span class="line1">${esc(ht[0])}</span><span class="line2">${esc(ht[1])}</span></h1>
       <p class="hero-en">EMBODIED INTELLIGENCE HUMANOID ROBOT KNOWLEDGE PLATFORM</p>
-      <p class="hero-intro">${esc(D.meta.heroIntro)}</p>
+      <p class="hero-intro">${esc(isEn() && D.meta.heroIntroEn ? D.meta.heroIntroEn : D.meta.heroIntro)}</p>
       <div class="hero-cta">
         <a class="btn" href="#/courses">${t('start')} →</a>
         <a class="btn ghost" href="#/robots">${t('seeRobots')}</a>
       </div>
     </section>
     <section class="stats" aria-label="${t('statsAria')}">
-      ${stats.map(s => `<div class="stat"><b>${esc(s.n)}<small>${esc(s.unit)}</small></b><span>${esc(s.label)}</span></div>`).join('')}
+      ${stats.map(s => `<div class="stat"><b>${esc(s.n)}${isEn() ? '' : `<small>${esc(s.unit)}</small>`}</b><span>${esc(isEn() && s.labelEn ? s.labelEn : s.label)}</span></div>`).join('')}
     </section>
     <section class="section">
       <h2>${t('fourModules')}</h2>
@@ -488,10 +521,10 @@ function viewHome() {
       <h2>${t('teardownTitle')} <a class="more" href="#/courses">${t('allCourses')} →</a></h2>
       <div class="grid">${D.courses.map(courseCard).join('')}</div>
       <div style="margin-top:14px"><a class="module-card" href="#/reducers">
-        <div class="mc-body"><h3>${t('reducersTitle')}<span class="en">THREE MAIN REDUCERS</span></h3><p>${t('reducersDesc')}</p><span class="go">${t('enterReducers')}</span></div>
+        <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a></div>
     </section>
-    <div class="notice"><b>${t('publicNote')}</b>${esc(D.meta.notice)}</div>
+    <div class="notice"><b>${t('publicNote')}</b>${esc(isEn() && D.meta.noticeEn ? D.meta.noticeEn : D.meta.notice)}</div>
   </div>`;
   // 今日一题交互
   const tq = $('#today-quiz');
@@ -518,15 +551,18 @@ function bindFavButtons(root) {
 
 /* ---------------- 课程库 ---------------- */
 function viewCourses() {
+  const others = D.courses.filter(c => c.category !== '传动');
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('courses')}</div>
       <h1>${t('courses')}</h1><p class="sub">${t('coursesSub')}</p></div>
     <section class="section"><h2>${t('fourModules')}</h2><div class="module-grid">${D.modules.map(moduleCard).join('')}</div></section>
     <section class="section" id="disassembly-section"><h2>${tf('teardownCount', { n: D.courses.length })}</h2>
-      <div class="grid">${D.courses.map(courseCard).join('')}</div>
       <div style="margin-top:14px"><a class="module-card" href="#/reducers">
-        <div class="mc-body"><h3>${t('reducersTitle')}<span class="en">THREE MAIN REDUCERS</span></h3><p>${t('reducersDesc2')}</p><span class="go">${t('enterReducers')}</span></div>
+        <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a></div>
+      <div class="sub-sec"><h3>${t('otherTeardownTitle')}</h3>
+        <div class="grid">${others.map(courseCard).join('')}</div>
+      </div>
     </section>
     <section class="section"><h2>${t('dcTitle')}</h2>
       <div class="grid">
@@ -562,9 +598,9 @@ function viewCourse(id, tab) {
         <p class="lead">${esc(c.lead)}</p>
         <p style="color:var(--ink-soft);font-size:15px">${esc(c.intro)}</p>
         <div class="c-meta">
-          <span class="tag">${esc(c.category)}</span><span class="tag gray">${esc(c.difficulty)}</span>
-          <span class="tag gray">${esc(c.partsLabel)}</span>
-          ${c.badge ? `<span class="tag warn">${esc(c.badge)}</span>` : ''}
+          <span class="tag">${esc(catLabel(c))}</span><span class="tag gray">${esc(diffLabel(c))}</span>
+          <span class="tag gray">${esc(partsLabel(c))}</span>
+          ${c.badge ? `<span class="tag warn">${esc(badgeLabel(c))}</span>` : ''}
           <span class="tag gray">${tf('videoLen', { len: esc(c.videoLen) })}</span>
         </div>
         ${c.note ? `<p style="font-size:13.5px;color:var(--ink-faint);margin-top:10px">${t('notePrefix')}${esc(c.note)}</p>` : ''}
@@ -611,6 +647,7 @@ function viewCourseTab(c, tab) {
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
       ${c.grasp ? `<div class="grasp-row"><span>${t('grasp')}</span><input type="range" id="vc-grasp" min="0" max="100" value="0"><span id="vc-grasp-val">${t('graspOpen')}</span></div>` : ''}
+      ${c.grip ? `<div class="grip-row"><span>${t('gripLabel')}</span><input type="range" id="vc-grip" min="0" max="100" value="0"><span id="vc-grip-val">${t('gripOpen')}</span></div>` : ''}
     </div>
     <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span></h3>
       <div class="parts-list" id="parts-list"><p class="search-meta">${t('partsHint')}</p></div>
@@ -621,6 +658,7 @@ function viewCourseTab(c, tab) {
     const box = $('#viewer-box');
     const viewer = new Viewer(box, {
       grasp: !!c.grasp,
+      grip: !!c.grip,
       onPart: (name) => { const el = $('#viewer-part'); if (el) el.textContent = name ? t('selected') + name : ''; },
       onParts: (names) => {
         const list = $('#parts-list'); if (!list) return;
@@ -662,6 +700,12 @@ function viewCourseTab(c, tab) {
       viewer.setGrasp(v / 100);
       $('#vc-grasp-val').textContent = v === 0 ? t('graspOpen') : v >= 100 ? t('graspFist') : v + '%';
     });
+    const grip = $('#vc-grip');
+    if (grip) grip.addEventListener('input', () => {
+      const v = Number(grip.value);
+      if (typeof viewer.setGrip === 'function') viewer.setGrip(v / 100);
+      $('#vc-grip-val').textContent = v === 0 ? t('gripOpen') : v >= 100 ? t('gripClose') : v + '%';
+    });
     $$('[data-group]', body).forEach(b => b.addEventListener('click', () => {
       const g = b.dataset.group;
       const u = viewer.units.find(u => u.name === g) || viewer.units.find(u => u.name.includes(g) || g.includes(u.name));
@@ -676,8 +720,7 @@ function viewCourseTab(c, tab) {
       ${c.exploded ? `<img class="step-img" src="${esc(c.exploded)}" alt="${t('explodedAlt')}" loading="lazy">` : ''}</div>
     </div>`).join('')}</div>
     ${(c.whys || []).map(w => `<div class="why-box"><h3>💡 ${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join('')}
-    ${c.hold ? `<div class="why-box" style="background:#FFF7E6;border-left-color:#B45309"><h3>🤔 ${esc(c.hold.q)}</h3><p>${esc(c.hold.text)}</p></div>` : ''}
-    <p class="search-meta" style="margin-top:14px">${t('principleNote')}</p>`;
+    ${c.hold ? `<div class="why-box" style="background:#FFF7E6;border-left-color:#B45309"><h3>🤔 ${esc(c.hold.q)}</h3><p>${esc(c.hold.text)}</p></div>` : ''}`;
     $$('[data-look]', body).forEach(b => b.addEventListener('click', () => {
       history.replaceState(null, '', '#/course/' + c.id + '?tab=model');
       viewCourseTab(c, 'model');
@@ -748,14 +791,15 @@ async function renderComments(c, box) {
   }));
 }
 
-/* ---------------- 三大减速器 ---------------- */
+/* ---------------- 关节模组 ---------------- */
 function viewReducers(type) {
   const R = D.reducer;
   const cur = R.types.find(x => x.id === type) || R.types[0];
   app.innerHTML = `<div class="page">
-    <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/courses">${t('courses')}</a> / ${t('reducersTitle')}</div>
-      <h1>${t('reducersTitle')}</h1><p class="sub">${esc(R.intro)}</p>
+    <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/courses">${t('courses')}</a> / ${t('jointModuleTitle')}</div>
+      <h1>${t('jointModuleTitle')}</h1><p class="sub">${esc(R.intro)}</p>
       <p class="search-meta">${t('reducersNote')}</p></div>
+    <section class="section"><div class="grid">${['joint', 'harmonic', 'rv'].map(id => D.courses.find(c => c.id === id)).filter(Boolean).map(courseCard).join('')}</div></section>
     <div class="reducer-switch">${R.types.map(x => `<button type="button" class="reducer-tab${x.id === cur.id ? ' on' : ''}" data-type="${x.id}">
       <div class="r-no">${x.no} · ${esc(x.en)}</div><div class="r-name">${esc(x.name)}</div><div class="r-ratio">${t('ratio')} ${x.ratio} : 1 · ${x.direction === '反向' ? t('cmpReverse') : t('cmpSame')}</div>
     </button>`).join('')}</div>
@@ -831,6 +875,7 @@ function viewReducers(type) {
   const qbox = $('#reducer-quiz');
   qbox.innerHTML = quizHtml(R.quiz, 'reducer');
   bindQuiz(qbox, R.quiz, 'reducer');
+  bindFavButtons(app);
 }
 
 /* ---------------- 数据采集 ---------------- */
@@ -961,10 +1006,10 @@ function viewAi() {
       <h1>${t('ai')}</h1><p class="sub">${tf('aiSub', { n: D.aiCards.length })}</p></div>
     <div class="ai-grid">${D.aiCards.map(a => `<a class="ai-card" href="#/ai/${esc(a.id)}">
       <span class="ai-icon" style="background:${esc(a.color)}">${a.icon ? `<img src="${esc(a.icon)}" alt="${esc(a.name)} ${t('aiCardIconAlt')}">` : esc(a.mono || a.name.slice(0, 2))}</span>
-      <span><h3>${esc(a.name)}</h3><span class="ai-vendor">${esc(a.vendor)} · ${esc(a.kind)}</span><p>${esc(a.intro)}</p></span>
+      <span><h3>${esc(a.name)}</h3><span class="ai-vendor">${esc(a.vendor)} · ${esc(aiKindLabel(a))}</span><p>${esc(a.intro)}</p></span>
     </a>`).join('')}</div>
     <section class="section"><h2>${t('aiArticles')}</h2>
-      <div class="article-list">${D.articles.map(a => `<a class="article-item" href="#/article/${esc(a.id)}"><h3>${esc(a.title)}</h3><p><span class="tag">${esc(a.tag)}</span></p></a>`).join('')}</div>
+      <div class="article-list">${D.articles.map(a => `<a class="article-item" href="#/article/${esc(a.id)}"><h3>${esc(a.title)}</h3><p><span class="tag">${esc(articleTagLabel(a))}</span></p></a>`).join('')}</div>
     </section>
     <p class="search-meta" style="margin-top:16px">${t('aiNote')}</p>
   </div>`;
@@ -976,9 +1021,11 @@ function viewAiDetail(id) {
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/ai">${t('ai')}</a> / ${esc(a.name)}</div></div>
     <div style="display:flex;gap:16px;align-items:center;margin-top:10px">
       <span class="ai-icon" style="background:${esc(a.color)};width:72px;height:72px;font-size:24px;border-radius:16px">${a.icon ? `<img src="${esc(a.icon)}" alt="${esc(a.name)} ${t('aiCardIconAlt')}">` : esc(a.mono || a.name.slice(0, 2))}</span>
-      <div><h1 style="font-size:26px;margin:0">${esc(a.name)}</h1><p style="color:var(--ink-soft);margin:2px 0 0">${esc(a.vendor)} · ${esc(a.kind)}</p></div>
+      <div><h1 style="font-size:26px;margin:0">${esc(a.name)}</h1><p style="color:var(--ink-soft);margin:2px 0 0">${esc(a.vendor)} · ${esc(aiKindLabel(a))}</p></div>
     </div>
     <p class="article-body" style="margin-top:18px">${esc(a.detail)}</p>
+    ${a.pros && a.pros.length ? `<div class="why-box"><h3>${t('prosTitle')}</h3><ul>${a.pros.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    ${a.cons && a.cons.length ? `<div class="why-box"><h3>${t('consTitle')}</h3><ul>${a.cons.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
     ${a.chatImg ? `<section class="section"><h2>${t('chatUI')}</h2><p class="search-meta">${tf('chatShotNote', { name: esc(a.name) })}</p><div class="chat-shots"><figure><img class="chat-shot" src="${esc(a.chatImg)}" alt="${esc(a.name)} ${t('chatShotAlt')}" loading="lazy"><figcaption class="search-meta">${t('mobileShot')}</figcaption></figure>${a.chatImgWeb ? `<figure><img class="chat-shot chat-shot-web" src="${esc(a.chatImgWeb)}" alt="${esc(a.name)} ${t('chatShotAlt')}" loading="lazy"><figcaption class="search-meta">${t('webShot')}</figcaption></figure>` : ''}</div></section>` : `<p class="search-meta" style="margin-top:18px">${esc(a.noChat || t('noChatFallback'))}</p>`}
     <div class="detail-actions"><a class="btn ghost" href="#/ai">${t('backToCards')}</a></div>
   </div>`;
@@ -988,19 +1035,20 @@ function viewArticle(id) {
   if (!a) return viewNotFound();
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/ai">${t('ai')}</a> / ${t('industryPoints')}</div>
-      <h1>${esc(a.title)}</h1><p class="sub"><span class="tag">${esc(a.tag)}</span> · ${t('industryArticle')}</p></div>
+      <h1>${esc(a.title)}</h1><p class="sub"><span class="tag">${esc(articleTagLabel(a))}</span> · ${t('industryArticle')}</p></div>
     <div class="article-body">${a.body.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('')}</div>
     <div class="detail-actions"><a class="btn ghost" href="#/ai">${t('backToAi')}</a></div>
   </div>`;
 }
 
 /* ---------------- 科技新闻 ---------------- */
-// 云端新闻缓存（接通 Supabase 后由定时任务每小时更新；未接通用静态快照）
+// 云端新闻缓存（接通 Supabase 后由定时任务每小时更新；未接通用本地快照）
 let cloudNews = [];
 function newsItemHtml(n) {
   return `<a class="news-item" href="#/news/${esc(n.id)}">
-      <h3>${esc(n.title)}</h3><p>${esc(n.summary || '')}</p>
-      <div class="n-meta">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(n.category || '')].filter(Boolean).join(' · ')}</div>
+      ${n.image_url ? `<img class="news-thumb" src="${esc(n.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+      <div class="news-text"><h3>${esc(n.title)}</h3><p>${esc(n.summary || '')}</p>
+      <div class="n-meta">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</div></div>
     </a>`;
 }
 function viewNews() {
@@ -1010,7 +1058,7 @@ function viewNews() {
       <h1>${t('news')}</h1><p class="sub" id="news-sub">${tf('newsSub', { date: esc(fmtAt(D.newsGenerated) || D.newsGenerated) })}</p></div>
     <div class="news-list">${items.map(newsItemHtml).join('')}</div>
   </div>`;
-  // 已接通时从云端拉最新新闻（云端在前、静态快照去重补后），失败则保留快照
+  // 已接通时从云端拉最新新闻（云端在前、本地快照去重补后），失败则保留快照
   if (cloud.enabled()) {
     cloud.loadNews().then(fresh => {
       if (!fresh || !document.querySelector('.news-list') || location.hash !== '#/news') return;
@@ -1030,7 +1078,8 @@ function viewNewsDetail(id) {
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/news">${t('news')}</a> / ${t('newsDetail')}</div>
       <h1 style="font-size:24px">${esc(n.title)}</h1>
-      <p class="sub">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(n.category || '')].filter(Boolean).join(' · ')}</p></div>
+      <p class="sub">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</p></div>
+    ${n.image_url ? `<img class="news-hero" src="${esc(n.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
     <p class="article-body">${esc(n.summary || '')}</p>
     <div class="news-source">
       <p class="search-meta">${t('newsSnapshotNote')}</p>
@@ -1306,7 +1355,7 @@ function viewSearch(q) {
     ${total === 0 && ql ? `<p class="empty">${t('searchEmpty')}</p>` : ''}
     ${results.courses.length ? `<section class="section"><h2>${t('courses')}</h2><div class="grid">${results.courses.map(courseCard).join('')}</div></section>` : ''}
     ${results.robots.length ? `<section class="section"><h2>${t('robots')}</h2><div class="robot-grid">${results.robots.map(robotCard).join('')}</div></section>` : ''}
-    ${results.ai.length ? `<section class="section"><h2>${t('ai')}</h2><div class="ai-grid">${results.ai.map(a => `<a class="ai-card" href="#/ai/${esc(a.id)}"><span class="ai-icon" style="background:${esc(a.color)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : esc(a.mono || a.name.slice(0, 2))}</span><span><h3>${esc(a.name)}</h3><span class="ai-vendor">${esc(a.vendor)} · ${esc(a.kind)}</span><p>${esc(a.intro)}</p></span></a>`).join('')}</div></section>` : ''}
+    ${results.ai.length ? `<section class="section"><h2>${t('ai')}</h2><div class="ai-grid">${results.ai.map(a => `<a class="ai-card" href="#/ai/${esc(a.id)}"><span class="ai-icon" style="background:${esc(a.color)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : esc(a.mono || a.name.slice(0, 2))}</span><span><h3>${esc(a.name)}</h3><span class="ai-vendor">${esc(a.vendor)} · ${esc(aiKindLabel(a))}</span><p>${esc(a.intro)}</p></span></a>`).join('')}</div></section>` : ''}
     ${results.articles.length ? `<section class="section"><h2>${t('industryArticles')}</h2><div class="article-list">${results.articles.map(a => `<a class="article-item" href="#/article/${esc(a.id)}"><h3>${esc(a.title)}</h3></a>`).join('')}</div></section>` : ''}
     ${results.news.length ? `<section class="section"><h2>${t('news')}</h2><div class="news-list">${results.news.map(n => `<a class="news-item" href="#/news/${esc(n.id)}"><h3>${esc(n.title)}</h3><p>${esc(n.summary || '')}</p></a>`).join('')}</div></section>` : ''}
   </div>`;

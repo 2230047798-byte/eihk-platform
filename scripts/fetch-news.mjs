@@ -2,6 +2,8 @@
 // 位置：仓库 scripts/fetch-news.mjs（配合 .github/workflows/news-hourly.yml 每小时跑）
 // 环境变量：SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY（GitHub Secrets 里放，不要写进代码）
 // 行为：从下面 FEEDS 逐个抓 RSS → 按关键词过滤到具身智能/人形机器人/AI 相关 →
+//       取图（media:content 取最大 → media:thumbnail → enclosure 仅 image/* →
+//       正文 HTML 里第一个 <img src>；取不到留空，不编图、不占位、不抓文章页）→
 //       去重（链接 sha256 前 16 位作 id）→ upsert 进 Supabase news 表 → 删 60 天前的旧闻。
 // 单个源失败只跳过该源；全部源失败或写库失败才以非零退出。
 import { createHash } from 'node:crypto';
@@ -29,9 +31,46 @@ const FEEDS = [
 const parser = new Parser({
   timeout: 15000,
   headers: { 'User-Agent': 'eihk-news-bot/1.0 (+https://jushenzhineng.pages.dev)' },
+  customFields: {
+    item: [
+      ['media:content', 'mediaContent', { keepArray: true }],
+      ['media:thumbnail', 'mediaThumbnail'],
+      ['content:encoded', 'contentEncoded'],
+    ],
+  },
 });
 
 const stripHtml = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+// 取图（只读 RSS 本身，不抓文章页）：
+//   1) media:content（多个时取最大的：宽×高，其次 fileSize）
+//   2) media:thumbnail
+//   3) enclosure（只取 type 是 image/* 的）
+//   4) 正文 HTML（content:encoded 全文优先，其次 description）里第一个 <img src>
+// 取不到返回 null，不编假图、不放占位图。
+const attrUrl = (o) => String((o && (o.$?.url || o.url)) || '').trim();
+const pickImage = (item) => {
+  const mc = item.mediaContent;
+  if (Array.isArray(mc) && mc.length) {
+    let best = '', bestScore = -1;
+    for (const m of mc) {
+      const u = attrUrl(m);
+      if (!u) continue;
+      const a = m.$ || {};
+      const score = (parseInt(a.width || 0, 10) || 0) * (parseInt(a.height || 0, 10) || 0)
+        || (parseInt(a.fileSize || 0, 10) || 0);
+      if (score >= bestScore) { bestScore = score; best = u; }
+    }
+    if (best) return best;
+  }
+  const thumb = attrUrl(item.mediaThumbnail);
+  if (thumb) return thumb;
+  const enc = item.enclosure;
+  if (enc && enc.url && /^image\//i.test(enc.type || '')) return enc.url.trim();
+  const html = item.contentEncoded || item.content || item.description || '';
+  const m = String(html).match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (m) return m[1].trim();
+  return null;
+};
 const hit = (text, kws) => { const t = ' ' + text.toLowerCase() + ' '; return kws.some(k => t.includes(k.toLowerCase())); };
 const categoryOf = (text) => (hit(text, ROBOT_KW) ? '具身智能' : hit(text, AI_KW) ? 'AI 大模型' : '科技新闻');
 
@@ -56,6 +95,7 @@ for (const feed of FEEDS) {
         title: title.slice(0, 200),
         summary,
         url: url.slice(0, 500),
+        image_url: pickImage(item),
         source_name: feed.name,
         category: categoryOf(text),
         published_at: published ? new Date(published).toISOString() : new Date().toISOString(),

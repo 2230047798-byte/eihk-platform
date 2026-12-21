@@ -12,10 +12,16 @@ export class Viewer {
     this.opts = opts;
     this.onPart = opts.onPart || (() => {});
     this.explodeFactor = 0;
+    this.gripValue = 0;
+    this.gripAxis = null;   // 夹爪开合轴线（世界坐标，+轴从左夹持垫指向右夹持垫）
+    this.gripTravel = 0;    // 夹爪行程 = 左右夹持垫沿轴线的间隙
+    this._gripMoves = null; // Map<mesh, 'L'|'R'>：随开合平移的件
     this.units = [];       // {obj, base, dir}
     this.graspPivots = []; // {pivot, axis, angle}
     this.graspTendons = []; // 通长腱绳：抓握时藏起来（刚性转不动，会变成斜插的棍子）
     this.selected = null;
+    this.hovered = null;
+    this.discBaseY = null;
     this.disposed = false;
     this._buildStage();
   }
@@ -83,6 +89,13 @@ export class Viewer {
     this.disc = disc;
     this.scene.add(disc);
 
+    // 悬停 tooltip：挂在 stage 上，只用行内样式；stage 相对定位也在 JS 里设
+    this.stage.style.position = 'relative';
+    const tip = document.createElement('div');
+    tip.style.cssText = 'position:absolute;display:none;pointer-events:none;z-index:5;background:rgba(20,26,32,.92);color:#f5f7fa;font-size:12px;line-height:1.4;padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.18);white-space:nowrap;';
+    stage.appendChild(tip);
+    this.tooltip = tip;
+
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this._bindPointer();
@@ -104,8 +117,10 @@ export class Viewer {
   _bindPointer() {
     const el = this.renderer.domElement;
     let downAt = null;
-    el.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+    this._dragging = false;
+    el.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; this._dragging = true; this._clearHover(); });
     el.addEventListener('pointerup', (e) => {
+      this._dragging = false;
       if (!downAt) return;
       const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
       downAt = null;
@@ -116,6 +131,73 @@ export class Viewer {
       const hits = this.raycaster.intersectObjects(this.modelRoot.children, true);
       if (hits.length) this.selectUnit(this._unitOf(hits[0].object));
     });
+    el.addEventListener('pointercancel', () => { this._dragging = false; downAt = null; });
+    // 悬停：触屏跳过，拖动中跳过，requestAnimationFrame 节流
+    this._hoverPending = false;
+    this._hoverEvt = null;
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || this._dragging) return;
+      this._hoverEvt = e;
+      if (this._hoverPending) return;
+      this._hoverPending = true;
+      requestAnimationFrame(() => { this._hoverPending = false; this._doHover(this._hoverEvt); });
+    });
+    el.addEventListener('pointerleave', () => this._clearHover());
+  }
+
+  _doHover(evt) {
+    if (!this.modelRoot || this.disposed || !evt) return;
+    const el = this.renderer.domElement;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    this.pointer.set(((evt.clientX - r.left) / r.width) * 2 - 1, -((evt.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.modelRoot.children, true);
+    this._setHover(hits.length ? this._unitOf(hits[0].object) : null, evt);
+  }
+
+  _setHover(unit, evt) {
+    if (this.hovered === unit) {
+      if (unit && evt) this._moveTooltip(evt);
+      return;
+    }
+    this._clearHover();
+    this.hovered = unit;
+    if (!unit) return;
+    // 悬停高亮用琥珀色，与点击选中的绿色区分；已选中件不覆盖
+    if (unit !== this.selected) {
+      unit.obj.traverse((o) => {
+        if (o.isMesh && o.material && o.material.emissive) {
+          if (o.userData._em === undefined) o.userData._em = o.material.emissive.getHex();
+          if (o.userData._emi === undefined) o.userData._emi = o.material.emissiveIntensity;
+          o.material.emissive.setHex(0x8a6d1b);
+          o.material.emissiveIntensity = 0.6;
+        }
+      });
+    }
+    this.tooltip.textContent = unit.name;
+    this.tooltip.style.display = 'block';
+    if (evt) this._moveTooltip(evt);
+  }
+
+  _clearHover() {
+    const u = this.hovered;
+    this.hovered = null;
+    if (this.tooltip) this.tooltip.style.display = 'none';
+    if (!u || u === this.selected) return; // 选中件的高亮不动
+    u.obj.traverse((o) => {
+      if (o.isMesh && o.material && o.material.emissive) {
+        o.material.emissive.setHex(o.userData._em || 0x000000);
+        if (o.userData._emi !== undefined) o.material.emissiveIntensity = o.userData._emi;
+      }
+    });
+  }
+
+  _moveTooltip(evt) {
+    const r = this.stage.getBoundingClientRect();
+    const x = evt.clientX - r.left, y = evt.clientY - r.top;
+    this.tooltip.style.left = Math.min(x + 14, Math.max(r.width - 120, 0)) + 'px';
+    this.tooltip.style.top = Math.max(y + 14, 0) + 'px';
   }
 
   load(url) {
@@ -167,6 +249,7 @@ export class Viewer {
     scene.updateMatrixWorld(true);
     // 地面圆盘放到模型底部
     this.disc.position.y = -size.y / 2 - this.modelSize * 0.02;
+    this.discBaseY = this.disc.position.y;
     this.disc.scale.setScalar(this.modelSize * 1.1);
 
     // 相机适配
@@ -181,9 +264,25 @@ export class Viewer {
     // 灵巧手：先建抓握关节（会重组手指节点）
     if (this.opts.grasp) this._buildGrasp(scene);
 
-    // 拆解单元：优先 G01..GNN 分组节点，否则用场景顶层子节点
+    // 夹爪：先算开合轴线与行程（只记录件与左右，不重组节点）
+    if (this.opts.grip) this._buildGrip(scene);
+
+    // 拆解单元：抓握模型按组拆（grasp pivots 依赖分组），其余按单个 mesh 拆
     this.units = this._collectUnits(scene);
     this._storeUnitBases();
+
+    // 夹爪开合：把 _buildGrip 记的左右件映射到 unit，算各自的局部轴向
+    if (this.opts.grip && this._gripMoves && this.gripAxis) {
+      for (const u of this.units) {
+        const side = this._gripMoves.get(u.obj);
+        if (!side) continue;
+        u.gripSide = side;
+        const pq = new THREE.Quaternion();
+        if (u.obj.parent) u.obj.parent.getWorldQuaternion(pq);
+        u.gripLocalAxis = this.gripAxis.clone().applyQuaternion(pq.invert());
+      }
+      if (this.gripValue) this.setGrip(this.gripValue);
+    }
 
     // 零件列表回调
     if (this.opts.onParts) this.opts.onParts(this.units.map(u => u.name));
@@ -195,24 +294,39 @@ export class Viewer {
     // （"G01 后盖紧固螺钉" -> "G01_后盖紧固螺钉"），所以前缀用 [_ ] 匹配；
     // 展示时再把下划线还原为空格。
     const disp = (n) => (n || '零件').replace(/^G\d+[_\s]+/, '').replace(/_/g, ' ');
-    const gNodes = [];
-    scene.traverse((o) => { if (/^G\d+[_\s]/.test(o.name || '')) gNodes.push(o); });
-    let roots;
-    if (gNodes.length >= 2) {
-      roots = gNodes;
-    } else if (scene.children.length === 1 && scene.children[0].children.length > 1) {
-      roots = scene.children[0].children.slice();
-    } else {
-      roots = scene.children.slice();
+    // 抓握模型（灵巧手）保持按组拆解：grasp pivots 依赖分组
+    if (this.opts.grasp) {
+      const gNodes = [];
+      scene.traverse((o) => { if (/^G\d+[_\s]/.test(o.name || '')) gNodes.push(o); });
+      let roots;
+      if (gNodes.length >= 2) {
+        roots = gNodes;
+      } else if (scene.children.length === 1 && scene.children[0].children.length > 1) {
+        roots = scene.children[0].children.slice();
+      } else {
+        roots = scene.children.slice();
+      }
+      return roots.filter(o => o.name && !/^(FIXED_BODY|OUTPUT_LINK)$/.test(o.name) || gNodes.length >= 2)
+        .map(o => ({ obj: o, name: disp(o.name) }));
     }
-    return roots.filter(o => o.name && !/^(FIXED_BODY|OUTPUT_LINK)$/.test(o.name) || gNodes.length >= 2)
-      .map(o => ({ obj: o, name: disp(o.name) }));
+    // 其余模型按单个 mesh 拆解：关节 GLB 有 103 个带名字的 mesh。
+    // mesh 可能在 G-group 之下，位移方向按 _storeUnitBases 的 localDir 逻辑处理。
+    const meshes = [];
+    scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    const counts = {};
+    return meshes.map((o) => {
+      let name = o.name ? disp(o.name) : '零件';
+      counts[name] = (counts[name] || 0) + 1;
+      if (counts[name] > 1) name = name + '（' + counts[name] + '）';
+      return { obj: o, name };
+    });
   }
 
   _storeUnitBases() {
     const center = new THREE.Vector3(0, 0, 0);
     for (const u of this.units) {
       u.base = u.obj.position.clone();
+      u.gripOffset = new THREE.Vector3(); // 夹爪开合偏移，默认零，与拆解位移叠加
       const b = new THREE.Box3().setFromObject(u.obj);
       const c = b.getCenter(new THREE.Vector3());
       const dir = c.clone().sub(center);
@@ -237,6 +351,21 @@ export class Viewer {
   }
 
   selectUnit(unit) {
+    // 选中悬停中的零件时先清悬停态：悬停的琥珀色不能残留，也不能在
+    // 之后 pointerleave 时把选中高亮恢复掉
+    if (this.hovered) {
+      const h = this.hovered;
+      this.hovered = null;
+      if (this.tooltip) this.tooltip.style.display = 'none';
+      if (h !== unit && h !== this.selected) {
+        h.obj.traverse((o) => {
+          if (o.isMesh && o.material && o.material.emissive) {
+            o.material.emissive.setHex(o.userData._em || 0x000000);
+            if (o.userData._emi !== undefined) o.material.emissiveIntensity = o.userData._emi;
+          }
+        });
+      }
+    }
     // 取消旧高亮
     if (this.selected) {
       this.selected.obj.traverse((o) => {
@@ -256,15 +385,22 @@ export class Viewer {
     this.onPart(unit ? unit.name : '');
   }
 
+  // 统一应用零件位置：base + 拆解位移 + 夹爪开合偏移（三者叠加共存）
+  _applyUnitPositions() {
+    const f = this.explodeFactor || 0;
+    for (const u of this.units) {
+      const d = ((u.dist || 0) * 1.5 + this.modelSize * 0.15) * f;
+      u.obj.position.copy(u.base).addScaledVector(u.localDir, d);
+      if (u.gripOffset) u.obj.position.add(u.gripOffset);
+    }
+  }
+
   setExplode(f) {
     this.explodeFactor = f;
     // 每个零件按它离模型中心的远近散开（离中心越远移得越远）：
     // 之前是所有零件移同样的距离，同侧零件的相对位置不变，
     // 所以整台电机只裂成前后两块。现在 19 组会沿轴向一节节散开。
-    for (const u of this.units) {
-      const d = ((u.dist || 0) * 1.5 + this.modelSize * 0.15) * f;
-      u.obj.position.copy(u.base).addScaledVector(u.localDir, d);
-    }
+    this._applyUnitPositions();
     // 拆解时把相机沿当前视线拉远，保证拆开的零件仍在画面内；
     // 复原时回到适配距离（RV 这类大外壳零件全拆后会超出原画幅）。
     if (this.fitDistance) {
@@ -276,6 +412,81 @@ export class Viewer {
         this.controls.update();
       }
     }
+    // 地面圆盘跟随拆解后的整体包围盒：拆开后零件散得更低，
+    // 圆盘必须沉到最低零件下方，否则零件穿过圆盘；
+    // f=0 时回到原位。
+    if (this.modelRoot && this.modelSize) {
+      if (f > 0) {
+        const box = new THREE.Box3().setFromObject(this.modelRoot);
+        this.disc.position.y = box.min.y - this.modelSize * 0.02;
+      } else if (this.discBaseY !== null && this.discBaseY !== undefined) {
+        this.disc.position.y = this.discBaseY;
+      }
+    }
+  }
+
+  // ---- 夹爪开合：左右件沿丝杠轴线平移，丝杠只转不动 ----
+  // 注意：scene 已居中（scene.position = -modelCenter），Box3 给的是世界坐标，
+  // 轴线是世界坐标下的方向，落到 unit 上时再按父级四元数换算（同 localDir）。
+  _buildGrip(scene) {
+    // 名字归一化：只留中英数，兼容 GLTFLoader 的下划线化与全角括号
+    const norm = (s) => (s || '').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '');
+    const byName = new Map();
+    scene.traverse((o) => { if (o.name) byName.set(norm(o.name), o); });
+    const screw = byName.get(norm('双向丝杠轴'));
+    const padL = byName.get(norm('左夹持垫'));
+    const padR = byName.get(norm('右夹持垫'));
+    if (!screw || !padL || !padR) {
+      window.__viewerError = 'grip: missing screw/pads';
+      return;
+    }
+    // 轴线取双向丝杠轴包围盒的最长轴
+    const sbox = new THREE.Box3().setFromObject(screw);
+    const ssize = sbox.getSize(new THREE.Vector3());
+    const axis = new THREE.Vector3(1, 0, 0);
+    if (ssize.y >= ssize.x && ssize.y >= ssize.z) axis.set(0, 1, 0);
+    else if (ssize.z >= ssize.x && ssize.z >= ssize.y) axis.set(0, 0, 1);
+    // mesh 沿轴线的投影区间（取包围盒 8 个角点投影）
+    const interval = (obj) => {
+      const b = new THREE.Box3().setFromObject(obj);
+      let mn = Infinity, mx = -Infinity;
+      const p = new THREE.Vector3();
+      for (let i = 0; i < 8; i++) {
+        p.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+        const t = p.dot(axis);
+        if (t < mn) mn = t;
+        if (t > mx) mx = t;
+      }
+      return { min: mn, max: mx };
+    };
+    const iL = interval(padL), iR = interval(padR);
+    const cL = (iL.min + iL.max) / 2, cR = (iR.min + iR.max) / 2;
+    if (cR < cL) axis.negate(); // +轴：从左夹持垫指向右夹持垫
+    // 行程 = 两垫沿轴线的间隙，v=1 时各移 travel/2，两垫正好接触
+    this.gripAxis = axis;
+    this.gripTravel = Math.max(0, Math.max(iL.min, iR.min) - Math.min(iL.max, iR.max));
+    // 移动件（左右镜像）：其余件（丝杠/导轨/电机/壳体/传感器）不动
+    this._gripMoves = new Map();
+    const bases = ['夹指基座', '夹指臂', '夹指尖板', '夹持垫', '防滑纹', '指尖力传感片', '夹指连接销', '上滑块', '下滑块', '驱动螺母', '滑块防尘刮片'];
+    for (const b of bases) {
+      const l = byName.get(norm('左' + b)), r = byName.get(norm('右' + b));
+      if (l) this._gripMoves.set(l, 'L');
+      if (r) this._gripMoves.set(r, 'R');
+    }
+    const rl = byName.get(norm('位移读数头（左）')), rr = byName.get(norm('位移读数头（右）'));
+    if (rl) this._gripMoves.set(rl, 'L');
+    if (rr) this._gripMoves.set(rr, 'R');
+  }
+
+  // 夹爪开合：v∈[0,1]，0 张开、1 完全夹紧；与拆解共存（叠加在 base+拆解位移上）
+  setGrip(v) {
+    this.gripValue = Math.max(0, Math.min(1, v || 0));
+    const half = (this.gripTravel || 0) * 0.5 * this.gripValue;
+    for (const u of this.units) {
+      if (!u.gripSide || !u.gripLocalAxis) continue;
+      u.gripOffset.copy(u.gripLocalAxis).multiplyScalar(u.gripSide === 'L' ? half : -half);
+    }
+    this._applyUnitPositions();
   }
 
   setAutoRotate(on) {
@@ -387,6 +598,7 @@ export class Viewer {
   dispose() {
     this.disposed = true;
     if (this._ro) this._ro.disconnect();
+    if (this.tooltip && this.tooltip.parentNode) this.tooltip.parentNode.removeChild(this.tooltip);
     this.controls.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode) this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);

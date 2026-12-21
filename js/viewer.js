@@ -26,11 +26,11 @@ export class Viewer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.3;
     stage.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x101418);
+    this.scene.background = new THREE.Color(0x2b333d);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100);
     this.camera.position.set(0.35, 0.25, 0.45);
 
@@ -40,23 +40,42 @@ export class Viewer {
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
-    // 灯光：主光 + 补光 + 顶光 + 环境光，模型有高光但不曝
-    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x1a2027, 0.9);
+    // 灯光：主光 + 补光 + 顶光 + 环境光，黑色金属也要看得清轮廓和细节
+    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x2a3138, 1.6);
     this.scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    const key = new THREE.DirectionalLight(0xffffff, 3.2);
     key.position.set(0.5, 0.8, 0.6);
     this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0xcfe8ff, 0.9);
+    const fill = new THREE.DirectionalLight(0xcfe8ff, 1.5);
     fill.position.set(-0.6, 0.2, -0.4);
     this.scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffffff, 0.7);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.4);
     rim.position.set(0, -0.5, -0.8);
     this.scene.add(rim);
+    const top = new THREE.DirectionalLight(0xfff2dd, 1.2);
+    top.position.set(0, 1, 0.2);
+    this.scene.add(top);
+
+    // 简易影棚环境：给金属材质一点反光，黑零件不再是一团黑
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const env = new THREE.Scene();
+    const panel = (color, k, w, h, x, y, z) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })
+      );
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+    };
+    panel(0xffffff, 6, 4, 2, 0, 3, 2);    // 顶面大柔光
+    panel(0xfff1d6, 4, 3, 2, -3, 1, 1);   // 左侧暖光
+    panel(0xcfe8ff, 4, 3, 2, 3, 0.5, -1); // 右侧冷光
+    this.scene.environment = pmrem.fromScene(env, 0.04).texture;
+    pmrem.dispose();
 
     // 地面微光圆盘，衬托深色舞台
     const disc = new THREE.Mesh(
       new THREE.CircleGeometry(1, 48),
-      new THREE.MeshBasicMaterial({ color: 0x1a2129, transparent: true, opacity: 0.9 })
+      new THREE.MeshBasicMaterial({ color: 0x232c35, transparent: true, opacity: 0.9 })
     );
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = -0.001;
@@ -192,6 +211,7 @@ export class Viewer {
       const b = new THREE.Box3().setFromObject(u.obj);
       const c = b.getCenter(new THREE.Vector3());
       const dir = c.clone().sub(center);
+      u.dist = dir.length();
       if (dir.lengthSq() < 1e-8) dir.set(0, 1, 0);
       u.dir = dir.normalize();
       // 局部方向：父级若有旋转要换算
@@ -233,8 +253,11 @@ export class Viewer {
 
   setExplode(f) {
     this.explodeFactor = f;
-    const d = this.modelSize * 0.45 * f;
+    // 每个零件按它离模型中心的远近散开（离中心越远移得越远）：
+    // 之前是所有零件移同样的距离，同侧零件的相对位置不变，
+    // 所以整台电机只裂成前后两块。现在 19 组会沿轴向一节节散开。
     for (const u of this.units) {
+      const d = ((u.dist || 0) * 1.5 + this.modelSize * 0.15) * f;
       u.obj.position.copy(u.base).addScaledVector(u.localDir, d);
     }
     // 拆解时把相机沿当前视线拉远，保证拆开的零件仍在画面内；
@@ -243,7 +266,7 @@ export class Viewer {
       const target = this.controls.target;
       const dir = this.camera.position.clone().sub(target);
       if (dir.lengthSq() > 1e-8) {
-        const want = this.fitDistance * (1 + 0.55 * f);
+        const want = this.fitDistance * (1 + 0.8 * f);
         this.camera.position.copy(target).addScaledVector(dir.normalize(), want);
         this.controls.update();
       }

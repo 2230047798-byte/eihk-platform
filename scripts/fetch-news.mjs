@@ -1,1 +1,85 @@
-Ly8g5YW36Lqr5pm66IO95Lq65b2i5py65Zmo5Lq655+l6K+G5bmz5Y+wIMK3IOaWsOmXu+aKk+WPluiEmuacrAovLyDkvY3nva7vvJrku5PlupMgc2NyaXB0cy9mZXRjaC1uZXdzLm1qc++8iOmFjeWQiCAuZ2l0aHViL3dvcmtmbG93cy9uZXdzLWhvdXJseS55bWwg5q+P5bCP5pe26LeR77yJCi8vIOeOr+Wig+WPmOmHj++8mlNVUEFCQVNFX1VSTOOAgVNVUEFCQVNFX1NFUlZJQ0VfUk9MRV9LRVnvvIhHaXRIdWIgU2VjcmV0cyDph4zmlL7vvIzkuI3opoHlhpnov5vku6PnoIHvvIkKLy8g6KGM5Li677ya5LuO5LiL6Z2iIEZFRURTIOmAkOS4quaKkyBSU1Mg4oaSIOaMieWFs+mUruivjei/h+a7pOWIsOWFt+i6q+aZuuiDvS/kurrlvaLmnLrlmajkurovQUkg55u45YWzIOKGkgovLyAgICAgICDljrvph43vvIjpk77mjqUgc2hhMjU2IOWJjSAxNiDkvY3kvZwgaWTvvInihpIgdXBzZXJ0IOi/myBTdXBhYmFzZSBuZXdzIOihqCDihpIg5YigIDYwIOWkqeWJjeeahOaXp+mXu+OAggovLyDljZXkuKrmupDlpLHotKXlj6rot7Pov4for6XmupDvvJvlhajpg6jmupDlpLHotKXmiJblhpnlupPlpLHotKXmiY3ku6XpnZ7pm7bpgIDlh7rjgIIKaW1wb3J0IHsgY3JlYXRlSGFzaCB9IGZyb20gJ25vZGU6Y3J5cHRvJzsKaW1wb3J0IFBhcnNlciBmcm9tICdyc3MtcGFyc2VyJzsKaW1wb3J0IHsgY3JlYXRlQ2xpZW50IH0gZnJvbSAnQHN1cGFiYXNlL3N1cGFiYXNlLWpzJzsKCmNvbnN0IFNVUEFCQVNFX1VSTCA9IHByb2Nlc3MuZW52LlNVUEFCQVNFX1VSTCB8fCAnJzsKY29uc3QgU0VSVklDRV9LRVkgPSBwcm9jZXNzLmVudi5TVVBBQkFTRV9TRVJWSUNFX1JPTEVfS0VZIHx8ICcnOwppZiAoIVNVUEFCQVNFX1VSTCB8fCAhU0VSVklDRV9LRVkpIHsKICBjb25zb2xlLmVycm9yKCfnvLrlsJHnjq/looPlj5jph48gU1VQQUJBU0VfVVJMIOaIliBTVVBBQkFTRV9TRVJWSUNFX1JPTEVfS0VZ77yI6K+35Zyo5LuT5bqTIFNldHRpbmdzIOKGkiBTZWNyZXRzIGFuZCB2YXJpYWJsZXMg4oaSIEFjdGlvbnMg6YeM5re75Yqg77yJ44CCJyk7CiAgcHJvY2Vzcy5leGl0KDEpOwp9CgovLyDlhbPplK7or43vvJrmoIfpopjmiJbmkZjopoHlkb3kuK3ku7vkuIDmiY3mlLblvZXvvIjnu7zlkIjmupDpnIDopoHov4fmu6TvvJvmnLrlmajkurrkuJPkuJrmupDkuI3ov4fmu6TvvIkKY29uc3QgUk9CT1RfS1cgPSBbJ+acuuWZqOS6uicsICfkurrlvaInLCAn5YW36LqrJywgJ+eBteW3p+aJiycsICfmnLrmorDoh4InLCAn5Lu/5Lq6JywgJ+Wbm+i2sycsICflj4zotrMnLCAncm9ib3QnLCAnaHVtYW5vaWQnLCAnZW1ib2RpZWQnLCAnZGV4dGVyb3VzJywgJ21hbmlwdWxhdG9yJywgJ3F1YWRydXBlZCcsICdiaXBlZCddOwpjb25zdCBBSV9LVyA9IFsn5aSn5qih5Z6LJywgJ+S6uuW3peaZuuiDvScsICdBSSAnLCAnQUnvvIwnLCAnQUnjgIInLCAnTExNJywgJ1ZMQScsICdtdWx0aW1vZGFsJywgJ+WkmuaooeaAgScsICdhZ2VudCcsICfmmbrog73kvZMnLCAnR1BUJywgJ0NsYXVkZScsICdHZW1pbmknLCAnRGVlcFNlZWsnLCAnUXdlbicsICfpgJrkuYknLCAn6LGG5YyFJywgJ0tpbWknLCAn5pm66LCxJywgJ+mYtui3gycsICdvcGVuYWknLCAnYW50aHJvcGljJywgJ2dvb2dsZSBkZWVwbWluZCddOwpjb25zdCBGRUVEUyA9IFsKICB7IG5hbWU6ICdJVOS5i+WuticsIHVybDogJ2h0dHBzOi8vd3d3Lml0aG9tZS5jb20vcnNzLycsIGZpbHRlcjogdHJ1ZSB9LAogIHsgbmFtZTogJ1RoZSBSb2JvdCBSZXBvcnQnLCB1cmw6ICdodHRwczovL3d3dy50aGVyb2JvdHJlcG9ydC5jb20vZmVlZC8nLCBmaWx0ZXI6IGZhbHNlIH0sCiAgeyBuYW1lOiAnVGVjaENydW5jaCBBSScsIHVybDogJ2h0dHBzOi8vdGVjaGNydW5jaC5jb20vY2F0ZWdvcnkvYXJ0aWZpY2lhbC1pbnRlbGxpZ2VuY2UvZmVlZC8nLCBmaWx0ZXI6IHRydWUgfSwKICB7IG5hbWU6ICdIdWdnaW5nIEZhY2UgQmxvZycsIHVybDogJ2h0dHBzOi8vaHVnZ2luZ2ZhY2UuY28vYmxvZy9mZWVkLnhtbCcsIGZpbHRlcjogZmFsc2UgfSwKICB7IG5hbWU6ICdCQkMgVGVjaG5vbG9neScsIHVybDogJ2h0dHBzOi8vZmVlZHMuYmJjaS5jby51ay9uZXdzL3RlY2hub2xvZ3kvcnNzLnhtbCcsIGZpbHRlcjogdHJ1ZSB9LApdOwoKY29uc3QgcGFyc2VyID0gbmV3IFBhcnNlcih7CiAgdGltZW91dDogMTUwMDAsCiAgaGVhZGVyczogeyAnVXNlci1BZ2VudCc6ICdlaWhrLW5ld3MtYm90LzEuMCAoK2h0dHBzOi8vanVzaGVuemhpbmVuZy5wYWdlcy5kZXYpJyB9LAp9KTsKCmNvbnN0IHN0cmlwSHRtbCA9IChzKSA9PiBTdHJpbmcocyB8fCAnJykucmVwbGFjZSgvPFtePl0qPi9nLCAnJykucmVwbGFjZSgvXHMrL2csICcgJykudHJpbSgpOwpjb25zdCBoaXQgPSAodGV4dCwga3dzKSA9PiB7IGNvbnN0IHQgPSAnICcgKyB0ZXh0LnRvTG93ZXJDYXNlKCkgKyAnICc7IHJldHVybiBrd3Muc29tZShrID0+IHQuaW5jbHVkZXMoay50b0xvd2VyQ2FzZSgpKSk7IH07CmNvbnN0IGNhdGVnb3J5T2YgPSAodGV4dCkgPT4gKGhpdCh0ZXh0LCBST0JPVF9LVykgPyAn5YW36Lqr5pm66IO9JyA6IGhpdCh0ZXh0LCBBSV9LVykgPyAnQUkg5aSn5qih5Z6LJyA6ICfnp5HmioDmlrDpl7snKTsKCmNvbnN0IHJvd3MgPSBbXTsKY29uc3Qgc2VlbiA9IG5ldyBTZXQoKTsKZm9yIChjb25zdCBmZWVkIG9mIEZFRURTKSB7CiAgdHJ5IHsKICAgIGNvbnN0IHBhcnNlZCA9IGF3YWl0IHBhcnNlci5wYXJzZVVSTChmZWVkLnVybCk7CiAgICBsZXQga2VwdCA9IDA7CiAgICBmb3IgKGNvbnN0IGl0ZW0gb2YgcGFyc2VkLml0ZW1zIHx8IFtdKSB7CiAgICAgIGNvbnN0IHRpdGxlID0gc3RyaXBIdG1sKGl0ZW0udGl0bGUpOwogICAgICBjb25zdCB1cmwgPSAoaXRlbS5saW5rIHx8ICcnKS50cmltKCk7CiAgICAgIGlmICghdGl0bGUgfHwgIXVybCB8fCBzZWVuLmhhcyh1cmwpKSBjb250aW51ZTsKICAgICAgY29uc3Qgc3VtbWFyeSA9IHN0cmlwSHRtbChpdGVtLmNvbnRlbnRTbmlwcGV0IHx8IGl0ZW0uY29udGVudCB8fCAnJykuc2xpY2UoMCwgMzAwKTsKICAgICAgY29uc3QgdGV4dCA9IHRpdGxlICsgJyAnICsgc3VtbWFyeTsKICAgICAgaWYgKGZlZWQuZmlsdGVyICYmICFoaXQodGV4dCwgWy4uLlJPQk9UX0tXLCAuLi5BSV9LV10pKSBjb250aW51ZTsKICAgICAgc2Vlbi5hZGQodXJsKTsKICAgICAgY29uc3QgaWQgPSBjcmVhdGVIYXNoKCdzaGEyNTYnKS51cGRhdGUodXJsKS5kaWdlc3QoJ2hleCcpLnNsaWNlKDAsIDE2KTsKICAgICAgY29uc3QgcHVibGlzaGVkID0gaXRlbS5pc29EYXRlIHx8IGl0ZW0ucHViRGF0ZSB8fCBudWxsOwogICAgICByb3dzLnB1c2goewogICAgICAgIGlkLAogICAgICAgIHRpdGxlOiB0aXRsZS5zbGljZSgwLCAyMDApLAogICAgICAgIHN1bW1hcnksCiAgICAgICAgdXJsOiB1cmwuc2xpY2UoMCwgNTAwKSwKICAgICAgICBzb3VyY2VfbmFtZTogZmVlZC5uYW1lLAogICAgICAgIGNhdGVnb3J5OiBjYXRlZ29yeU9mKHRleHQpLAogICAgICAgIHB1Ymxpc2hlZF9hdDogcHVibGlzaGVkID8gbmV3IERhdGUocHVibGlzaGVkKS50b0lTT1N0cmluZygpIDogbmV3IERhdGUoKS50b0lTT1N0cmluZygpLAogICAgICB9KTsKICAgICAga2VwdCsrOwogICAgfQogICAgY29uc29sZS5sb2coYFske2ZlZWQubmFtZX1dIOaKk+WIsCAke3BhcnNlZC5pdGVtcz8ubGVuZ3RoIHx8IDB9IOadoe+8jOaUtuW9lSAke2tlcHR9IOadoWApOwogIH0gY2F0Y2ggKGUpIHsKICAgIGNvbnNvbGUubG9nKGBbJHtmZWVkLm5hbWV9XSDmipPlj5blpLHotKXvvIzot7Pov4fvvJoke2UubWVzc2FnZX1gKTsKICB9Cn0KCmlmICghcm93cy5sZW5ndGgpIHsKICBjb25zb2xlLmVycm9yKCflhajpg6jmlrDpl7vmupDpg73lpLHotKXmiJbml6DmlrDlhoXlrrnvvIzpgIDlh7rnoIEgMeOAgicpOwogIHByb2Nlc3MuZXhpdCgxKTsKfQoKY29uc3Qgc3VwYWJhc2UgPSBjcmVhdGVDbGllbnQoU1VQQUJBU0VfVVJMLCBTRVJWSUNFX0tFWSwgeyBhdXRoOiB7IHBlcnNpc3RTZXNzaW9uOiBmYWxzZSB9IH0pOwpjb25zdCB7IGVycm9yIH0gPSBhd2FpdCBzdXBhYmFzZS5mcm9tKCduZXdzJykudXBzZXJ0KHJvd3MsIHsgb25Db25mbGljdDogJ2lkJyB9KTsKaWYgKGVycm9yKSB7CiAgY29uc29sZS5lcnJvcign5YaZ5YWlIFN1cGFiYXNlIOWksei0pe+8micgKyBlcnJvci5tZXNzYWdlKTsKICBwcm9jZXNzLmV4aXQoMSk7Cn0KLy8g5riF55CGIDYwIOWkqeWJjeeahOaXp+mXu++8jOS/neaMgeihqOWwj+W3pwpjb25zdCBjdXRvZmYgPSBuZXcgRGF0ZShEYXRlLm5vdygpIC0gNjAgKiA4NjQwMGUzKS50b0lTT1N0cmluZygpOwphd2FpdCBzdXBhYmFzZS5mcm9tKCduZXdzJykuZGVsZXRlKCkubHQoJ3B1Ymxpc2hlZF9hdCcsIGN1dG9mZik7CmNvbnNvbGUubG9nKGDlrozmiJDvvJrlhbHlhpnlhaUv5pu05pawICR7cm93cy5sZW5ndGh9IOadoeaWsOmXu++8iOadpea6kO+8miR7RkVFRFMubWFwKGYgPT4gZi5uYW1lKS5qb2luKCfjgIEnKX3vvInjgIJgKTsK
+// 具身智能人形机器人知识平台 · 新闻抓取脚本
+// 位置：仓库 scripts/fetch-news.mjs（配合 .github/workflows/news-hourly.yml 每小时跑）
+// 环境变量：SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY（GitHub Secrets 里放，不要写进代码）
+// 行为：从下面 FEEDS 逐个抓 RSS → 按关键词过滤到具身智能/人形机器人/AI 相关 →
+//       去重（链接 sha256 前 16 位作 id）→ upsert 进 Supabase news 表 → 删 60 天前的旧闻。
+// 单个源失败只跳过该源；全部源失败或写库失败才以非零退出。
+import { createHash } from 'node:crypto';
+import Parser from 'rss-parser';
+import { createClient } from '@supabase/supabase-js';
+
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+if (!SUPABASE_URL || !SERVICE_KEY) {
+  console.error('缺少环境变量 SUPABASE_URL 或 SUPABASE_SERVICE_ROLE_KEY（请在仓库 Settings → Secrets and variables → Actions 里添加）。');
+  process.exit(1);
+}
+
+// 关键词：标题或摘要命中任一才收录（综合源需要过滤；机器人专业源不过滤）
+const ROBOT_KW = ['机器人', '人形', '具身', '灵巧手', '机械臂', '仿人', '四足', '双足', 'robot', 'humanoid', 'embodied', 'dexterous', 'manipulator', 'quadruped', 'biped'];
+const AI_KW = ['大模型', '人工智能', 'AI ', 'AI，', 'AI。', 'LLM', 'VLA', 'multimodal', '多模态', 'agent', '智能体', 'GPT', 'Claude', 'Gemini', 'DeepSeek', 'Qwen', '通义', '豆包', 'Kimi', '智谱', '阶跃', 'openai', 'anthropic', 'google deepmind'];
+const FEEDS = [
+  { name: 'IT之家', url: 'https://www.ithome.com/rss/', filter: true },
+  { name: 'The Robot Report', url: 'https://www.therobotreport.com/feed/', filter: false },
+  { name: 'TechCrunch AI', url: 'https://techcrunch.com/category/artificial-intelligence/feed/', filter: true },
+  { name: 'Hugging Face Blog', url: 'https://huggingface.co/blog/feed.xml', filter: false },
+  { name: 'BBC Technology', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', filter: true },
+];
+
+const parser = new Parser({
+  timeout: 15000,
+  headers: { 'User-Agent': 'eihk-news-bot/1.0 (+https://jushenzhineng.pages.dev)' },
+});
+
+const stripHtml = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+const hit = (text, kws) => { const t = ' ' + text.toLowerCase() + ' '; return kws.some(k => t.includes(k.toLowerCase())); };
+const categoryOf = (text) => (hit(text, ROBOT_KW) ? '具身智能' : hit(text, AI_KW) ? 'AI 大模型' : '科技新闻');
+
+const rows = [];
+const seen = new Set();
+for (const feed of FEEDS) {
+  try {
+    const parsed = await parser.parseURL(feed.url);
+    let kept = 0;
+    for (const item of parsed.items || []) {
+      const title = stripHtml(item.title);
+      const url = (item.link || '').trim();
+      if (!title || !url || seen.has(url)) continue;
+      const summary = stripHtml(item.contentSnippet || item.content || '').slice(0, 300);
+      const text = title + ' ' + summary;
+      if (feed.filter && !hit(text, [...ROBOT_KW, ...AI_KW])) continue;
+      seen.add(url);
+      const id = createHash('sha256').update(url).digest('hex').slice(0, 16);
+      const published = item.isoDate || item.pubDate || null;
+      rows.push({
+        id,
+        title: title.slice(0, 200),
+        summary,
+        url: url.slice(0, 500),
+        source_name: feed.name,
+        category: categoryOf(text),
+        published_at: published ? new Date(published).toISOString() : new Date().toISOString(),
+      });
+      kept++;
+    }
+    console.log(`[${feed.name}] 抓到 ${parsed.items?.length || 0} 条，收录 ${kept} 条`);
+  } catch (e) {
+    console.log(`[${feed.name}] 抓取失败，跳过：${e.message}`);
+  }
+}
+
+if (!rows.length) {
+  console.error('全部新闻源都失败或无新内容，退出码 1。');
+  process.exit(1);
+}
+
+const supabase = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+const { error } = await supabase.from('news').upsert(rows, { onConflict: 'id' });
+if (error) {
+  console.error('写入 Supabase 失败：' + error.message);
+  process.exit(1);
+}
+// 清理 60 天前的旧闻，保持表小巧
+const cutoff = new Date(Date.now() - 60 * 86400e3).toISOString();
+await supabase.from('news').delete().lt('published_at', cutoff);
+console.log(`完成：共写入/更新 ${rows.length} 条新闻（来源：${FEEDS.map(f => f.name).join('、')}）。`);

@@ -734,6 +734,7 @@ function viewAiDetail(id) {
       <div><h1 style="font-size:26px;margin:0">${esc(a.name)}</h1><p style="color:var(--ink-soft);margin:2px 0 0">${esc(a.vendor)} · ${esc(a.kind)}</p></div>
     </div>
     <p class="article-body" style="margin-top:18px">${esc(a.detail)}</p>
+    ${a.chatImg ? `<section class="section"><h2>聊天界面</h2><p class="search-meta">下载 ${esc(a.name)} 后打开，就是这样的对话界面（截图来自官方应用页 / 产品实拍）。</p><img class="chat-shot" src="${esc(a.chatImg)}" alt="${esc(a.name)} 聊天界面截图" loading="lazy"></section>` : `<p class="search-meta" style="margin-top:18px">${esc(a.noChat || '该模型没有面向用户的聊天软件，所以没有聊天界面截图。')}</p>`}
     <div class="detail-actions"><a class="btn ghost" href="#/ai">← 返回全部卡片</a></div>
   </div>`;
 }

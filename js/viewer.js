@@ -1,0 +1,347 @@
+// 三维课堂 · Three.js GLB 查看器（本地 vendor，无 CDN 依赖）
+// 功能：旋转 / 缩放 / 平移 / 一键拆解 / 零件点选高亮 / 自动旋转 / 视角复位 / 灵巧手抓握
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/OrbitControls.js';
+
+const PALM_NORMAL = new THREE.Vector3(0, 0, 1);
+
+export class Viewer {
+  constructor(container, opts = {}) {
+    this.container = container;
+    this.opts = opts;
+    this.onPart = opts.onPart || (() => {});
+    this.explodeFactor = 0;
+    this.units = [];       // {obj, base, dir}
+    this.graspPivots = []; // {pivot, axis, angle}
+    this.selected = null;
+    this.disposed = false;
+    this._buildStage();
+  }
+
+  _buildStage() {
+    const stage = this.container.querySelector('.viewer-stage');
+    this.stage = stage;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    stage.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x101418);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100);
+    this.camera.position.set(0.35, 0.25, 0.45);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+    // 灯光：主光 + 补光 + 顶光 + 环境光，模型有高光但不曝
+    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x1a2027, 0.9);
+    this.scene.add(hemi);
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(0.5, 0.8, 0.6);
+    this.scene.add(key);
+    const fill = new THREE.DirectionalLight(0xcfe8ff, 0.9);
+    fill.position.set(-0.6, 0.2, -0.4);
+    this.scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.7);
+    rim.position.set(0, -0.5, -0.8);
+    this.scene.add(rim);
+
+    // 地面微光圆盘，衬托深色舞台
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 48),
+      new THREE.MeshBasicMaterial({ color: 0x1a2129, transparent: true, opacity: 0.9 })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = -0.001;
+    this.disc = disc;
+    this.scene.add(disc);
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this._bindPointer();
+    this._resize();
+    this._ro = new ResizeObserver(() => this._resize());
+    this._ro.observe(stage);
+    this._loop();
+  }
+
+  _resize() {
+    if (this.disposed) return;
+    const w = this.stage.clientWidth, h = this.stage.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  _bindPointer() {
+    const el = this.renderer.domElement;
+    let downAt = null;
+    el.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+    el.addEventListener('pointerup', (e) => {
+      if (!downAt) return;
+      const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
+      downAt = null;
+      if (moved > 6) return; // 拖动不是点选
+      const r = el.getBoundingClientRect();
+      this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const hits = this.raycaster.intersectObjects(this.modelRoot.children, true);
+      if (hits.length) this.selectUnit(this._unitOf(hits[0].object));
+    });
+  }
+
+  load(url) {
+    const loading = this.container.querySelector('.viewer-loading');
+    const bar = loading ? loading.querySelector('.bar i') : null;
+    const label = loading ? loading.querySelector('.load-label') : null;
+    return new Promise((resolve, reject) => {
+      new GLTFLoader().load(url, (gltf) => {
+        try {
+          if (this.disposed) { window.__viewerError = 'onLoad after dispose'; return; }
+          this._setModel(gltf.scene);
+        } catch (e) {
+          window.__viewerError = 'setModel: ' + (e && e.message) + ' | ' + (e && e.stack || '').split('\n').slice(0, 3).join(' / ');
+          if (loading) loading.innerHTML = '<p>模型解析失败：' + (e && e.message) + '</p>';
+          reject(e);
+          return;
+        }
+        if (loading) loading.style.display = 'none';
+        resolve(gltf);
+      }, (xhr) => {
+        if (xhr.total > 0 && bar) bar.style.width = Math.round(xhr.loaded / xhr.total * 100) + '%';
+        if (label && xhr.total > 0) label.textContent = '模型加载中 ' + Math.round(xhr.loaded / xhr.total * 100) + '%';
+      }, (err) => {
+        window.__viewerError = 'load error: ' + String(err && err.message || err);
+        if (loading) loading.innerHTML = '<p>模型加载失败，请检查网络或刷新页面。</p><p style="font-size:12px;opacity:.7">' + String(err && err.message || err) + '</p>';
+        reject(err);
+      });
+    });
+  }
+
+  _setModel(scene) {
+    if (this.modelRoot) this.scene.remove(this.modelRoot);
+    this.modelRoot = scene;
+    this.scene.add(scene);
+
+    // 归一化：居中 + 缩放到统一尺寸
+    const box = new THREE.Box3().setFromObject(scene);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    this.modelSize = Math.max(size.x, size.y, size.z) || 1;
+    this.modelCenter = center.clone();
+    scene.position.sub(center);
+    // 关键：刚改完 scene.position，必须先刷新矩阵，否则后续 Box3 拿到的是旧的世界矩阵，
+    // 抓握枢轴会落到错误位置（曾导致手指绕指尖旋转、向外甩）。
+    scene.updateMatrixWorld(true);
+    // 地面圆盘放到模型底部
+    this.disc.position.y = -size.y / 2 - this.modelSize * 0.02;
+    this.disc.scale.setScalar(this.modelSize * 1.1);
+
+    // 相机适配
+    const dist = this.modelSize * 2.1;
+    this.camera.position.set(dist * 0.75, dist * 0.5, dist * 0.85);
+    this.controls.target.set(0, 0, 0);
+    this.fitDistance = this.camera.position.distanceTo(this.controls.target);
+    this.controls.minDistance = this.modelSize * 0.35;
+    this.controls.maxDistance = this.modelSize * 6;
+    this.controls.update();
+
+    // 灵巧手：先建抓握关节（会重组手指节点）
+    if (this.opts.grasp) this._buildGrasp(scene);
+
+    // 拆解单元：优先 G01..GNN 分组节点，否则用场景顶层子节点
+    this.units = this._collectUnits(scene);
+    this._storeUnitBases();
+
+    // 零件列表回调
+    if (this.opts.onParts) this.opts.onParts(this.units.map(u => u.name));
+    this._fitStage();
+  }
+
+  _collectUnits(scene) {
+    // 注意：GLTFLoader 会把节点名里的空格/点号清理成下划线
+    // （"G01 后盖紧固螺钉" -> "G01_后盖紧固螺钉"），所以前缀用 [_ ] 匹配；
+    // 展示时再把下划线还原为空格。
+    const disp = (n) => (n || '零件').replace(/^G\d+[_\s]+/, '').replace(/_/g, ' ');
+    const gNodes = [];
+    scene.traverse((o) => { if (/^G\d+[_\s]/.test(o.name || '')) gNodes.push(o); });
+    let roots;
+    if (gNodes.length >= 2) {
+      roots = gNodes;
+    } else if (scene.children.length === 1 && scene.children[0].children.length > 1) {
+      roots = scene.children[0].children.slice();
+    } else {
+      roots = scene.children.slice();
+    }
+    return roots.filter(o => o.name && !/^(FIXED_BODY|OUTPUT_LINK)$/.test(o.name) || gNodes.length >= 2)
+      .map(o => ({ obj: o, name: disp(o.name) }));
+  }
+
+  _storeUnitBases() {
+    const center = new THREE.Vector3(0, 0, 0);
+    for (const u of this.units) {
+      u.base = u.obj.position.clone();
+      const b = new THREE.Box3().setFromObject(u.obj);
+      const c = b.getCenter(new THREE.Vector3());
+      const dir = c.clone().sub(center);
+      if (dir.lengthSq() < 1e-8) dir.set(0, 1, 0);
+      u.dir = dir.normalize();
+      // 局部方向：父级若有旋转要换算
+      const pq = new THREE.Quaternion();
+      if (u.obj.parent) u.obj.parent.getWorldQuaternion(pq);
+      u.localDir = u.dir.clone().applyQuaternion(pq.invert());
+    }
+  }
+
+  _unitOf(obj) {
+    let o = obj;
+    while (o) {
+      const u = this.units.find(x => x.obj === o);
+      if (u) return u;
+      o = o.parent;
+    }
+    return null;
+  }
+
+  selectUnit(unit) {
+    // 取消旧高亮
+    if (this.selected) {
+      this.selected.obj.traverse((o) => {
+        if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(o.userData._em || 0x000000);
+      });
+    }
+    this.selected = unit;
+    if (unit) {
+      unit.obj.traverse((o) => {
+        if (o.isMesh && o.material && o.material.emissive) {
+          if (o.userData._em === undefined) o.userData._em = o.material.emissive.getHex();
+          o.material.emissive.setHex(0x1a5c46);
+          o.material.emissiveIntensity = 0.9;
+        }
+      });
+    }
+    this.onPart(unit ? unit.name : '');
+  }
+
+  setExplode(f) {
+    this.explodeFactor = f;
+    const d = this.modelSize * 0.45 * f;
+    for (const u of this.units) {
+      u.obj.position.copy(u.base).addScaledVector(u.localDir, d);
+    }
+    // 拆解时把相机沿当前视线拉远，保证拆开的零件仍在画面内；
+    // 复原时回到适配距离（RV 这类大外壳零件全拆后会超出原画幅）。
+    if (this.fitDistance) {
+      const target = this.controls.target;
+      const dir = this.camera.position.clone().sub(target);
+      if (dir.lengthSq() > 1e-8) {
+        const want = this.fitDistance * (1 + 0.55 * f);
+        this.camera.position.copy(target).addScaledVector(dir.normalize(), want);
+        this.controls.update();
+      }
+    }
+  }
+
+  setAutoRotate(on) {
+    this.controls.autoRotate = !!on;
+    this.controls.autoRotateSpeed = 1.2;
+  }
+
+  resetView() {
+    const dist = this.modelSize * 2.1;
+    this.camera.position.set(dist * 0.75, dist * 0.5, dist * 0.85);
+    this.controls.target.set(0, 0, 0);
+    this.setExplode(0);
+    this.controls.update();
+  }
+
+  // ---- 灵巧手抓握：按手指关节链建 pivot，绕掌面法向的垂线卷曲 ----
+  // 注意：scene 已居中（scene.position = -modelCenter），Box3 给的是世界坐标，
+  // pivot 的局部坐标要用模型坐标（世界坐标 + modelCenter）。
+  _buildGrasp(scene) {
+    const C = this.modelCenter; // 模型包围盒中心（模型坐标）
+    const toModel = (v) => v.clone().add(C);
+    const fingers = [
+      { name: '食指', segs: ['食指近节指骨', '食指中节指骨', '食指远节指骨'], extra: ['食指指尖盖', '指尖触觉传感器（食指）'] },
+      { name: '中指', segs: ['中指近节指骨', '中指中节指骨', '中指远节指骨'], extra: ['中指指尖盖', '指尖触觉传感器（中指）'] },
+      { name: '无名指', segs: ['无名指近节指骨', '无名指中节指骨', '无名指远节指骨'], extra: ['无名指指尖盖', '指尖触觉传感器（无名指）'] },
+      { name: '小指', segs: ['小指近节指骨', '小指中节指骨', '小指远节指骨'], extra: ['小指指尖盖', '指尖触觉传感器（小指）'] },
+      { name: '拇指', segs: ['拇指近节指骨', '拇指远节指骨'], extra: ['指尖触觉传感器（拇指）'] },
+    ];
+    const byName = {};
+    scene.traverse((o) => { if (o.name) byName[o.name] = o; });
+    const maxAngles = [0.55, 0.75, 0.9]; // 近 / 中 / 远节最大卷曲角（弧度）
+    for (const f of fingers) {
+      const meshes = f.segs.map(n => byName[n]).filter(Boolean);
+      if (meshes.length < 2) continue;
+      // 手指方向：近节中心 -> 远节中心（模型坐标）
+      const c0 = toModel(new THREE.Box3().setFromObject(meshes[0]).getCenter(new THREE.Vector3()));
+      const c1 = toModel(new THREE.Box3().setFromObject(meshes[meshes.length - 1]).getCenter(new THREE.Vector3()));
+      const dir = c1.clone().sub(c0);
+      dir.z = 0; // 投到掌面
+      if (dir.lengthSq() < 1e-8) dir.set(1, 0, 0);
+      dir.normalize();
+      const axis = new THREE.Vector3().crossVectors(dir, PALM_NORMAL).normalize();
+      let parent = scene;
+      let parentBase = new THREE.Vector3(0, 0, 0);
+      meshes.forEach((mesh, i) => {
+        const b = new THREE.Box3().setFromObject(mesh);
+        const min = toModel(b.min), ctr = toModel(b.getCenter(new THREE.Vector3()));
+        // 关节枢轴：沿手指方向的最近端，y/z 取段中心
+        const base = new THREE.Vector3();
+        if (Math.abs(dir.x) >= Math.abs(dir.y)) base.set(min.x, ctr.y, ctr.z);
+        else base.set(ctr.x, min.y, ctr.z);
+        const pivot = new THREE.Group();
+        pivot.name = mesh.name; // 零件列表里显示指节名
+        pivot.position.copy(base).sub(parentBase);
+        parent.add(pivot);
+        // 把 mesh 移进 pivot：保持世界位置不变
+        mesh.position.copy(new THREE.Vector3(0, 0, 0).sub(base));
+        pivot.add(mesh);
+        const angle = maxAngles[i] || 0.7;
+        this.graspPivots.push({ pivot, axis: axis.clone(), angle });
+        parent = pivot;
+        parentBase = base;
+      });
+      // 指尖盖 / 触觉传感器跟随最远节
+      for (const n of f.extra) {
+        const extra = byName[n];
+        if (!extra) continue;
+        const lastBase = parentBase;
+        extra.position.copy(new THREE.Vector3(0, 0, 0).sub(lastBase));
+        parent.add(extra);
+      }
+    }
+  }
+
+  setGrasp(v) {
+    for (const g of this.graspPivots) {
+      g.pivot.quaternion.setFromAxisAngle(g.axis, g.angle * v);
+    }
+  }
+
+  _fitStage() { this._resize(); }
+
+  _loop() {
+    if (this.disposed) return;
+    requestAnimationFrame(() => this._loop());
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    this.disposed = true;
+    if (this._ro) this._ro.disconnect();
+    this.controls.dispose();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode) this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+  }
+}

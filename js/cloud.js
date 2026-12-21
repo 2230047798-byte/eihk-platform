@@ -1,0 +1,254 @@
+// 具身智能人形机器人知识平台 · 云端能力（Supabase）
+// 未配置（cloud-config.js 为空）或 CDN 加载失败时，全部函数静默走本地模式，
+// 网站照常可用：进度/收藏只保存在本机，评论与新闻用静态快照。
+// 本模块不打印任何 console.error，避免污染验证；失败一律静默返回本地结果。
+
+const cfg = () => (window.CLOUD_CONFIG || {});
+export const cloudEnabled = () => Boolean(cfg().supabaseUrl && cfg().supabaseAnonKey && window.supabase);
+
+let client = null;
+let user = null;
+let syncTimer = null;
+let lastSyncAt = 0;
+const authListeners = [];
+
+function getClient() {
+  if (client) return client;
+  if (!cloudEnabled()) return null;
+  try {
+    client = window.supabase.createClient(cfg().supabaseUrl, cfg().supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+  } catch (e) { client = null; }
+  return client;
+}
+
+function emitAuth() { authListeners.forEach(fn => { try { fn(user); } catch (e) {} }); }
+function shortName(u) {
+  if (!u) return '';
+  const meta = u.user_metadata || {};
+  return meta.display_name || (u.email ? u.email.split('@')[0] : '学员');
+}
+
+export const cloud = {
+  enabled: cloudEnabled,
+  get user() { return user; },
+  get lastSyncAt() { return lastSyncAt; },
+  shortName,
+
+  onAuthChange(fn) { authListeners.push(fn); },
+
+  // 初始化：恢复会话；处理邮箱验证回跳（PKCE ?code= 或隐式 #access_token）
+  async init() {
+    const sb = getClient();
+    if (!sb) return { user: null };
+    let recovered = false;
+    try {
+      const { data } = await sb.auth.getSession();
+      user = data && data.session ? data.session.user : null;
+      recovered = Boolean(user) && (location.search.includes('code=') || location.hash.includes('access_token'));
+      // 清理验证回跳参数，避免路由把它当成页面
+      if (location.search.includes('code=') || location.hash.includes('access_token')) {
+        history.replaceState(null, '', '#/account');
+      }
+      // 已登录状态打开页面：先把云端进度/收藏/成绩合并到本机，再把本机推上去
+      if (user) { try { await this.syncDown(); await this.syncUp(); } catch (e) {} }
+    } catch (e) { user = null; }
+    try {
+      sb.auth.onAuthStateChange(async (event, session) => {
+        const next = session ? session.user : null;
+        const wasIn = Boolean(user), nowIn = Boolean(next);
+        user = next;
+        if (event === 'SIGNED_IN' && nowIn) {
+          try { await this.syncDown(); await this.syncUp(); } catch (e) {}
+        }
+        if (wasIn !== nowIn) emitAuth();
+      });
+    } catch (e) {}
+    return { user, recovered };
+  },
+
+  // ---------- 账号 ----------
+  async signUp(email, password, displayName, captchaToken) {
+    const sb = getClient();
+    if (!sb) return { error: '未配置 Supabase' };
+    const opts = { data: { display_name: displayName || '' }, emailRedirectTo: location.origin + '/' };
+    if (captchaToken) opts.captchaToken = captchaToken;
+    const { data, error } = await sb.auth.signUp({ email, password, options: opts });
+    if (error) return { error: error.message };
+    // 需要邮箱验证时 data.session 为空；已验证或关闭验证时直接有 session
+    if (data && data.session) user = data.session.user;
+    return { data, needsConfirm: !(data && data.session) };
+  },
+
+  async signIn(email, password, captchaToken) {
+    const sb = getClient();
+    if (!sb) return { error: '未配置 Supabase' };
+    const opts = {};
+    if (captchaToken) opts.captchaToken = captchaToken;
+    const { data, error } = await sb.auth.signInWithPassword({ email, password, options: opts });
+    if (error) return { error: error.message };
+    if (data && data.session) { user = data.session.user; emitAuth(); }
+    return { data };
+  },
+
+  async signOut() {
+    const sb = getClient();
+    if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
+    user = null;
+    emitAuth();
+  },
+
+  async resetPassword(email) {
+    const sb = getClient();
+    if (!sb) return { error: '未配置 Supabase' };
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' });
+    if (error) return { error: error.message };
+    return { ok: true };
+  },
+
+  async getProfile() {
+    const sb = getClient();
+    if (!sb || !user) return null;
+    try {
+      const { data } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+      return data || null;
+    } catch (e) { return null; }
+  },
+
+  async updateProfile(fields) {
+    const sb = getClient();
+    if (!sb || !user) return { error: '未登录' };
+    const row = { id: user.id, ...fields };
+    const { error } = await sb.from('profiles').upsert(row, { onConflict: 'id' });
+    if (error) return { error: error.message };
+    return { ok: true };
+  },
+
+  // ---------- 同步：本地 store <-> 云端 ----------
+  // store 结构（app.js）：{ done: {courseId: true}, fav: {'course:x'|'robot:y': true}, scores: {quizId: {score,total,at}} }
+  syncSoon() {
+    if (!cloudEnabled() || !user) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { this.syncUp().catch(() => {}); }, 1000);
+  },
+
+  async syncUp() {
+    const sb = getClient();
+    if (!sb || !user) return false;
+    const store = window.__store;
+    if (!store) return false;
+    try {
+      const uid = user.id;
+      const doneIds = Object.keys(store.done || {}).filter(k => store.done[k]);
+      const favIds = Object.keys(store.fav || {}).filter(k => store.fav[k]);
+      const scoreRows = Object.entries(store.scores || {}).map(([quiz_id, s]) => ({
+        user_id: uid, quiz_id, score: s.score || 0, total: s.total || 0
+      }));
+      if (doneIds.length) {
+        await sb.from('progress').upsert(
+          doneIds.map(id => ({ user_id: uid, lesson_id: 'course:' + id, done: true })),
+          { onConflict: 'user_id,lesson_id' });
+      }
+      await sb.from('progress').delete().eq('user_id', uid)
+        .not('lesson_id', 'in', doneIds.length ? '(' + doneIds.map(id => '"course:' + id + '"').join(',') + ')' : '("___none___")');
+      if (favIds.length) {
+        await sb.from('favorites').upsert(
+          favIds.map(id => ({ user_id: uid, item_id: id, item_type: id.startsWith('robot:') ? 'robot' : 'course' })),
+          { onConflict: 'user_id,item_id' });
+      }
+      await sb.from('favorites').delete().eq('user_id', uid)
+        .not('item_id', 'in', favIds.length ? '(' + favIds.map(id => '"' + id + '"').join(',') + ')' : '("___none___")');
+      if (scoreRows.length) {
+        await sb.from('quiz_scores').upsert(scoreRows, { onConflict: 'user_id,quiz_id' });
+      }
+      lastSyncAt = Date.now();
+      return true;
+    } catch (e) { return false; }
+  },
+
+  async syncDown() {
+    const sb = getClient();
+    if (!sb || !user) return false;
+    const store = window.__store;
+    if (!store) return false;
+    try {
+      const uid = user.id;
+      const [p, f, s] = await Promise.all([
+        sb.from('progress').select('lesson_id').eq('user_id', uid).eq('done', true),
+        sb.from('favorites').select('item_id').eq('user_id', uid),
+        sb.from('quiz_scores').select('quiz_id,score,total,updated_at').eq('user_id', uid)
+      ]);
+      let changed = false;
+      (p.data || []).forEach(r => {
+        const id = String(r.lesson_id || '').replace(/^course:/, '');
+        if (id && !store.done[id]) { store.done[id] = true; changed = true; }
+      });
+      (f.data || []).forEach(r => {
+        if (r.item_id && !store.fav[r.item_id]) { store.fav[r.item_id] = true; changed = true; }
+      });
+      (s.data || []).forEach(r => {
+        const cur = store.scores[r.quiz_id];
+        if (!cur || (r.score || 0) > cur.score) {
+          store.scores[r.quiz_id] = { score: r.score || 0, total: r.total || 0, at: Date.parse(r.updated_at) || Date.now() };
+          changed = true;
+        }
+      });
+      if (changed && window.__saveStore) window.__saveStore(true);
+      lastSyncAt = Date.now();
+      return true;
+    } catch (e) { return false; }
+  },
+
+  // ---------- 评论 ----------
+  async loadComments(lessonId) {
+    const sb = getClient();
+    if (!sb) return [];
+    try {
+      const { data } = await sb.from('comments')
+        .select('id,lesson_id,user_id,author_name,body,created_at')
+        .eq('lesson_id', lessonId).eq('is_deleted', false)
+        .order('created_at', { ascending: true });
+      return data || [];
+    } catch (e) { return []; }
+  },
+
+  async postComment(lessonId, body) {
+    const sb = getClient();
+    if (!sb || !user) return { error: '请先登录' };
+    const text = String(body || '').trim();
+    if (!text) return { error: '评论内容不能为空' };
+    if (text.length > 2000) return { error: '评论不能超过 2000 字' };
+    const { error } = await sb.from('comments').insert({
+      lesson_id: lessonId, user_id: user.id, author_name: shortName(user), body: text
+    });
+    if (error) return { error: error.message };
+    return { ok: true };
+  },
+
+  async deleteComment(id) {
+    const sb = getClient();
+    if (!sb || !user) return { error: '请先登录' };
+    const { error } = await sb.from('comments').update({ is_deleted: true }).eq('id', id);
+    if (error) return { error: error.message };
+    return { ok: true };
+  },
+
+  // ---------- 新闻（云端优先，静态快照兜底） ----------
+  async loadNews(limit = 60) {
+    const sb = getClient();
+    if (!sb) return null;
+    try {
+      const { data } = await sb.from('news')
+        .select('id,title,summary,url,source_name,category,published_at')
+        .order('published_at', { ascending: false, nullsFirst: false })
+        .limit(limit);
+      if (!data || !data.length) return null;
+      return data.map(n => ({
+        id: String(n.id), title: n.title, summary: n.summary || '',
+        url: n.url, source: n.source_name || '', category: n.category || '科技新闻',
+        published: n.published_at ? String(n.published_at).slice(0, 10) : ''
+      }));
+    } catch (e) { return null; }
+  }
+};

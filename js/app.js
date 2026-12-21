@@ -277,7 +277,7 @@ function viewCourses() {
     <div class="page-head"><div class="crumb"><a href="#/">首页</a> / 课程库</div>
       <h1>课程库</h1><p class="sub">四大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案和 AI 大模型帮你把行业拼完整。</p></div>
     <section class="section"><h2>四大模块</h2><div class="module-grid">${D.modules.map(moduleCard).join('')}</div></section>
-    <section class="section"><h2>拆解课程 · ${D.courses.length} 门</h2>
+    <section class="section" id="disassembly-section"><h2>拆解课程 · ${D.courses.length} 门</h2>
       <div class="grid">${D.courses.map(courseCard).join('')}</div>
       <div style="margin-top:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>三大减速器统一拆解<span class="en">THREE MAIN REDUCERS</span></h3><p>谐波、行星、RV 一次讲透：速比、齿数、输出方向与选型，一张表看懂；RV 完整课程也已上线。</p><span class="go">进入统一模块 →</span></div>
@@ -292,6 +292,13 @@ function viewCourses() {
     </section>
   </div>`;
   bindFavButtons(app);
+  // 拆解模块卡片指向 #/courses（即本页），在课程库页内点击时改为滚动到下方课程区
+  const disCard = $('.module-grid .module-card', app);
+  if (disCard) disCard.addEventListener('click', (e) => {
+    e.preventDefault();
+    const el = $('#disassembly-section');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 /* ---------------- 课程详情 ---------------- */

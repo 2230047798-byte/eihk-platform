@@ -9,7 +9,7 @@ const app = document.getElementById('app');
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtAt = (iso) => { try { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } catch (e) { return ''; } };
+const fmtAt = (iso) => { if (!iso) return ''; try { const d = new Date(iso); if (isNaN(d.getTime())) return ''; return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } catch (e) { return ''; } };
 const VIDEO_BASE = () => (((window.CLOUD_CONFIG && window.CLOUD_CONFIG.videoCdn) || D.meta.videoCdn || '').replace(/\/$/, ''));
 const videoUrl = (p) => VIDEO_BASE() ? VIDEO_BASE() + '/' + p.replace(/^assets\/videos\//, '') : p;
 const fmtTime = (sec) => { sec = Math.round(sec); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };

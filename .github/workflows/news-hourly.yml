@@ -1,0 +1,23 @@
+# 具身智能人形机器人知识平台 · 每小时抓取科技新闻
+name: 抓取科技新闻（每小时）
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+jobs:
+  fetch-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+      - name: 装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 安装依赖
+        run: npm install --no-audit --no-fund
+      - name: 抓取并写入 Supabase
+        run: node scripts/fetch-news.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

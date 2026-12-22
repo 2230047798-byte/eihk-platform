@@ -37,6 +37,9 @@ export const cloud = {
   enabled: cloudEnabled,
   get user() { return user; },
   get lastSyncAt() { return lastSyncAt; },
+  // 最近一次 loadNews 失败的原因（null = 未失败过）；失败不再静默吞掉，
+  // 控制台 + 这个字段都能定位是超时、网络还是权限问题。
+  lastNewsError: null,
   shortName,
 
   onAuthChange(fn) { authListeners.push(fn); },
@@ -238,21 +241,35 @@ export const cloud = {
   },
 
   // ---------- 新闻（云端优先，本地快照兜底） ----------
+  // 注意：loadNews 没有超时会一直挂起——Supabase 在境外，从慢网络访问时请求可能
+  // 长时间不返回，新闻页就永远停留在无缩略图的本地快照上（2026-12-22 00:40 线上
+  // 核查就是这个症状）。8 秒超时 + 重试一次，仍失败返回 null 走快照兜底。
+  // select 列表：全文三列（content / content_zh / content_lang）已接通，见迁移 SQL。
   async loadNews(limit = 60) {
     const sb = getClient();
     if (!sb) return null;
-    try {
-      const { data } = await sb.from('news')
-        .select('id,title,summary,url,source_name,category,published_at,image_url')
+    const fetchOnce = () => Promise.race([
+      sb.from('news')
+        .select('id,title,summary,url,source_name,category,published_at,image_url,content,content_zh,content_lang')
         .order('published_at', { ascending: false, nullsFirst: false })
-        .limit(limit);
+        .limit(limit)
+        .then(r => { if (r.error) throw r.error; return r.data; }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('news timeout')), 8000))
+    ]);
+    let data = null;
+    for (let attempt = 0; attempt < 2 && !data; attempt++) {
+      try { data = await fetchOnce(); } catch (e) { data = null; this.lastNewsError = e; }
+    }
+    if (!data && this.lastNewsError) console.warn('[cloud] loadNews failed after 2 attempts:', this.lastNewsError.message || this.lastNewsError);
+    try {
       if (!data || !data.length) return null;
       return data.map(n => ({
         id: String(n.id), title: n.title, summary: n.summary || '',
         url: n.url, source: n.source_name || '', category: n.category || '科技新闻',
         published: n.published_at ? String(n.published_at).slice(0, 10) : '',
-        image_url: n.image_url || ''
+        image_url: n.image_url || '',
+        content: n.content || '', content_zh: n.content_zh || '', content_lang: n.content_lang || ''
       }));
-    } catch (e) { return null; }
+    } catch (e) { this.lastNewsError = e; console.warn('[cloud] loadNews mapping failed:', e); return null; }
   }
 };

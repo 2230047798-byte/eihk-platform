@@ -44,6 +44,8 @@ const I18N = {
     dailyQuiz: '每天一题 · {from}', dailyQuizFrom: '出自「{from}」课后练习 · 每天换一题',
     teardownTitle: '拆解课程', jointModuleTitle: '关节模组',
     jointModuleDesc: '行星、谐波、RV 三种减速器：课程拆解加统一对比，速比、齿数、输出方向一次看懂。',
+    hostLowerTitle: '上位机与下位机',
+    hostLowerDesc: '一个想，一个动：上位机做感知、决策与规划，下位机做电机驱动与实时控制，中间靠通信连成一条线。',
     otherTeardownTitle: '其他拆解课程', publicNote: '本站说明：',
     coursesSub: '四大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案和 AI 大模型帮你把行业拼完整。',
     teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集',
@@ -57,6 +59,7 @@ const I18N = {
     tabModel: '三维拆解', tabPrinciple: '运转原理', tabVideo: '解说视频', tabQuiz: '课后练习', tabComments: '讨论',
     videoLen: '视频 {len}', notePrefix: '注：', doneUndo: '✓ 已学完，点击取消',
     loadingModel: '模型加载中…',
+    noModelTitle: '本课暂无三维模型', noModelNote: '以结构示意图与文字讲解为主；三维模型上线后会在此更新。',
     viewerHint: '左键拖动旋转 · 右键/中键拖动平移 · 滚轮缩放 · 触屏双指缩放与平移 · 点击零件查看名称',
     viewerHintShort: '左键拖动旋转 · 右键/中键拖动平移 · 滚轮缩放 · 点击零件查看名称',
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
@@ -107,7 +110,7 @@ const I18N = {
     industryPoints: '行业要点', industryArticle: '行业要点文章', backToAi: '← 返回 AI 大模型', industryArticles: '行业文章',
     newsSub: '具身智能与人形机器人行业动态。本页为本地快照（{date}），云端接通时会每小时自动更新。',
     newsSynced: '具身智能与人形机器人行业动态。已同步云端最新新闻（每小时自动更新），共 {n} 条。',
-    newsDetail: '详情', newsSnapshotNote: '本页只含标题与摘要；全文请到原网站阅读。',
+    newsDetail: '详情', newsOrigTitle: '英文原文',
     readFull: '去{source}阅读全文 ↗', sourceFallback: '原文', backToNews: '← 返回新闻列表',
     learningSubIn: '已登录，学习进度与收藏会同步到云端。', learningSubGuest: '未登录：进度只保存在本机浏览器；登录后同步到云端。',
     learningSubOff: '学习进度与收藏只保存在本机浏览器；接通账号后可同步到云端。',
@@ -160,6 +163,8 @@ const I18N = {
     dailyQuiz: 'Daily question · {from}', dailyQuizFrom: 'From the “{from}” practice set · A new question every day',
     teardownTitle: 'Teardown courses', jointModuleTitle: 'Joint Module',
     jointModuleDesc: 'Planetary, harmonic and RV reducers: teardown courses plus a unified comparison — ratios, tooth counts and output direction, all in one place.',
+    hostLowerTitle: 'Host & Lower Computers',
+    hostLowerDesc: 'One thinks, one moves: the host computer handles perception, decisions and planning, the lower computer drives motors and real-time control — linked by communication.',
     otherTeardownTitle: 'More Teardowns', publicNote: 'About this site: ',
     coursesSub: 'Four modules in parallel: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles plus AI models complete the picture.',
     teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection',
@@ -173,6 +178,7 @@ const I18N = {
     tabModel: '3D teardown', tabPrinciple: 'How it works', tabVideo: 'Video lesson', tabQuiz: 'Practice', tabComments: 'Discussion',
     videoLen: 'Video {len}', notePrefix: 'Note: ', doneUndo: '✓ Done — tap to undo',
     loadingModel: 'Loading model…',
+    noModelTitle: 'No 3D model for this lesson yet', noModelNote: 'Taught with the structure diagram and text for now; the 3D model will be added here when it is ready.',
     viewerHint: 'Left-drag to rotate · Right/middle-drag to pan · Scroll to zoom · Two-finger drag on touch · Tap a part to see its name',
     viewerHintShort: 'Left-drag to rotate · Right/middle-drag to pan · Scroll to zoom · Tap a part to see its name',
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
@@ -223,7 +229,7 @@ const I18N = {
     industryPoints: 'Industry briefings', industryArticle: 'Industry briefing', backToAi: '← Back to AI models', industryArticles: 'Industry articles',
     newsSub: 'Embodied intelligence and humanoid robot industry news. This page is a local snapshot ({date}); when the cloud is connected, an hourly job keeps it fresh.',
     newsSynced: 'Embodied intelligence and humanoid robot industry news. Synced with the cloud (updated hourly) — {n} stories.',
-    newsDetail: 'Story', newsSnapshotNote: 'Title and summary only — read the full story on the source site.',
+    newsDetail: 'Story', newsOrigTitle: 'Original text (English)',
     readFull: 'Read the full story at {source} ↗', sourceFallback: 'the source', backToNews: '← Back to news',
     learningSubIn: 'Signed in — progress and favorites sync to the cloud.', learningSubGuest: 'Not signed in: progress is saved in this browser only; sign in to sync it to the cloud.',
     learningSubOff: 'Progress and favorites are saved in this browser only; they sync to the cloud once accounts are connected.',
@@ -274,7 +280,7 @@ const tf = (k, vars) => {
 };
 const isEn = () => store.lang === 'en';
 /* 内容字段的英文对照：界面标签按语言切换，深层内容（详情正文、参数值）保持中文 */
-const CATEGORY_EN = { '传动': 'Transmission', '末端执行器': 'End Effector', '感知系统': 'Perception', '驱动系统': 'Drive System' };
+const CATEGORY_EN = { '传动': 'Transmission', '末端执行器': 'End Effector', '感知系统': 'Perception', '驱动系统': 'Drive System', '控制系统': 'Control System' };
 const catLabel = (c) => isEn() ? (CATEGORY_EN[c.category] || c.category) : c.category;
 const DIFF_EN = { '入门': 'Beginner', '进阶': 'Intermediate' };
 const diffLabel = (c) => isEn() ? (DIFF_EN[c.difficulty] || c.difficulty) : c.difficulty;
@@ -551,14 +557,16 @@ function bindFavButtons(root) {
 
 /* ---------------- 课程库 ---------------- */
 function viewCourses() {
-  const others = D.courses.filter(c => c.category !== '传动');
+  const others = D.courses.filter(c => c.category !== '传动' && c.id !== 'upper-lower');
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('courses')}</div>
       <h1>${t('courses')}</h1><p class="sub">${t('coursesSub')}</p></div>
     <section class="section"><h2>${t('fourModules')}</h2><div class="module-grid">${D.modules.map(moduleCard).join('')}</div></section>
     <section class="section" id="disassembly-section"><h2>${tf('teardownCount', { n: D.courses.length })}</h2>
-      <div style="margin-top:14px"><a class="module-card" href="#/reducers">
+      <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
+      </a><a class="module-card" href="#/course/upper-lower">
+        <div class="mc-body"><h3>${t('hostLowerTitle')}<span class="en">HOST &amp; LOWER COMPUTERS</span></h3><p>${t('hostLowerDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a></div>
       <div class="sub-sec"><h3>${t('otherTeardownTitle')}</h3>
         <div class="grid">${others.map(courseCard).join('')}</div>
@@ -634,6 +642,12 @@ function viewCourseTab(c, tab) {
   if (!body) return;
   disposeViewer();
   if (tab === 'model') {
+    if (!c.model) {
+      body.innerHTML = `<div class="settings-card"><h2>${t('noModelTitle')}</h2>
+        <p style="font-size:15px;color:var(--ink-soft)">${esc(c.note || '') || t('noModelNote')}</p>
+        ${c.exploded ? `<img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} ${t('explodedAlt')}" loading="lazy">` : ''}</div>`;
+      return;
+    }
     body.innerHTML = `<div class="viewer" id="viewer-box">
       <div class="viewer-stage">
         <div class="viewer-loading"><div class="bar"><i></i></div><span class="load-label">${t('loadingModel')}</span></div>
@@ -654,7 +668,8 @@ function viewCourseTab(c, tab) {
     </div>
     <h3 style="margin-top:22px">${t('groupsTitle')}</h3>
     <div class="groups">${(c.groups || []).map(g => `<span class="group-chip"><button type="button" data-group="${esc(g)}">${esc(g)}</button></span>`).join('')}</div>
-    ${c.exploded ? `<img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} ${t('explodedAlt')}" loading="lazy">` : ''}`;
+    ${c.exploded ? `<img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} ${t('explodedAlt')}" loading="lazy">` : ''}
+    ${c.refImage ? `<figure class="ref-figure"><img class="ref-img" src="${esc(c.refImage)}" alt="灵巧手外形参考"><figcaption>${esc(c.refCaption || '')}</figcaption></figure>` : ''}`;
     const box = $('#viewer-box');
     const viewer = new Viewer(box, {
       grasp: !!c.grasp,
@@ -732,6 +747,11 @@ function viewCourseTab(c, tab) {
       }, 1200);
     }));
   } else if (tab === 'video') {
+    if (!c.video) {
+      body.innerHTML = `<h3 style="margin-bottom:12px">${esc(c.videoTitle || c.title)}</h3>
+        ${c.exploded ? `<img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} ${t('explodedAlt')}" loading="lazy">` : ''}`;
+      return;
+    }
     body.innerHTML = `<h3 style="margin-bottom:12px">${esc(c.videoTitle || c.title)}</h3>
       ${videoHtml(c, c.video, c.chapters, c.cover)}`;
     bindVideo(body);
@@ -1072,17 +1092,30 @@ function viewNews() {
     }).catch(() => {});
   }
 }
-function viewNewsDetail(id) {
-  const n = D.news.find(x => x.id === id) || cloudNews.find(x => x.id === id);
+async function viewNewsDetail(id) {
+  let n = D.news.find(x => x.id === id) || cloudNews.find(x => x.id === id);
+  if (!n && cloud.enabled()) {
+    const fresh = await cloud.loadNews();
+    if (fresh && location.hash === '#/news/' + id) {
+      cloudNews = fresh;
+      n = cloudNews.find(x => x.id === id);
+    }
+  }
   if (!n) return viewNotFound();
+  // 全文：英文源优先显示中文译文（content_zh），原文折叠在下方；中文源直接显示 content；
+  // 老数据/本地快照没有全文时只显示摘要（"本页只含标题与摘要"那句提示已按要求删除）。
+  const fullZh = n.content_zh || '';
+  const fullEn = (n.content_lang === 'en' && n.content) ? n.content : '';
+  const full = fullZh || n.content || '';
+  const paras = s => s.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/news">${t('news')}</a> / ${t('newsDetail')}</div>
       <h1 style="font-size:24px">${esc(n.title)}</h1>
       <p class="sub">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</p></div>
     ${n.image_url ? `<img class="news-hero" src="${esc(n.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-    <p class="article-body">${esc(n.summary || '')}</p>
+    <div class="article-body">${full ? paras(full) : `<p>${esc(n.summary || '')}</p>`}</div>
+    ${fullZh && fullEn && fullEn !== fullZh ? `<details class="news-orig"><summary>${t('newsOrigTitle')}</summary><div class="article-body">${paras(fullEn)}</div></details>` : ''}
     <div class="news-source">
-      <p class="search-meta">${t('newsSnapshotNote')}</p>
       ${n.url ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">${tf('readFull', { source: esc(n.source) || t('sourceFallback') })}</a>` : ''}
       <a class="btn ghost" href="#/news">${t('backToNews')}</a>
     </div>

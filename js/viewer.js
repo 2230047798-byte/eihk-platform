@@ -254,10 +254,12 @@ export class Viewer {
     // 关键：刚改完 scene.position，必须先刷新矩阵，否则后续 Box3 拿到的是旧的世界矩阵，
     // 抓握枢轴会落到错误位置（曾导致手指绕指尖旋转、向外甩）。
     scene.updateMatrixWorld(true);
-    // 地面圆盘放到模型底部
+    // 地面圆盘放到模型底部；半径只取 0.55×modelSize：拆解态零件向外散开后，
+    // 投影要落在圆盘椭圆之外才不像压在盘面上（1.1 倍时拆开的零件全落在盘里）。
+    // 装配态模型底面半径一般 < 0.5×modelSize，0.55 倍仍能托住。
     this.disc.position.y = -size.y / 2 - this.modelSize * 0.02;
     this.discBaseY = this.disc.position.y;
-    this.disc.scale.setScalar(this.modelSize * 1.1);
+    this.disc.scale.setScalar(this.modelSize * 0.55);
 
     // 相机适配
     const dist = this.modelSize * 2.1;
@@ -421,15 +423,22 @@ export class Viewer {
     }
     // 地面圆盘跟随拆解后的整体包围盒：拆开后零件散得更低，
     // 圆盘必须沉到最低零件下方，否则零件穿过圆盘；
-    // f=0 时回到原位。
-    if (this.modelRoot && this.modelSize) {
-      if (f > 0) {
-        const box = new THREE.Box3().setFromObject(this.modelRoot);
-        this.disc.position.y = box.min.y - this.modelSize * 0.02;
-      } else if (this.discBaseY !== null && this.discBaseY !== undefined) {
-        this.disc.position.y = this.discBaseY;
-      }
-    }
+    // f=0 时回到原位（抓握/夹合把零件压得更低时也一样跟随）。
+    this._updateDisc();
+  }
+
+  // 圆盘跟随：沉到当前最低零件下方，留出肉眼可见的间隙。
+  // 只留世界坐标的间隙不够：默认相机约 24° 俯视，零件虽在盘上方，
+  // 投影仍会落在圆盘椭圆里，看着像压在盘面上。所以间隙随拆解加深
+  // 到 modelSize*0.25（f=1，约 65px），再配合 0.55 倍的小圆盘，
+  // 拆开的零件投影基本落在椭圆之外、明显浮在圆盘上方。
+  // 圆盘永不高于装配原位：零件收拢时回到 discBaseY。
+  _updateDisc() {
+    if (!this.modelRoot || !this.modelSize) return;
+    const box = new THREE.Box3().setFromObject(this.modelRoot);
+    const gap = this.modelSize * (0.02 + 0.23 * (this.explodeFactor || 0));
+    const y = box.min.y - gap;
+    this.disc.position.y = (this.discBaseY !== null && this.discBaseY !== undefined) ? Math.min(y, this.discBaseY) : y;
   }
 
   // ---- 夹爪开合：左右件沿丝杠轴线平移，丝杠只转不动 ----
@@ -494,6 +503,8 @@ export class Viewer {
       u.gripOffset.copy(u.gripLocalAxis).multiplyScalar(u.gripSide === 'L' ? half : -half);
     }
     this._applyUnitPositions();
+    // 开合会改变零件包围盒下沿，圆盘跟随（拆解态下尤其要跟住）
+    this._updateDisc();
   }
 
   setAutoRotate(on) {
@@ -591,6 +602,8 @@ export class Viewer {
     }
     // 腱绳是通长细杆，卷起来没法跟着弯，抓握一开始就藏起来（它在真手里藏在指肚内侧）
     for (const t of this.graspTendons) t.visible = v < 0.02;
+    // 卷曲会改变零件包围盒下沿，圆盘跟随（拆解态下尤其要跟住）
+    this._updateDisc();
   }
 
   _fitStage() { this._resize(); }

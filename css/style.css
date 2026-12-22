@@ -170,6 +170,9 @@ p { margin: 0 0 .8em; }
 .group-chip button { background: none; border: 0; padding: 0; font-size: 14px; color: var(--ink); }
 .group-chip button:hover { color: var(--accent); }
 .exploded-img { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); background: #fff; margin-top: 14px; }
+.ref-figure { margin: 14px 0 0; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 12px; display: flex; gap: 14px; align-items: center; }
+.ref-figure .ref-img { width: 120px; flex: none; border-radius: 8px; }
+.ref-figure figcaption { font-size: 14px; line-height: 1.6; color: var(--ink); }
 
 /* ---------- 三维课堂 ---------- */
 .viewer { background: var(--stage); border-radius: var(--radius); overflow: hidden; border: 1px solid #2A333E; }
@@ -272,6 +275,9 @@ p { margin: 0 0 .8em; }
 .news-thumb { width: 96px; height: 72px; flex: none; object-fit: cover; border-radius: 8px; background: var(--bg-soft); }
 .news-text { flex: 1; min-width: 0; }
 .news-hero { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: var(--radius); margin: 4px 0 16px; }
+.news-orig { margin: 18px 0; border-top: 1px solid var(--line); padding-top: 12px; }
+.news-orig summary { cursor: pointer; color: var(--ink-soft); font-size: 14px; }
+.news-orig .article-body { margin-top: 12px; color: var(--ink-soft); }
 .news-item:hover { text-decoration: none; box-shadow: var(--shadow-lg); }
 .news-item h3 { font-size: 16.5px; margin-bottom: 4px; }
 .news-item p { font-size: 14px; color: var(--ink-soft); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

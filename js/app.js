@@ -1369,40 +1369,69 @@ function renderNewsFilters() {
     newsFilter.cat = ch.dataset.cat || '';
     syncNewsHash(); renderNewsFilters(); renderNewsList();
   }));
+  const timeBox = $('#filter-time');
+  if (timeBox) {
+    const timeOpts = [['', t('filterAll')], ['today', t('timeToday')], ['7d', t('time7d')], ['30d', t('time30d')]];
+    timeBox.innerHTML = timeOpts.map(([v, label]) => `<button type="button" class="chip${newsFilter.time === v ? ' on' : ''}" data-time="${v}">${esc(label)}</button>`).join('');
+    $$('#filter-time .chip').forEach(ch => ch.addEventListener('click', () => {
+      newsFilter.time = ch.dataset.time || '';
+      syncNewsHash(); renderNewsFilters(); renderNewsList();
+    }));
+  }
 }
 function syncNewsHash() {
   const q = new URLSearchParams();
   if (newsFilter.src) q.set('src', newsFilter.src);
   if (newsFilter.cat) q.set('cat', newsFilter.cat);
+  if (newsFilter.q) q.set('q', newsFilter.q.slice(0, 20));
+  if (newsFilter.time) q.set('time', newsFilter.time);
   const s = q.toString();
   history.replaceState(null, '', '#/news' + (s ? '?' + s : ''));
 }
 function renderNewsList() {
   const listEl = document.querySelector('.news-list');
   if (!listEl) return;
-  const items = newsAll.filter(n => (!newsFilter.src || n.source === newsFilter.src) && (!newsFilter.cat || newsCatKey(n) === newsFilter.cat));
+  const items = newsAll.filter(n => (!newsFilter.src || n.source === newsFilter.src) && (!newsFilter.cat || newsCatKey(n) === newsFilter.cat) && newsSearchMatch(n, newsFilter.q) && newsTimeMatch(n, newsFilter.time));
   listEl.innerHTML = items.length ? items.map(newsItemHtml).join('') : `<p class="empty">${t('filterNone')}</p>`;
   const sub = $('#news-sub');
   if (sub) {
-    if (newsFilter.src || newsFilter.cat) sub.textContent = tf('newsFiltered', { n: items.length });
+    if (newsFilter.src || newsFilter.cat || newsFilter.q || newsFilter.time) sub.textContent = tf('newsFiltered', { n: items.length });
     else if (newsCloud.length) sub.textContent = tf('newsSynced', { n: newsAll.length });
   }
 }
 function viewNews(params) {
-  newsFilter = { src: (params && params.get('src')) || '', cat: (params && params.get('cat')) || '' };
+  const timeParam = (params && params.get('time')) || '';
+  newsFilter = { src: (params && params.get('src')) || '', cat: (params && params.get('cat')) || '', q: (params && params.get('q')) || '', time: NEWS_TIME_VALUES.includes(timeParam) ? timeParam : '' };
   newsAll = D.news;
   newsCloud = [];
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('news')}</div>
       <h1>${t('news')}</h1><p class="sub" id="news-sub">${tf('newsSub', { date: esc(fmtAt(D.newsGenerated) || D.newsGenerated) })}</p></div>
     <div class="news-filters">
+      <div class="news-search"><input type="search" id="news-q" placeholder="${esc(t('newsSearchPh'))}" value="${esc(newsFilter.q)}" autocomplete="off"><button type="button" class="news-clear" id="news-q-clear" aria-label="${esc(t('newsSearchClear'))}" title="${esc(t('newsSearchClear'))}">×</button></div>
       <div class="filter-row"><span class="filter-label">${t('filterSource')}</span><div class="chip-row" id="filter-src"></div></div>
       <div class="filter-row"><span class="filter-label">${t('filterCat')}</span><div class="chip-row" id="filter-cat"></div></div>
+      <div class="filter-row"><span class="filter-label">${t('filterTime')}</span><div class="chip-row" id="filter-time"></div></div>
     </div>
     <div class="news-list"></div>
   </div>`;
   renderNewsFilters();
   renderNewsList();
+  // 搜索框：输入即实时过滤；清空按钮清空并恢复列表（搜索框不参与筛选栏重渲染，输入不丢焦点）
+  const qInput = $('#news-q');
+  if (qInput) {
+    qInput.addEventListener('input', () => {
+      newsFilter.q = qInput.value.trim();
+      syncNewsHash(); renderNewsList();
+    });
+    const qClear = $('#news-q-clear');
+    if (qClear) qClear.addEventListener('click', () => {
+      qInput.value = '';
+      newsFilter.q = '';
+      syncNewsHash(); renderNewsList();
+      qInput.focus();
+    });
+  }
   // 已接通时从云端拉最新新闻（云端在前、本地快照去重补后），失败则保留快照
   if (cloud.enabled()) {
     cloud.loadNews().then(fresh => {

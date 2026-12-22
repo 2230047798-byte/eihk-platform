@@ -538,7 +538,7 @@ function viewHome() {
         <p class="hero-intro">${esc(isEn() && D.meta.heroIntroEn ? D.meta.heroIntroEn : D.meta.heroIntro)}</p>
         <div class="hero-cta">
           <a class="btn" href="#/courses">${t('start')} →</a>
-          <a class="btn ghost" href="#/robots">${t('seeRobots')}</a>
+          <a class="btn ghost-dark" href="#/robots">${t('seeRobots')}</a>
         </div>
         <section class="stats" aria-label="${t('statsAria')}">
           ${stats.map(s => `<div class="stat"><b><span class="stat-num" data-n="${esc(s.n)}">0</span>${isEn() ? '' : `<small>${esc(s.unit)}</small>`}</b><span>${esc(isEn() && s.labelEn ? s.labelEn : s.label)}</span></div>`).join('')}
@@ -649,7 +649,7 @@ function viewCourse(id, tab) {
         ${c.note ? `<p style="font-size:13.5px;color:var(--ink-faint);margin-top:10px">${t('notePrefix')}${esc(c.note)}</p>` : ''}
         <div class="detail-actions">
           <button type="button" class="btn" id="mark-done">${store.done[c.id] ? t('doneUndo') : t('markDone')}</button>
-          <button type="button" class="btn ghost" id="fav-course">${isFav('course:' + c.id) ? t('favdThis') : '♡ ' + t('favThis')}</button>
+          <button type="button" class="btn ghost${isFav('course:' + c.id) ? ' on' : ''}" id="fav-course">${isFav('course:' + c.id) ? t('favdThis') : '♡ ' + t('favThis')}</button>
           <a class="btn ghost" href="#/course/${next.id}">${t('next')}：${esc(next.title)} →</a>
         </div>
       </div>
@@ -663,6 +663,7 @@ function viewCourse(id, tab) {
   });
   $('#fav-course').addEventListener('click', (e) => {
     toggleFav('course:' + c.id);
+    e.target.classList.toggle('on', isFav('course:' + c.id));
     e.target.textContent = isFav('course:' + c.id) ? t('favdThis') : '♡ ' + t('favThis');
   });
   $$('.tab', app).forEach(b => b.addEventListener('click', () => {
@@ -1040,7 +1041,7 @@ function viewRobot(id) {
         <p>${esc(r.summary || '')}</p>
         ${rows ? `<table class="spec-table"><tbody>${rows}</tbody></table>` : ''}
         <div class="detail-actions">
-          <button type="button" class="btn ghost" id="fav-robot">${isFav('robot:' + r.id) ? t('favdThis') : '♡ ' + t('favThis')}</button>
+          <button type="button" class="btn ghost${isFav('robot:' + r.id) ? ' on' : ''}" id="fav-robot">${isFav('robot:' + r.id) ? t('favdThis') : '♡ ' + t('favThis')}</button>
           <a class="btn ghost" href="#/robots">${t('backToList')}</a>
         </div>
       </div>
@@ -1050,6 +1051,7 @@ function viewRobot(id) {
   </div>`;
   $('#fav-robot').addEventListener('click', (e) => {
     toggleFav('robot:' + r.id);
+    e.target.classList.toggle('on', isFav('robot:' + r.id));
     e.target.textContent = isFav('robot:' + r.id) ? t('favdThis') : '♡ ' + t('favThis');
   });
 }

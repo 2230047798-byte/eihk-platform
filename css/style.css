@@ -174,8 +174,12 @@ p { margin: 0 0 .8em; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .btn { display: inline-block; border: 0; border-radius: 999px; padding: 11px 22px; font-size: 15px; font-weight: 700; background: linear-gradient(135deg, #06B6D4, #6D5DF6); color: #fff; box-shadow: 0 6px 20px rgba(34, 211, 238, .35); transition: filter .18s, transform .18s, box-shadow .18s; }
 .btn:hover { filter: brightness(1.14); text-decoration: none; transform: translateY(-1px); box-shadow: 0 10px 26px rgba(109, 93, 246, .45); }
-.btn.ghost { background: rgba(255, 255, 255, .08); color: #EAF6FF; border: 1.5px solid rgba(34, 211, 238, .5); box-shadow: none; }
-.btn.ghost:hover { background: rgba(34, 211, 238, .14); }
+.btn.ghost { background: var(--card); color: var(--ink); border: 1.5px solid #B9CBD8; box-shadow: none; }
+.btn.ghost:hover { background: var(--accent-soft); border-color: var(--accent-bright); }
+.btn.ghost.on { color: #E11D48; border-color: rgba(225, 29, 72, .55); }
+/* 深色背景上的描边按钮（仅首页深色 hero 用）：浅色内容区一律用 .btn.ghost */
+.btn.ghost-dark { background: rgba(255, 255, 255, .08); color: #EAF6FF; border: 1.5px solid rgba(34, 211, 238, .5); box-shadow: none; }
+.btn.ghost-dark:hover { background: rgba(34, 211, 238, .14); }
 .btn.small { padding: 8px 15px; font-size: 14px; }
 .btn:disabled { opacity: .5; cursor: default; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 30px 0 6px; animation: fade-up .7s .86s ease both; }

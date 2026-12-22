@@ -31,6 +31,25 @@ const applyFontSize = () => {
   document.documentElement.classList.toggle('fs-large', fs === 'large');
   document.documentElement.classList.toggle('fs-xl', fs === 'xl');
 };
+// 深色 / 浅色主题：读 store.theme（'light' | 'dark' | 'system'，默认 'light'）；
+// 'system' 时按系统偏好解析，并跟随系统变化（仅 system 模式下）
+const THEME_MQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+const resolveTheme = () => {
+  const th = store.theme || 'light';
+  if (th === 'system') return THEME_MQ && THEME_MQ.matches ? 'dark' : 'light';
+  return th === 'dark' ? 'dark' : 'light';
+};
+const applyTheme = () => { document.documentElement.dataset.theme = resolveTheme(); };
+if (THEME_MQ) {
+  const onSysTheme = () => { if ((store.theme || 'light') === 'system') applyTheme(); };
+  if (THEME_MQ.addEventListener) THEME_MQ.addEventListener('change', onSysTheme);
+  else if (THEME_MQ.addListener) THEME_MQ.addListener(onSysTheme);
+}
+// 三维课堂自动旋转速度：慢/中/快 = 0.6/1.2/2.4，默认中 1.2。
+// viewer.js 的 setAutoRotate 内部会把速度写回 1.2，所以每次调完 setAutoRotate 都要重设。
+const ROTATE_SPEEDS = { slow: 0.6, mid: 1.2, fast: 2.4 };
+const rotateSpeedVal = () => ROTATE_SPEEDS[store.rotateSpeed] || 1.2;
+const applyRotateSpeed = (viewer) => { if (viewer && viewer.controls) viewer.controls.autoRotateSpeed = rotateSpeedVal(); };
 // 供 cloud.js 读写本机 store（用 getter，store 被整体替换时也不失效）
 Object.defineProperty(window, '__store', { get: () => store, configurable: true });
 window.__saveStore = (skipCloud) => saveStore(skipCloud);
@@ -136,7 +155,7 @@ const I18N = {
     courseProgress: '拆解课程进度', progressSummary: '已学完 {done} / {total} 门 · 测验最佳成绩 {n} 项有记录', continueLearning: '继续学习 →',
     courseProgressTitle: '课程进度', doneMark: '✓ 已学完', notDone: '未学完', bestQuiz: '测验最佳 {score}/{total}', review: '复习', learn: '学习',
     myFavs: '我的收藏', noFavs: '还没有收藏。点课程或机器人卡片上的 ♡ 即可收藏。',
-    settingsSub: '界面语言、学习数据与版本信息。', uiLang: '界面语言',
+    settingsSub: '外观、三维课堂、视频、学习数据与版本信息。', uiLang: '界面语言',
     uiLangDesc: '只切换导航与按钮等界面文字；课程内容、视频与图片保持中文。',
     fxTitle: '动效与动画', fxLabel: '界面动效',
     fxDesc: '完整动效包含首页粒子、入场动画与欢迎动画；精简动效会关掉它们，手机更省电、不发烫。',
@@ -146,6 +165,13 @@ const I18N = {
     fontTitle: '正文字号', fontLabel: '正文字号', fontDesc: '全站正文大小，改完立即生效。', fontStd: '标准', fontLarge: '大', fontXl: '特大', fontSwitched: '正文字号已调整。',
     rotateTitle: '三维课堂', rotateLabel: '自动旋转默认开启', rotateDesc: '打开三维课堂时，自动旋转是默认开着还是关着。', rotateSwitched: '自动旋转设置已保存。',
     autoNextTitle: '学完后', autoNextLabel: '标记已学完后自动进入下一课', autoNextDesc: '开启后，点“标记已学完”会自动跳到下一课。', autoNextSwitched: '自动进入下一课设置已保存。',
+    themeTitle: '主题', themeLabel: '深色 / 浅色主题', themeDesc: '浅色是现在的样子；深色全站换深空配色；跟随系统按手机或电脑的系统设置走。', themeLight: '浅色', themeDark: '深色', themeSystem: '跟随系统', themeSwitched: '主题已切换。',
+    setGroupAppearance: '外观', setGroupViewer: '三维课堂', setGroupVideo: '视频', setGroupData: '学习数据', setGroupAbout: '关于',
+    welcomeLabel: '欢迎动画', welcomeDesc: '每次会话首次打开首页时播放欢迎动画；关掉后直接进入首页。', welcomeSwitched: '欢迎动画设置已保存。',
+    rotateSpeedLabel: '自动旋转速度', rotateSpeedDesc: '三维课堂自动旋转的快慢，改完进课堂立即生效。', rotateSpeedSlow: '慢', rotateSpeedMid: '中', rotateSpeedFast: '快', rotateSpeedSwitched: '自动旋转速度已保存。',
+    explodeDefLabel: '默认爆炸程度', explodeDefDesc: '打开三维课堂时，模型默认拆开的程度；课堂里仍可随时拖动调整。', explodeDefSwitched: '默认爆炸程度已保存，下次打开三维课堂生效。',
+    videoTitle: '视频', videoRateLabel: '默认倍速', videoRateDesc: '解说视频打开时的初始播放速度，播放器里仍可随时改。', videoRateSwitched: '默认倍速已保存，下次打开视频生效。',
+    videoMutedLabel: '默认静音', videoMutedDesc: '解说视频打开时默认静音，点一下喇叭就能恢复声音。', videoMutedSwitched: '默认静音设置已保存。',
     switchOn: '开', switchOff: '关', showAllParts: '显示全部',
     filterSource: '按来源', filterCat: '按主题', filterAll: '全部', filterNone: '没有符合筛选的新闻，换个筛选试试。', newsFiltered: '已按筛选显示，共 {n} 条。',
     newsSearchPh: '搜新闻：输入标题或正文关键词', newsSearchClear: '清空搜索', filterTime: '按时间', timeToday: '今天', time7d: '最近7天', time30d: '最近30天',
@@ -277,7 +303,7 @@ const I18N = {
     courseProgress: 'Teardown course progress', progressSummary: '{done} of {total} courses done · Best quiz scores recorded for {n}', continueLearning: 'Keep learning →',
     courseProgressTitle: 'Course progress', doneMark: '✓ Done', notDone: 'Not done', bestQuiz: 'Best quiz {score}/{total}', review: 'Review', learn: 'Learn',
     myFavs: 'My favorites', noFavs: 'No favorites yet. Tap ♡ on a course or robot card to save it.',
-    settingsSub: 'Interface language, learning data and version info.', uiLang: 'Interface language',
+    settingsSub: 'Appearance, 3D classroom, video, learning data and version info.', uiLang: 'Interface language',
     uiLangDesc: 'Switches navigation, buttons and other interface text only. Course content, videos and images stay in Chinese.',
     fxTitle: 'Motion & animation', fxLabel: 'Interface motion',
     fxDesc: 'Full motion includes hero particles, entrance animations and the welcome animation. Reduced motion turns them off to save battery and keep phones cool.',
@@ -287,6 +313,13 @@ const I18N = {
     fontTitle: 'Text size', fontLabel: 'Text size', fontDesc: 'Text size across the whole site. Applies immediately.', fontStd: 'Standard', fontLarge: 'Large', fontXl: 'Extra large', fontSwitched: 'Text size changed.',
     rotateTitle: '3D classroom', rotateLabel: 'Auto-rotate on by default', rotateDesc: 'Whether the 3D classroom starts auto-rotating when you open it.', rotateSwitched: 'Auto-rotate setting saved.',
     autoNextTitle: 'After finishing', autoNextLabel: 'Go to the next lesson after marking one done', autoNextDesc: 'When on, tapping “Mark as done” jumps straight to the next lesson.', autoNextSwitched: 'Auto-advance setting saved.',
+    themeTitle: 'Theme', themeLabel: 'Dark / light theme', themeDesc: 'Light is the current look; dark switches the whole site to a deep-space palette; System follows your device setting.', themeLight: 'Light', themeDark: 'Dark', themeSystem: 'System', themeSwitched: 'Theme switched.',
+    setGroupAppearance: 'Appearance', setGroupViewer: '3D classroom', setGroupVideo: 'Video', setGroupData: 'Learning data', setGroupAbout: 'About',
+    welcomeLabel: 'Welcome animation', welcomeDesc: 'Plays the first time you open the home page in a session. Turn it off to go straight to the home page.', welcomeSwitched: 'Welcome animation setting saved.',
+    rotateSpeedLabel: 'Auto-rotate speed', rotateSpeedDesc: 'How fast the 3D classroom auto-rotates. Applies as soon as you open a classroom.', rotateSpeedSlow: 'Slow', rotateSpeedMid: 'Medium', rotateSpeedFast: 'Fast', rotateSpeedSwitched: 'Auto-rotate speed saved.',
+    explodeDefLabel: 'Default explode level', explodeDefDesc: 'How far apart the model starts when you open the 3D classroom. You can still drag the slider any time.', explodeDefSwitched: 'Default explode level saved — it applies the next time you open the 3D classroom.',
+    videoTitle: 'Video', videoRateLabel: 'Default speed', videoRateDesc: 'Initial playback speed for lesson videos. You can still change it in the player.', videoRateSwitched: 'Default video speed saved — it applies the next time you open a video.',
+    videoMutedLabel: 'Muted by default', videoMutedDesc: 'Lesson videos start muted; tap the speaker icon to turn sound back on.', videoMutedSwitched: 'Default mute setting saved.',
     switchOn: 'On', switchOff: 'Off', showAllParts: 'Show all',
     filterSource: 'By source', filterCat: 'By topic', filterAll: 'All', filterNone: 'No news matches these filters — try a different one.', newsFiltered: 'Filtered view, {n} stories.',
     newsSearchPh: 'Search news: title or text', newsSearchClear: 'Clear search', filterTime: 'By time', timeToday: 'Today', time7d: 'Last 7 days', time30d: 'Last 30 days',
@@ -539,6 +572,10 @@ function videoHtml(course, videoSrc, chapters, poster) {
 function bindVideo(container) {
   const v = $('video', container);
   if (!v) return;
+  // 视频默认倍速 / 默认静音（设置里可改）：只定初始状态，用户仍可在播放器里改
+  const rate = [0.75, 1, 1.25, 1.5].includes(Number(store.videoRate)) ? Number(store.videoRate) : 1;
+  v.playbackRate = rate;
+  v.muted = store.videoMuted === true;
   $$('.chapter', container).forEach(b => b.addEventListener('click', () => {
     v.currentTime = Number(b.dataset.sec);
     v.play().catch(() => {});
@@ -919,10 +956,11 @@ function viewCourseTab(c, tab) {
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
     bindCircuit(box, viewer, c.id);
-    viewer.load(c.model).catch(() => {});
+    const modelPromise = viewer.load(c.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
     if (store.autoRotate === true) {
       viewer.setAutoRotate(true);
+      applyRotateSpeed(viewer);
       const rb = $('#vc-rotate');
       if (rb) { rb.classList.add('on'); rb.textContent = t('stopRotate'); }
     }
@@ -933,6 +971,10 @@ function viewCourseTab(c, tab) {
       $('#vc-explode').textContent = v > 0 ? t('restore') : t('explode');
       $('#vc-explode').classList.toggle('on', v > 0);
     };
+    // 默认爆炸程度（设置里可改）：模型加载后才应用——加载前 setExplode 只存系数，
+    // _setModel 建单元时不重算位置，所以必须等 load 完成
+    const defEx = [0, 50, 100].includes(Number(store.explodeDefault)) ? Number(store.explodeDefault) : 0;
+    if (defEx) modelPromise.then(() => { range.value = defEx; applyExplode(defEx); });
     range.addEventListener('input', () => applyExplode(Number(range.value)));
     $('#vc-explode').addEventListener('click', () => {
       const v = Number(range.value) > 0 ? 0 : 100;
@@ -941,6 +983,7 @@ function viewCourseTab(c, tab) {
     $('#vc-rotate').addEventListener('click', (e) => {
       const on = !viewer.controls.autoRotate;
       viewer.setAutoRotate(on);
+      applyRotateSpeed(viewer);
       e.target.classList.toggle('on', on);
       e.target.textContent = on ? t('stopRotate') : t('autoRotate');
     });
@@ -1106,18 +1149,22 @@ function viewReducers(type) {
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
     bindCircuit($('#viewer-box'), viewer, cur.id);
-    viewer.load(cur.model).catch(() => {});
+    const modelPromise = viewer.load(cur.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
     if (store.autoRotate === true) {
       viewer.setAutoRotate(true);
+      applyRotateSpeed(viewer);
       const rb = $('#vc-rotate');
       if (rb) rb.classList.add('on');
     }
     const range = $('#vc-explode-range');
     const applyExplode = (v) => { viewer.setExplode(v / 100); $('#vc-explode-val').textContent = v + '%'; $('#vc-explode').textContent = v > 0 ? t('restore') : t('explode'); };
+    // 默认爆炸程度（设置里可改）：模型加载后才应用（见课程页同款注释）
+    const defEx = [0, 50, 100].includes(Number(store.explodeDefault)) ? Number(store.explodeDefault) : 0;
+    if (defEx) modelPromise.then(() => { range.value = defEx; applyExplode(defEx); });
     range.addEventListener('input', () => applyExplode(Number(range.value)));
     $('#vc-explode').addEventListener('click', () => { const v = Number(range.value) > 0 ? 0 : 100; range.value = v; applyExplode(v); });
-    $('#vc-rotate').addEventListener('click', (e) => { const on = !viewer.controls.autoRotate; viewer.setAutoRotate(on); e.target.classList.toggle('on', on); });
+    $('#vc-rotate').addEventListener('click', (e) => { const on = !viewer.controls.autoRotate; viewer.setAutoRotate(on); applyRotateSpeed(viewer); e.target.classList.toggle('on', on); });
     $('#vc-reset').addEventListener('click', () => { viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
   } else {
     body.innerHTML = `<div class="rv-placeholder"><div class="big">⚙️</div>
@@ -1548,6 +1595,11 @@ function viewLearning() {
 function viewSettings() {
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('settings')}</div><h1>${t('settings')}</h1><p class="sub">${t('settingsSub')}</p></div>
+    <h2 class="settings-group">${t('setGroupAppearance')}</h2>
+    <div class="settings-card"><h2>${t('themeTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('themeLabel')}</div><div class="s-desc">${t('themeDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-theme="light" class="${(store.theme || 'light') === 'light' ? 'on' : ''}">${t('themeLight')}</button><button type="button" data-theme="dark" class="${store.theme === 'dark' ? 'on' : ''}">${t('themeDark')}</button><button type="button" data-theme="system" class="${store.theme === 'system' ? 'on' : ''}">${t('themeSystem')}</button></div></div>
+    </div>
     <div class="settings-card"><h2>${t('uiLang')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('uiLang')}</div><div class="s-desc">${t('uiLangDesc')}</div></div>
         <div class="lang-switch"><button type="button" data-lang="zh" class="${store.lang === 'zh' ? 'on' : ''}">中文</button><button type="button" data-lang="en" class="${store.lang === 'en' ? 'on' : ''}">English</button></div></div>
@@ -1555,21 +1607,36 @@ function viewSettings() {
     <div class="settings-card"><h2>${t('fxTitle')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('fxLabel')}</div><div class="s-desc">${t('fxDesc')}</div></div>
         <div class="fx-switch"><button type="button" data-fx="full" class="${store.fx !== 'reduced' ? 'on' : ''}">${t('fxFull')}</button><button type="button" data-fx="reduced" class="${store.fx === 'reduced' ? 'on' : ''}">${t('fxReduced')}</button></div></div>
+      <div class="settings-row"><div><div class="s-label">${t('welcomeLabel')}</div><div class="s-desc">${t('welcomeDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-welcome="on" class="${store.noWelcome !== true ? 'on' : ''}">${t('switchOn')}</button><button type="button" data-welcome="off" class="${store.noWelcome === true ? 'on' : ''}">${t('switchOff')}</button></div></div>
     </div>
+    <div class="settings-card"><h2>${t('fontTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('fontLabel')}</div><div class="s-desc">${t('fontDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-fontsize="std" class="${(store.fontSize || 'std') === 'std' ? 'on' : ''}">${t('fontStd')}</button><button type="button" data-fontsize="large" class="${store.fontSize === 'large' ? 'on' : ''}">${t('fontLarge')}</button><button type="button" data-fontsize="xl" class="${store.fontSize === 'xl' ? 'on' : ''}">${t('fontXl')}</button></div></div>
+    </div>
+    <h2 class="settings-group">${t('setGroupViewer')}</h2>
     <div class="settings-card"><h2>${t('hlTitle')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('hlLabel')}</div><div class="s-desc">${t('hlDesc')}</div></div>
         <div class="hl-swatches">${['#1A5C46', '#0891B2', '#D97706', '#E11D48', '#6D5DF6'].map(c => `<button type="button" class="hl-swatch${(store.hlColor || '#1A5C46').toUpperCase() === c ? ' on' : ''}" data-hl="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" id="hl-custom" class="hl-color-input" value="${esc(store.hlColor || '#1A5C46')}" aria-label="${t('hlCustom')}" title="${t('hlCustom')}"></div></div>
       <div class="settings-row"><div><div class="s-label">${t('hlStyleLabel')}</div><div class="s-desc">${t('hlStyleDesc')}</div></div>
         <div class="fx-switch"><button type="button" data-hlstyle="outline" class="${(store.hlStyle || 'outline') === 'outline' ? 'on' : ''}">${t('hlOutline')}</button><button type="button" data-hlstyle="glow" class="${store.hlStyle === 'glow' ? 'on' : ''}">${t('hlGlow')}</button></div></div>
     </div>
-    <div class="settings-card"><h2>${t('fontTitle')}</h2>
-      <div class="settings-row"><div><div class="s-label">${t('fontLabel')}</div><div class="s-desc">${t('fontDesc')}</div></div>
-        <div class="fx-switch"><button type="button" data-fontsize="std" class="${(store.fontSize || 'std') === 'std' ? 'on' : ''}">${t('fontStd')}</button><button type="button" data-fontsize="large" class="${store.fontSize === 'large' ? 'on' : ''}">${t('fontLarge')}</button><button type="button" data-fontsize="xl" class="${store.fontSize === 'xl' ? 'on' : ''}">${t('fontXl')}</button></div></div>
-    </div>
     <div class="settings-card"><h2>${t('rotateTitle')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('rotateLabel')}</div><div class="s-desc">${t('rotateDesc')}</div></div>
         <div class="fx-switch"><button type="button" data-rotate="on" class="${store.autoRotate === true ? 'on' : ''}">${t('switchOn')}</button><button type="button" data-rotate="off" class="${store.autoRotate !== true ? 'on' : ''}">${t('switchOff')}</button></div></div>
+      <div class="settings-row"><div><div class="s-label">${t('rotateSpeedLabel')}</div><div class="s-desc">${t('rotateSpeedDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-speed="slow" class="${(store.rotateSpeed || 'mid') === 'slow' ? 'on' : ''}">${t('rotateSpeedSlow')}</button><button type="button" data-speed="mid" class="${(store.rotateSpeed || 'mid') === 'mid' ? 'on' : ''}">${t('rotateSpeedMid')}</button><button type="button" data-speed="fast" class="${(store.rotateSpeed || 'mid') === 'fast' ? 'on' : ''}">${t('rotateSpeedFast')}</button></div></div>
+      <div class="settings-row"><div><div class="s-label">${t('explodeDefLabel')}</div><div class="s-desc">${t('explodeDefDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-explode="0" class="${(store.explodeDefault || 0) === 0 ? 'on' : ''}">0%</button><button type="button" data-explode="50" class="${store.explodeDefault === 50 ? 'on' : ''}">50%</button><button type="button" data-explode="100" class="${store.explodeDefault === 100 ? 'on' : ''}">100%</button></div></div>
     </div>
+    <h2 class="settings-group">${t('setGroupVideo')}</h2>
+    <div class="settings-card"><h2>${t('videoTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('videoRateLabel')}</div><div class="s-desc">${t('videoRateDesc')}</div></div>
+        <div class="fx-switch">${[0.75, 1, 1.25, 1.5].map(r => `<button type="button" data-rate="${r}" class="${(store.videoRate || 1) === r ? 'on' : ''}">${r}×</button>`).join('')}</div></div>
+      <div class="settings-row"><div><div class="s-label">${t('videoMutedLabel')}</div><div class="s-desc">${t('videoMutedDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-vmuted="on" class="${store.videoMuted === true ? 'on' : ''}">${t('switchOn')}</button><button type="button" data-vmuted="off" class="${store.videoMuted !== true ? 'on' : ''}">${t('switchOff')}</button></div></div>
+    </div>
+    <h2 class="settings-group">${t('setGroupData')}</h2>
     <div class="settings-card"><h2>${t('autoNextTitle')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('autoNextLabel')}</div><div class="s-desc">${t('autoNextDesc')}</div></div>
         <div class="fx-switch"><button type="button" data-autonext="on" class="${store.autoNext === true ? 'on' : ''}">${t('switchOn')}</button><button type="button" data-autonext="off" class="${store.autoNext !== true ? 'on' : ''}">${t('switchOff')}</button></div></div>
@@ -1579,6 +1646,7 @@ function viewSettings() {
       <div class="settings-row"><div><div class="s-label">${t('clearLabel')}</div><div class="s-desc">${t('clearDesc')}</div></div><button type="button" class="btn ghost small" id="clear-data">${t('clearBtn')}</button></div>
       <p class="s-desc" id="settings-status" style="margin-top:10px"></p>
     </div>
+    <h2 class="settings-group">${t('setGroupAbout')}</h2>
     <div class="settings-card"><h2>${t('about')}</h2>
       <p style="font-size:15px;color:var(--ink-soft)">${t('about1')}</p>
       <p style="font-size:15px;color:var(--ink-soft)">${t('about2')}</p>
@@ -1637,6 +1705,46 @@ function viewSettings() {
     $$('[data-autonext]', app).forEach(x => x.classList.toggle('on', x === b));
     $('#settings-status').textContent = t('autoNextSwitched');
   }));
+  // 主题：点即存、立即全站生效
+  $$('[data-theme]', app).forEach(b => b.addEventListener('click', () => {
+    store.theme = b.dataset.theme; saveStore(); applyTheme();
+    $$('[data-theme]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('themeSwitched');
+  }));
+  // 欢迎动画：关掉后写 sessionStorage 标志，本会话不再播；再打开则清标志重播
+  $$('[data-welcome]', app).forEach(b => b.addEventListener('click', () => {
+    store.noWelcome = b.dataset.welcome === 'off'; saveStore();
+    try {
+      if (store.noWelcome) sessionStorage.setItem('eihk-welcome-v1', '1');
+      else sessionStorage.removeItem('eihk-welcome-v1');
+    } catch (e) {}
+    $$('[data-welcome]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('welcomeSwitched');
+  }));
+  // 三维课堂自动旋转速度：当前查看器（如在课堂页）立即重设
+  $$('[data-speed]', app).forEach(b => b.addEventListener('click', () => {
+    store.rotateSpeed = b.dataset.speed; saveStore();
+    if (currentViewer) applyRotateSpeed(currentViewer);
+    $$('[data-speed]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('rotateSpeedSwitched');
+  }));
+  // 默认爆炸程度：下次打开三维课堂时生效
+  $$('[data-explode]', app).forEach(b => b.addEventListener('click', () => {
+    store.explodeDefault = Number(b.dataset.explode); saveStore();
+    $$('[data-explode]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('explodeDefSwitched');
+  }));
+  // 视频默认倍速 / 默认静音：下次打开视频时生效
+  $$('[data-rate]', app).forEach(b => b.addEventListener('click', () => {
+    store.videoRate = Number(b.dataset.rate); saveStore();
+    $$('[data-rate]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('videoRateSwitched');
+  }));
+  $$('[data-vmuted]', app).forEach(b => b.addEventListener('click', () => {
+    store.videoMuted = b.dataset.vmuted === 'on'; saveStore();
+    $$('[data-vmuted]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('videoMutedSwitched');
+  }));
   $('#export-data').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -1646,8 +1754,8 @@ function viewSettings() {
   });
   $('#clear-data').addEventListener('click', () => {
     if (!confirm(t('confirmClear'))) return;
-    // 只清学习记录（进度/收藏/测验）；界面偏好（语言、动效、高亮色、高亮样式、字号、自动旋转、自动下一课）保留
-    store = { done: {}, fav: {}, scores: {}, lang: store.lang, fx: store.fx, hlColor: store.hlColor || '#1A5C46', hlStyle: store.hlStyle || 'outline', fontSize: store.fontSize || 'std', autoRotate: !!store.autoRotate, autoNext: !!store.autoNext };
+    // 只清学习记录（进度/收藏/测验）；界面偏好（语言、动效、高亮色、高亮样式、字号、自动旋转、自动下一课、主题、欢迎动画、旋转速度、默认爆炸程度、视频倍速与静音）保留
+    store = { done: {}, fav: {}, scores: {}, lang: store.lang, fx: store.fx, hlColor: store.hlColor || '#1A5C46', hlStyle: store.hlStyle || 'outline', fontSize: store.fontSize || 'std', autoRotate: !!store.autoRotate, autoNext: !!store.autoNext, theme: store.theme || 'light', noWelcome: !!store.noWelcome, rotateSpeed: store.rotateSpeed || 'mid', explodeDefault: [0, 50, 100].includes(Number(store.explodeDefault)) ? Number(store.explodeDefault) : 0, videoRate: [0.75, 1, 1.25, 1.5].includes(Number(store.videoRate)) ? Number(store.videoRate) : 1, videoMuted: !!store.videoMuted };
     saveStore();
     $('#settings-status').textContent = t('cleared');
   });
@@ -1938,6 +2046,9 @@ $$('#mobile-nav a').forEach(a => a.addEventListener('click', () => $('#mobile-na
 applyLang();
 if (store.fx === 'reduced' || fxReduced()) document.body.classList.add('fx-reduced');
 applyFontSize(); // 正文字号：启动即按保存的设置缩放
+applyTheme(); // 主题：首次路由渲染前按保存的设置定 data-theme，防闪烁
+// 欢迎动画开关：关掉后先写 sessionStorage 标志，runWelcome 直接跳过
+if (store.noWelcome === true) { try { sessionStorage.setItem('eihk-welcome-v1', '1'); } catch (e) {} }
 // 先渲染首页（不等云端会话，避免首屏白 4–5 秒）；欢迎动画盖在上面播，内容在下面照常渲染
 runWelcome();
 route();

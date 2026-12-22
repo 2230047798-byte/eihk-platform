@@ -1,0 +1,108 @@
+/* 具身智能人形机器人知识平台 · 深色主题
+   深色 = 全站深空配色（与深色 hero 一系：#04070F / #071224 家族）。
+   浅色 = style.css 的 :root 默认值（现在的样子），不改。
+   实现：html[data-theme="dark"] 覆盖 :root 变量 + 覆盖 style.css 里
+   硬编码的浅色规则。模块封面图（米白底 PNG）是内容图片，保持原样。
+   设置页分组标题（.settings-group）也在此定义，两主题通用。 */
+
+/* ---------- 设置页分组标题（两主题通用） ---------- */
+.settings-group {
+  font-size: 14px; font-weight: 800; letter-spacing: .12em;
+  color: var(--ink-faint); margin: 28px 0 0;
+}
+
+/* ---------- 深色变量 ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #060D18;
+  --bg-soft: #0E1B2C;
+  --card: #0D1826;
+  --ink: #EAF2F8;
+  --ink-soft: #B7C9D8;
+  --ink-faint: #7E96A8;
+  --green: #8FE3C6;
+  --green-2: #0B1D33;
+  --accent: #0B7C9C;
+  --accent-bright: #22D3EE;
+  --accent-2: #6D5DF6;
+  --accent-soft: #0E2A38;
+  --line: #22374A;
+  --stage: #101418;
+  --stage-2: #1A2129;
+  --warn: #FBBF24;
+  --space: #04070F;
+  --space-2: #071224;
+  --neon: #22D3EE;
+  --violet: #8B7CFF;
+  --shadow: 0 2px 10px rgba(0, 0, 0, .45);
+  --shadow-lg: 0 14px 34px rgba(0, 0, 0, .5);
+  --shadow-glow: 0 0 0 1px rgba(34, 211, 238, .35), 0 8px 28px rgba(34, 211, 238, .22);
+}
+
+/* ---------- 内容区链接：浅色文字改用电光青（对比度约 11:1） ----------
+   卡片类链接本身是 var(--ink) 文字，逐一指回，避免整卡变青。 */
+html[data-theme="dark"] #app a { color: #67E8F9; }
+html[data-theme="dark"] #app a.module-card,
+html[data-theme="dark"] #app a.card,
+html[data-theme="dark"] #app a.robot-card,
+html[data-theme="dark"] #app a.ai-card,
+html[data-theme="dark"] #app a.article-item,
+html[data-theme="dark"] #app a.news-item,
+html[data-theme="dark"] #app a.glossary-card,
+html[data-theme="dark"] #app a.chip { color: var(--ink); }
+/* 其余用 var(--accent) 写文字的地方（浅青在深底上对比度不足） */
+html[data-theme="dark"] .module-card .go,
+html[data-theme="dark"] .step .look button,
+html[data-theme="dark"] .chapter time,
+html[data-theme="dark"] .news-item .n-meta b,
+html[data-theme="dark"] .chip:hover,
+html[data-theme="dark"] .group-chip button:hover { color: #67E8F9; }
+
+/* ---------- 白底组件改深底 ---------- */
+html[data-theme="dark"] .today-quiz .opt,
+html[data-theme="dark"] .quiz-q .opt,
+html[data-theme="dark"] .part-chip,
+html[data-theme="dark"] .reducer-tab,
+html[data-theme="dark"] .lang-switch button,
+html[data-theme="dark"] .fx-switch button,
+html[data-theme="dark"] .auth-tab,
+html[data-theme="dark"] .chip { background: var(--card); }
+html[data-theme="dark"] .filter-bar input[type="search"],
+html[data-theme="dark"] .filter-bar select,
+html[data-theme="dark"] .auth-form input,
+html[data-theme="dark"] .auth-form select,
+html[data-theme="dark"] .auth-form textarea,
+html[data-theme="dark"] .comment-form textarea,
+html[data-theme="dark"] .glossary-search input,
+html[data-theme="dark"] .news-search input[type="search"],
+html[data-theme="dark"] .news-search .news-clear {
+  background: var(--card); color: var(--ink);
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #7E96A8; }
+
+/* ---------- 琥珀 / 红色提示块改深底 ---------- */
+html[data-theme="dark"] .notice { background: #2A2113; border-color: #6B5312; color: #F5D9A0; }
+html[data-theme="dark"] .notice b { color: #FDE68A; }
+html[data-theme="dark"] .tag.warn { background: #3A2A0B; color: var(--warn); }
+html[data-theme="dark"] .today-quiz .opt.wrong,
+html[data-theme="dark"] .quiz-q .opt.wrong { background: #3A1620; }
+/* 原理页的“想一想”卡是行内样式写死的米黄底，用 !important 盖掉 */
+html[data-theme="dark"] .why-box[style*="FFF7E6"] { background: #2A2113 !important; border-left-color: #B45309 !important; }
+
+/* ---------- --green 在深色下是浅色文字：白字底块要另指深绿底 ---------- */
+html[data-theme="dark"] .step .num,
+html[data-theme="dark"] .quiz-score,
+html[data-theme="dark"] .compare-table th { background: #14532D; }
+/* 已收藏红字在深底上提亮 */
+html[data-theme="dark"] .btn.ghost.on { color: #FB7185; }
+
+/* ---------- 链路图（上位机与下位机课）：米白系改深空系，金色线保留 ---------- */
+html[data-theme="dark"] .chain { background: #0F1B16; border-color: #2A4A3A; }
+html[data-theme="dark"] .chain-title { color: #EAF6FF; }
+html[data-theme="dark"] .chain-node-1 { background: #1A2B22; border-color: #D6B25E; color: #EAF6FF; }
+html[data-theme="dark"] .chain-node-3 { background: #2A2113; border-color: #D6B25E; color: #F5D9A0; }
+html[data-theme="dark"] .chain-node-5 { background: #16222E; border-color: #22374A; color: #D8EAF7; }
+html[data-theme="dark"] .chain-feedback { background: #1A2B22; color: var(--ink-soft); }
+html[data-theme="dark"] .chain-fb-label { color: #E8C97A; }
+html[data-theme="dark"] .chain-summary { color: #A8E6CF; }

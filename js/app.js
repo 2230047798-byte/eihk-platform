@@ -41,14 +41,14 @@ const I18N = {
     enterModule: '进入模块 →', noQuiz: '本课暂无练习题。', qNum: '第 {n} 题', explain: '解析：', quizSubmit: '提交判分', quizRetry: '重新作答',
     quizScore: '答对 {score} / {total} 题。', quizScoreAll: '全部答对，本节已掌握。', quizScoreRetry: '可以修改答案后再次提交，或点“重新作答”。',
     bestScore: '最佳成绩：{score} / {total} 题', videoHint: '点播播放 · 章节可跳转 · 视频较大时请耐心等待加载',
-    heroL1: '了解具身智能，', heroL2: '从这里开始', seeRobots: '看看机器人档案', modulesTitle: '五大模块 · 并行', todayQuiz: '今日一题', goCourses: '去课程库 →',
+    heroL1: '了解具身智能，', heroL2: '从这里开始', seeRobots: '看看机器人档案', modulesTitle: '五大模块 · 并行', coursesModulesTitle: '四大模块 · 并行', todayQuiz: '今日一题', goCourses: '去课程库 →',
     dailyQuiz: '每天一题 · {from}', dailyQuizFrom: '出自「{from}」课后练习 · 每天换一题',
     teardownTitle: '拆解课程', jointModuleTitle: '关节模组',
     jointModuleDesc: '行星、谐波、RV 三种减速器：课程拆解加统一对比，速比、齿数、输出方向一次看懂。',
     hostLowerTitle: '上位机与下位机',
     hostLowerDesc: '一个想，一个动：上位机做感知、决策与规划，下位机做电机驱动与实时控制，中间靠通信连成一条线。',
     otherTeardownTitle: '其他拆解课程', publicNote: '本站说明：',
-    coursesSub: '五大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案、AI 大模型和术语词典帮你把行业拼完整。',
+    coursesSub: '四大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案、AI 大模型帮你把行业拼完整。',
     teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集',
     dcArticleTitle: '数据采集方法总览', dcArticleDesc: '有本体采集与无本体采集，五种方法、一张总表、常见误区。',
     dcVideoTitle: '数据采集解说视频', dcVideoDesc: '机器人是怎么学会干活的 · 9 章 · 05:09',
@@ -171,14 +171,14 @@ const I18N = {
     enterModule: 'Enter module →', noQuiz: 'No practice questions for this lesson yet.', qNum: 'Question {n}', explain: 'Explanation: ', quizSubmit: 'Check answers', quizRetry: 'Try again',
     quizScore: 'You got {score} of {total} right. ', quizScoreAll: 'All correct — you have mastered this lesson.', quizScoreRetry: 'You can change your answers and submit again, or start over.',
     bestScore: 'Best score: {score} / {total}', videoHint: 'Tap to play · Jump between chapters · Large videos may take a moment to load',
-    heroL1: 'Understand Embodied Intelligence,', heroL2: 'Start Here.', seeRobots: 'Browse robot profiles', modulesTitle: 'Five modules, side by side', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
+    heroL1: 'Understand Embodied Intelligence,', heroL2: 'Start Here.', seeRobots: 'Browse robot profiles', modulesTitle: 'Five modules, side by side', coursesModulesTitle: 'Four modules, side by side', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
     dailyQuiz: 'Daily question · {from}', dailyQuizFrom: 'From the “{from}” practice set · A new question every day',
     teardownTitle: 'Teardown courses', jointModuleTitle: 'Joint Module',
     jointModuleDesc: 'Planetary, harmonic and RV reducers: teardown courses plus a unified comparison — ratios, tooth counts and output direction, all in one place.',
     hostLowerTitle: 'Host & Lower Computers',
     hostLowerDesc: 'One thinks, one moves: the host computer handles perception, decisions and planning, the lower computer drives motors and real-time control — linked by communication.',
     otherTeardownTitle: 'More Teardowns', publicNote: 'About this site: ',
-    coursesSub: 'Five modules in parallel: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles, AI models and the glossary complete the picture.',
+    coursesSub: 'Four modules in parallel: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles and AI models complete the picture.',
     teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection',
     dcArticleTitle: 'Data collection methods at a glance', dcArticleDesc: 'Embodied and non-embodied collection: five methods, one comparison table, common pitfalls.',
     dcVideoTitle: 'Data collection, explained on video', dcVideoDesc: 'How robots learn to work · 9 chapters · 05:09',
@@ -600,7 +600,7 @@ function viewCourses() {
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('courses')}</div>
       <h1>${t('courses')}</h1><p class="sub">${t('coursesSub')}</p></div>
-    <section class="section"><h2>${t('modulesTitle')}</h2><div class="module-grid">${D.modules.map(moduleCard).join('')}</div></section>
+    <section class="section"><h2>${t('coursesModulesTitle')}</h2><div class="module-grid">${D.modules.filter(m => m.id !== 'glossary').map(moduleCard).join('')}</div></section>
     <section class="section" id="disassembly-section"><h2>${tf('teardownCount', { n: D.courses.length })}</h2>
       <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>

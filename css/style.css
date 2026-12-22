@@ -44,11 +44,12 @@
   --font-tech: "Orbitron", "Space Grotesk", "PingFang SC", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font-family: var(--font); font-size: 16px; line-height: 1.6;
   min-height: 100vh; display: flex; flex-direction: column;
+  overflow-x: clip;
 }
 img { max-width: 100%; display: block; }
 a { color: var(--accent); text-decoration: none; }
@@ -118,7 +119,8 @@ p { margin: 0 0 .8em; }
 /* ---------- 首页 · 深空英雄区 ---------- */
 .hero {
   position: relative; overflow: hidden;
-  margin: 0 -16px; padding: 52px 16px 40px;
+  /* 全幅铺满视口宽度：hero 在 1180px 的 #app 容器内，用负边距撑到屏幕边缘；文字仍由 .hero-inner 居中限宽 */
+  margin: 0 calc(50% - 50vw); padding: 52px 16px 40px;
   background:
     radial-gradient(900px 480px at 85% -10%, rgba(109, 93, 246, .34), transparent 60%),
     radial-gradient(760px 420px at 8% 0%, rgba(34, 211, 238, .30), transparent 62%),

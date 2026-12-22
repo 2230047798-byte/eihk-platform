@@ -366,6 +366,7 @@ function route() {
 
   let view;
   if (seg.length === 0) view = viewHome;
+  else if (seg[0] === 'courses' && seg[1] === 'teardown') view = viewTeardown;
   else if (seg[0] === 'courses') view = viewCourses;
   else if (seg[0] === 'course' && seg[1]) view = () => viewCourse(seg[1], params.get('tab') || 'model');
   else if (seg[0] === 'reducers') view = () => viewReducers(params.get('type') || 'harmonic');
@@ -423,7 +424,7 @@ function courseCard(c) {
   </article>`;
 }
 function moduleCard(m) {
-  const href = m.id === 'disassembly' ? '#/courses' : m.id === 'data' ? '#/dc' : m.id === 'robots' ? '#/robots' : m.id === 'glossary' ? '#/glossary' : '#/ai';
+  const href = m.id === 'disassembly' ? '#/courses/teardown' : m.id === 'data' ? '#/dc' : m.id === 'robots' ? '#/robots' : m.id === 'glossary' ? '#/glossary' : '#/ai';
   const mainTitle = isEn() ? m.en : m.title;
   const subTitle = isEn() ? m.title : m.en;
   const desc = isEn() && m.descEn ? m.descEn : m.desc;
@@ -596,12 +597,21 @@ function bindFavButtons(root) {
 
 /* ---------------- 课程库 ---------------- */
 function viewCourses() {
-  const others = D.courses.filter(c => c.category !== '传动' && c.id !== 'upper-lower');
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('courses')}</div>
       <h1>${t('courses')}</h1><p class="sub">${t('coursesSub')}</p></div>
     <section class="section"><h2>${t('modulesTitle')}</h2><div class="module-grid">${D.modules.map(moduleCard).join('')}</div></section>
-    <section class="section" id="disassembly-section"><h2>${tf('teardownCount', { n: D.courses.length })}</h2>
+  </div>`;
+}
+function viewTeardown() {
+  const mod = D.modules.find(m => m.id === 'disassembly');
+  const title = isEn() ? mod.en : mod.title;
+  const desc = isEn() && mod.descEn ? mod.descEn : mod.desc;
+  const others = D.courses.filter(c => c.category !== '传动' && c.id !== 'upper-lower');
+  app.innerHTML = `<div class="page">
+    <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/courses">${t('courses')}</a> / ${esc(title)}</div>
+      <h1>${esc(title)}</h1><p class="sub">${esc(desc)}</p></div>
+    <section class="section"><h2>${tf('teardownCount', { n: D.courses.length })}</h2>
       <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a><a class="module-card" href="#/course/upper-lower">
@@ -611,22 +621,8 @@ function viewCourses() {
         <div class="grid">${others.map(courseCard).join('')}</div>
       </div>
     </section>
-    <section class="section"><h2>${t('dcTitle')}</h2>
-      <div class="grid">
-        <a class="card" href="#/dc/article"><div class="c-body"><h3>${t('dcArticleTitle')}</h3><p class="c-desc">${t('dcArticleDesc')}</p><div class="c-meta"><span class="tag">${t('tagArticle')}</span></div></div></a>
-        <a class="card" href="#/dc/video"><div class="c-body"><h3>${t('dcVideoTitle')}</h3><p class="c-desc">${t('dcVideoDesc')}</p><div class="c-meta"><span class="tag">${t('tagVideo')}</span></div></div></a>
-        <a class="card" href="#/dc/quiz"><div class="c-body"><h3>${t('dcQuizTitle')}</h3><p class="c-desc">${t('dcQuizDesc')}</p><div class="c-meta"><span class="tag">${t('tagQuiz')}</span></div></div></a>
-      </div>
-    </section>
   </div>`;
   bindFavButtons(app);
-  // 拆解模块卡片指向 #/courses（即本页），在课程库页内点击时改为滚动到下方课程区
-  const disCard = $('.module-grid .module-card', app);
-  if (disCard) disCard.addEventListener('click', (e) => {
-    e.preventDefault();
-    const el = $('#disassembly-section');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
 }
 
 /* ---------------- 课程详情 ---------------- */

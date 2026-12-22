@@ -392,3 +392,23 @@ p { margin: 0 0 .8em; }
 .cm-del:hover { color: #B3261E; }
 .cm-body { margin: 6px 0 0; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
 .comment-form textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: var(--font); font-size: 15px; resize: vertical; }
+
+/* ---------------- 术语词典 ---------------- */
+.glossary-search { display: flex; margin: 14px 0 12px; }
+.glossary-search input { flex: 1; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 999px; padding: 11px 16px; font-family: var(--font); font-size: 15px; background: #fff; color: var(--ink); }
+.glossary-search input:focus { outline: none; border-color: var(--accent); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.chip { display: inline-block; border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-family: var(--font); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; }
+.chip:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.glossary-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+@media (min-width: 640px) { .glossary-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) { .glossary-grid { grid-template-columns: 1fr 1fr 1fr; } }
+.glossary-card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink); padding: 14px 16px; }
+.glossary-card:hover { text-decoration: none; box-shadow: var(--shadow-lg); transform: translateY(-2px); transition: .18s; }
+.g-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.g-top h3 { font-size: 17px; margin: 0; }
+.g-en { font-size: 12px; letter-spacing: .06em; color: var(--ink-faint); margin: 3px 0 8px; }
+.g-def { font-size: 14px; color: var(--ink-soft); margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.g-detail-def { font-size: 17px; line-height: 1.8; margin: 18px 0 0; max-width: 760px; }
+.g-meta { margin: 14px 0 0; }

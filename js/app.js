@@ -34,20 +34,20 @@ const unmarkDone = (id) => { delete store.done[id]; saveStore(); };
 /* ---------------- 界面语言（仅界面文字，内容保持中文） ---------------- */
 const I18N = {
   zh: {
-    home: '首页', courses: '课程库', robots: '认识机器人', ai: '了解 AI 大模型', news: '科技新闻', learning: '我的学习', settings: '设置', account: '我的账号',
-    searchPh: '搜课程、机器人、大模型…', searchAria: '搜索', openMenu: '打开菜单', navAria: '主导航', mobileNavAria: '移动端导航', emailPh: '例如 robot@example.com', start: '开始学习', next: '下一课', markDone: '标记已学完', unmark: '取消已学完',
+    home: '首页', courses: '课程库', robots: '认识机器人', ai: '了解 AI 大模型', glossary: '术语词典', news: '科技新闻', learning: '我的学习', settings: '设置', account: '我的账号',
+    searchPh: '搜课程、机器人、大模型、术语…', searchAria: '搜索', openMenu: '打开菜单', navAria: '主导航', mobileNavAria: '移动端导航', emailPh: '例如 robot@example.com', start: '开始学习', next: '下一课', markDone: '标记已学完', unmark: '取消已学完',
     fav: '收藏', favd: '已收藏', favThis: '收藏这款', favdThis: '♥ 已收藏', allCourses: '全部课程', back: '返回',
     enterModule: '进入模块 →', noQuiz: '本课暂无练习题。', qNum: '第 {n} 题', explain: '解析：', quizSubmit: '提交判分', quizRetry: '重新作答',
     quizScore: '答对 {score} / {total} 题。', quizScoreAll: '全部答对，本节已掌握。', quizScoreRetry: '可以修改答案后再次提交，或点“重新作答”。',
     bestScore: '最佳成绩：{score} / {total} 题', videoHint: '点播播放 · 章节可跳转 · 视频较大时请耐心等待加载',
-    heroL1: '机器人，', heroL2: '拆开来看。', seeRobots: '看看机器人档案', fourModules: '四大模块 · 并行', todayQuiz: '今日一题', goCourses: '去课程库 →',
+    heroL1: '机器人，', heroL2: '拆开来看。', seeRobots: '看看机器人档案', modulesTitle: '五大模块 · 并行', todayQuiz: '今日一题', goCourses: '去课程库 →',
     dailyQuiz: '每天一题 · {from}', dailyQuizFrom: '出自「{from}」课后练习 · 每天换一题',
     teardownTitle: '拆解课程', jointModuleTitle: '关节模组',
     jointModuleDesc: '行星、谐波、RV 三种减速器：课程拆解加统一对比，速比、齿数、输出方向一次看懂。',
     hostLowerTitle: '上位机与下位机',
     hostLowerDesc: '一个想，一个动：上位机做感知、决策与规划，下位机做电机驱动与实时控制，中间靠通信连成一条线。',
     otherTeardownTitle: '其他拆解课程', publicNote: '本站说明：',
-    coursesSub: '四大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案和 AI 大模型帮你把行业拼完整。',
+    coursesSub: '五大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案、AI 大模型和术语词典帮你把行业拼完整。',
     teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集',
     dcArticleTitle: '数据采集方法总览', dcArticleDesc: '有本体采集与无本体采集，五种方法、一张总表、常见误区。',
     dcVideoTitle: '数据采集解说视频', dcVideoDesc: '机器人是怎么学会干活的 · 9 章 · 05:09',
@@ -87,6 +87,14 @@ const I18N = {
     rvWorkingSpec: '一级 18 齿输入轮 → 24 齿正齿轮；二级 23 齿摆线轮与 24 根针齿啮合；速比 33 : 1，同向输出。',
     reducersNote: '结构分解为示意图，部分支承、紧固件与密封件省略；不同连接方式会改变速比与方向；示例不对应具体产品型号。',
     dcSub: '机器人是怎么向人学干活的：有本体采集与无本体采集，五种方法、一条总表。文章、视频、练习三页分开，各自独立。',
+    glossarySub: '具身智能、人形机器人常用词，一句话讲清：点一个词看解释，搜一个词找答案。',
+    glossarySearchPh: '搜术语，比如：减速器、ZMP、VLA…',
+    glossaryAll: '全部',
+    glossaryTerms: '共 {n} 个词条',
+    glossaryEmpty: '没有找到相关词条，换个关键词试试。',
+    glossaryRelated: '相关课程',
+    glossaryRelatedTerms: '相关词条',
+    backToGlossary: '← 返回术语词典',
     dcDiagrams: '五种方法示意图', dcArticleSub: '有本体采集与无本体采集 · 五种方法 · 一张总表 · 常见误区',
     statsAria: '平台数据',
     dcCapOverview: '五种采集方法总览', dcCapVr: 'VR 手柄遥操作', dcCapLeader: '主从机械臂',
@@ -153,20 +161,20 @@ const I18N = {
     footerTagline: '· 让普通人和行业人都能实时、全面地了解具身智能。',
   },
   en: {
-    home: 'Home', courses: 'Courses', robots: 'Robots', ai: 'AI Models', news: 'News', learning: 'My Learning', settings: 'Settings', account: 'Account',
-    searchPh: 'Search courses, robots, models…', searchAria: 'Search', openMenu: 'Open menu', navAria: 'Main navigation', mobileNavAria: 'Mobile navigation', emailPh: 'e.g. robot@example.com', start: 'Start learning', next: 'Next lesson', markDone: 'Mark as done', unmark: 'Mark as not done',
+    home: 'Home', courses: 'Courses', robots: 'Robots', ai: 'AI Models', glossary: 'Glossary', news: 'News', learning: 'My Learning', settings: 'Settings', account: 'Account',
+    searchPh: 'Search courses, robots, models, terms…', searchAria: 'Search', openMenu: 'Open menu', navAria: 'Main navigation', mobileNavAria: 'Mobile navigation', emailPh: 'e.g. robot@example.com', start: 'Start learning', next: 'Next lesson', markDone: 'Mark as done', unmark: 'Mark as not done',
     fav: 'Favorite', favd: 'Favorited', favThis: 'Favorite this one', favdThis: '♥ Favorited', allCourses: 'All courses', back: 'Back',
     enterModule: 'Enter module →', noQuiz: 'No practice questions for this lesson yet.', qNum: 'Question {n}', explain: 'Explanation: ', quizSubmit: 'Check answers', quizRetry: 'Try again',
     quizScore: 'You got {score} of {total} right. ', quizScoreAll: 'All correct — you have mastered this lesson.', quizScoreRetry: 'You can change your answers and submit again, or start over.',
     bestScore: 'Best score: {score} / {total}', videoHint: 'Tap to play · Jump between chapters · Large videos may take a moment to load',
-    heroL1: 'Robots,', heroL2: 'taken apart.', seeRobots: 'Browse robot profiles', fourModules: 'Four modules, side by side', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
+    heroL1: 'Robots,', heroL2: 'taken apart.', seeRobots: 'Browse robot profiles', modulesTitle: 'Five modules, side by side', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
     dailyQuiz: 'Daily question · {from}', dailyQuizFrom: 'From the “{from}” practice set · A new question every day',
     teardownTitle: 'Teardown courses', jointModuleTitle: 'Joint Module',
     jointModuleDesc: 'Planetary, harmonic and RV reducers: teardown courses plus a unified comparison — ratios, tooth counts and output direction, all in one place.',
     hostLowerTitle: 'Host & Lower Computers',
     hostLowerDesc: 'One thinks, one moves: the host computer handles perception, decisions and planning, the lower computer drives motors and real-time control — linked by communication.',
     otherTeardownTitle: 'More Teardowns', publicNote: 'About this site: ',
-    coursesSub: 'Four modules in parallel: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles plus AI models complete the picture.',
+    coursesSub: 'Five modules in parallel: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles, AI models and the glossary complete the picture.',
     teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection',
     dcArticleTitle: 'Data collection methods at a glance', dcArticleDesc: 'Embodied and non-embodied collection: five methods, one comparison table, common pitfalls.',
     dcVideoTitle: 'Data collection, explained on video', dcVideoDesc: 'How robots learn to work · 9 chapters · 05:09',
@@ -206,6 +214,14 @@ const I18N = {
     rvWorkingSpec: 'Stage 1: 18-tooth input gear → 24-tooth spur gear. Stage 2: 23-tooth cycloidal disc meshes with 24 pins. Ratio 33:1, same-direction output.',
     reducersNote: 'The breakdown is schematic — some supports, fasteners and seals are omitted. Different connections change the ratio and direction. The example does not match any specific product.',
     dcSub: 'How robots learn to work from people: embodied and non-embodied collection, five methods, one comparison table. Article, video and practice each have their own page.',
+    glossarySub: 'Everyday terms in embodied intelligence and humanoid robots, explained in one sentence each. Tap a term for its definition, or search for one.',
+    glossarySearchPh: 'Search terms, e.g. reducer, ZMP, VLA…',
+    glossaryAll: 'All',
+    glossaryTerms: '{n} terms',
+    glossaryEmpty: 'No matching terms. Try another keyword.',
+    glossaryRelated: 'Related courses',
+    glossaryRelatedTerms: 'Related terms',
+    backToGlossary: '← Back to glossary',
     dcDiagrams: 'The five methods, illustrated', dcArticleSub: 'Embodied and non-embodied collection · Five methods · One comparison table · Common pitfalls',
     statsAria: 'Platform stats',
     dcCapOverview: 'Five collection methods at a glance', dcCapVr: 'VR controller teleoperation', dcCapLeader: 'Leader–follower arms',
@@ -309,10 +325,10 @@ const ARTICLE_TAG_EN = { '世界模型': 'World models', '数据': 'Data', '仿�
 const articleTagLabel = (a) => isEn() ? (ARTICLE_TAG_EN[a.tag] || a.tag) : a.tag;
 function applyLang() {
   document.documentElement.lang = store.lang === 'en' ? 'en' : 'zh-CN';
-  const nav = { home: t('home'), courses: t('courses'), robots: t('robots'), ai: t('ai'), news: t('news'), learning: t('learning'), settings: t('settings'), account: t('account') };
+  const nav = { home: t('home'), courses: t('courses'), robots: t('robots'), ai: t('ai'), glossary: t('glossary'), news: t('news'), learning: t('learning'), settings: t('settings'), account: t('account') };
   $$('.topnav a, .mobile-nav a, .footer-links a').forEach(a => { const k = a.dataset.nav; if (nav[k]) a.textContent = nav[k]; });
   $$('#mobile-nav a').forEach(a => {
-    const map = { '#/': t('home'), '#/courses': t('courses'), '#/robots': t('robots'), '#/ai': t('ai'), '#/news': t('news'), '#/learning': t('learning'), '#/settings': t('settings'), '#/account': t('account') };
+    const map = { '#/': t('home'), '#/courses': t('courses'), '#/robots': t('robots'), '#/ai': t('ai'), '#/glossary': t('glossary'), '#/news': t('news'), '#/learning': t('learning'), '#/settings': t('settings'), '#/account': t('account') };
     if (map[a.getAttribute('href')]) a.textContent = map[a.getAttribute('href')];
   });
   $$('[data-i18n]').forEach(el => { const v = t(el.dataset.i18n); if (v && v !== el.dataset.i18n) el.innerHTML = v; });
@@ -360,10 +376,12 @@ function route() {
   else if (seg[0] === 'learning') view = viewLearning;
   else if (seg[0] === 'settings') view = viewSettings;
   else if (seg[0] === 'account') view = viewAccount;
+  else if (seg[0] === 'glossary' && seg[1]) view = () => viewGlossaryDetail(seg[1]);
+  else if (seg[0] === 'glossary') view = () => viewGlossary(params);
   else if (seg[0] === 'search') view = () => viewSearch(params.get('q') || '');
   else view = viewNotFound;
   view();
-  const navMap = { '': 'home', courses: 'courses', course: 'courses', reducers: 'courses', dc: 'courses', robots: 'robots', ai: 'ai', article: 'ai', news: 'news', learning: 'learning', settings: null, account: null, search: null };
+  const navMap = { '': 'home', courses: 'courses', course: 'courses', reducers: 'courses', dc: 'courses', robots: 'robots', ai: 'ai', article: 'ai', glossary: 'glossary', news: 'news', learning: 'learning', settings: null, account: null, search: null };
   const navKey = navMap[seg[0] || ''];
   if (navKey) $$('[data-nav="' + navKey + '"]').forEach(a => a.classList.add('active'));
   $$('#mobile-nav a').forEach(a => { if (a.getAttribute('href') === '#/' + (seg[0] || '') || (seg.length === 0 && a.getAttribute('href') === '#/')) a.classList.add('active'); });
@@ -398,7 +416,7 @@ function courseCard(c) {
   </article>`;
 }
 function moduleCard(m) {
-  const href = m.id === 'disassembly' ? '#/courses' : m.id === 'data' ? '#/dc' : m.id === 'robots' ? '#/robots' : '#/ai';
+  const href = m.id === 'disassembly' ? '#/courses' : m.id === 'data' ? '#/dc' : m.id === 'robots' ? '#/robots' : m.id === 'glossary' ? '#/glossary' : '#/ai';
   const mainTitle = isEn() ? m.en : m.title;
   const subTitle = isEn() ? m.title : m.en;
   const desc = isEn() && m.descEn ? m.descEn : m.desc;
@@ -510,7 +528,7 @@ function viewHome() {
       ${stats.map(s => `<div class="stat"><b>${esc(s.n)}${isEn() ? '' : `<small>${esc(s.unit)}</small>`}</b><span>${esc(isEn() && s.labelEn ? s.labelEn : s.label)}</span></div>`).join('')}
     </section>
     <section class="section">
-      <h2>${t('fourModules')}</h2>
+      <h2>${t('modulesTitle')}</h2>
       <div class="module-grid">${D.modules.map(moduleCard).join('')}</div>
     </section>
     <section class="section">
@@ -561,7 +579,7 @@ function viewCourses() {
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('courses')}</div>
       <h1>${t('courses')}</h1><p class="sub">${t('coursesSub')}</p></div>
-    <section class="section"><h2>${t('fourModules')}</h2><div class="module-grid">${D.modules.map(moduleCard).join('')}</div></section>
+    <section class="section"><h2>${t('modulesTitle')}</h2><div class="module-grid">${D.modules.map(moduleCard).join('')}</div></section>
     <section class="section" id="disassembly-section"><h2>${tf('teardownCount', { n: D.courses.length })}</h2>
       <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
@@ -1376,16 +1394,82 @@ async function renderProfile() {
 }
 
 /* ---------------- 全局搜索 ---------------- */
+/* ---------------- 术语词典 ---------------- */
+function glossaryTermCard(tm) {
+  const cat = (window.GLOSSARY ? GLOSSARY.categories.find(c => c.id === tm.cat) : null);
+  const catName = cat ? (isEn() ? cat.en : cat.name) : '';
+  return `<a class="glossary-card" href="#/glossary/${esc(tm.id)}">
+    <div class="g-top"><h3>${esc(tm.t)}</h3>${catName ? `<span class="tag">${esc(catName)}</span>` : ''}</div>
+    <div class="g-en">${esc(tm.en)}</div>
+    <p class="g-def">${esc(tm.def)}</p>
+  </a>`;
+}
+function viewGlossary(params) {
+  const G = window.GLOSSARY || { categories: [], terms: [] };
+  const q0 = (params.get('q') || '').trim();
+  const cat0 = params.get('cat') || 'all';
+  app.innerHTML = `<div class="page">
+    <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('glossary')}</div>
+      <h1>${t('glossary')}</h1><p class="sub">${t('glossarySub')}</p>
+      <p class="search-meta">${tf('glossaryTerms', { n: G.terms.length })}</p></div>
+    <div class="glossary-search"><input id="glossary-search" type="search" placeholder="${esc(t('glossarySearchPh'))}" value="${esc(q0)}" aria-label="${esc(t('glossarySearchPh'))}"></div>
+    <div class="chip-row" id="glossary-chips">
+      <button type="button" class="chip${cat0 === 'all' ? ' on' : ''}" data-cat="all">${t('glossaryAll')}</button>
+      ${G.categories.map(c => `<button type="button" class="chip${cat0 === c.id ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(isEn() ? c.en : c.name)}</button>`).join('')}
+    </div>
+    <div class="glossary-grid" id="glossary-grid"></div>
+    <p class="empty" id="glossary-empty" style="display:none">${t('glossaryEmpty')}</p>
+  </div>`;
+  const grid = $('#glossary-grid'), empty = $('#glossary-empty'), input = $('#glossary-search');
+  let cat = cat0;
+  const render = () => {
+    const ql = input.value.trim().toLowerCase();
+    const list = G.terms.filter(tm => (cat === 'all' || tm.cat === cat) && (!ql || (tm.t + tm.en + tm.def).toLowerCase().includes(ql)));
+    grid.innerHTML = list.map(glossaryTermCard).join('');
+    empty.style.display = list.length ? 'none' : '';
+  };
+  input.addEventListener('input', render);
+  $$('#glossary-chips .chip').forEach(ch => ch.addEventListener('click', () => {
+    $$('#glossary-chips .chip').forEach(x => x.classList.remove('on'));
+    ch.classList.add('on'); cat = ch.dataset.cat; render();
+  }));
+  render();
+}
+function viewGlossaryDetail(id) {
+  const G = window.GLOSSARY || { categories: [], terms: [] };
+  const tm = G.terms.find(x => x.id === id);
+  if (!tm) return viewNotFound();
+  const cat = G.categories.find(c => c.id === tm.cat);
+  const relCourses = (tm.rel || []).filter(r => D.courses.some(c => c.id === r));
+  const relSpecial = (tm.rel || []).filter(r => r === 'dc' || r === 'reducers');
+  const relTerms = (tm.see || []).map(s => G.terms.find(x => x.id === s)).filter(Boolean);
+  const courseLink = (r) => {
+    const c = D.courses.find(x => x.id === r);
+    return c ? `<a class="chip" href="#/course/${esc(c.id)}">${esc(isEn() ? c.en : c.title)}</a>` : '';
+  };
+  const specialLink = (r) => r === 'dc' ? `<a class="chip" href="#/dc">${t('dcTitle')}</a>` : `<a class="chip" href="#/reducers">${t('jointModuleTitle')}</a>`;
+  app.innerHTML = `<div class="page">
+    <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/glossary">${t('glossary')}</a> / ${esc(tm.t)}</div>
+      <h1>${esc(tm.t)}</h1><div class="g-en">${esc(tm.en)}</div></div>
+    <p class="g-detail-def">${esc(tm.def)}</p>
+    <p class="g-meta"><span class="tag">${esc(cat ? (isEn() ? cat.en : cat.name) : '')}</span></p>
+    ${relCourses.length || relSpecial.length ? `<section class="section"><h2>${t('glossaryRelated')}</h2><div class="chip-row">${relCourses.map(courseLink).join('')}${relSpecial.map(specialLink).join('')}</div></section>` : ''}
+    ${relTerms.length ? `<section class="section"><h2>${t('glossaryRelatedTerms')}</h2><div class="chip-row">${relTerms.map(x => `<a class="chip" href="#/glossary/${esc(x.id)}">${esc(x.t)}</a>`).join('')}</div></section>` : ''}
+    <a class="btn ghost" href="#/glossary">${t('backToGlossary')}</a>
+  </div>`;
+}
+
 function viewSearch(q) {
   q = (q || '').trim();
   const ql = q.toLowerCase();
-  const results = { courses: [], robots: [], ai: [], articles: [], news: [] };
+  const results = { courses: [], robots: [], ai: [], articles: [], news: [], glossary: [] };
   if (ql) {
     results.courses = D.courses.filter(c => (c.title + c.intro + c.en + c.category).toLowerCase().includes(ql));
     results.robots = [...D.robots, ...D.arms].filter(r => (r.name + r.company + (r.companyShort || '')).toLowerCase().includes(ql));
     results.ai = D.aiCards.filter(a => (a.name + a.vendor + a.intro + a.kind).toLowerCase().includes(ql));
     results.articles = D.articles.filter(a => (a.title + a.body).toLowerCase().includes(ql));
     results.news = D.news.filter(n => (n.title + (n.summary || '')).toLowerCase().includes(ql));
+    results.glossary = (window.GLOSSARY ? GLOSSARY.terms : []).filter(tm => (tm.t + tm.en + tm.def).toLowerCase().includes(ql));
   }
   const total = Object.values(results).reduce((s, a) => s + a.length, 0);
   app.innerHTML = `<div class="page">
@@ -1397,6 +1481,7 @@ function viewSearch(q) {
     ${results.ai.length ? `<section class="section"><h2>${t('ai')}</h2><div class="ai-grid">${results.ai.map(a => `<a class="ai-card" href="#/ai/${esc(a.id)}"><span class="ai-icon" style="background:${esc(a.color)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : esc(a.mono || a.name.slice(0, 2))}</span><span><h3>${esc(a.name)}</h3><span class="ai-vendor">${esc(a.vendor)} · ${esc(aiKindLabel(a))}</span><p>${esc(a.intro)}</p></span></a>`).join('')}</div></section>` : ''}
     ${results.articles.length ? `<section class="section"><h2>${t('industryArticles')}</h2><div class="article-list">${results.articles.map(a => `<a class="article-item" href="#/article/${esc(a.id)}"><h3>${esc(a.title)}</h3></a>`).join('')}</div></section>` : ''}
     ${results.news.length ? `<section class="section"><h2>${t('news')}</h2><div class="news-list">${results.news.map(n => `<a class="news-item" href="#/news/${esc(n.id)}"><h3>${esc(n.title)}</h3><p>${esc(n.summary || '')}</p></a>`).join('')}</div></section>` : ''}
+    ${results.glossary.length ? `<section class="section"><h2>${t('glossary')}</h2><div class="glossary-grid">${results.glossary.map(glossaryTermCard).join('')}</div></section>` : ''}
   </div>`;
   bindFavButtons(app);
 }

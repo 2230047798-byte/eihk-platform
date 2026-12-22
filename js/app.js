@@ -2,6 +2,7 @@
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
 import { Viewer } from './viewer.js';
+import { CIRCUIT_CONFIG } from './circuit-data.js';
 import { cloud } from './cloud.js';
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
@@ -72,6 +73,9 @@ const I18N = {
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
+    circuitRun: '电路运行', circuitPrev: '上一步', circuitNext: '下一步', circuitPlay: '自动播放', circuitStopPlay: '停止播放', circuitExit: '退出',
+    circuitStepOf: '第 {n} / {total} 步', circuitGenericBadge: '通用示意模型',
+    circuitNote: '电路运行可视化：按真实信号路径分步点亮，展示电流与信号的流动方向。',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
     seeInModel: '模型里看：', viewPart: '看{look} ↗', explodedAlt: '爆炸拆解图',
@@ -138,11 +142,13 @@ const I18N = {
     fxDesc: '完整动效包含首页粒子、入场动画与欢迎动画；精简动效会关掉它们，手机更省电、不发烫。',
     fxFull: '完整动效', fxReduced: '精简动效', fxSwitched: '动效设置已保存，下次打开首页生效。',
     hlTitle: '选中高亮', hlLabel: '高亮颜色', hlDesc: '在三维课堂里点选零件时的高亮颜色；换色后进课程点一个零件就能看到。', hlSwitched: '高亮颜色已保存，进三维课堂点一个零件就能看到。',
+    hlCustom: '自定义颜色', hlStyleLabel: '高亮样式', hlStyleDesc: '轮廓：在零件边缘画一圈高亮轮廓线；整体发光：整块零件发光。', hlOutline: '轮廓', hlGlow: '整体发光', hlStyleSwitched: '高亮样式已保存，进三维课堂点一个零件就能看到。',
     fontTitle: '正文字号', fontLabel: '正文字号', fontDesc: '全站正文大小，改完立即生效。', fontStd: '标准', fontLarge: '大', fontXl: '特大', fontSwitched: '正文字号已调整。',
     rotateTitle: '三维课堂', rotateLabel: '自动旋转默认开启', rotateDesc: '打开三维课堂时，自动旋转是默认开着还是关着。', rotateSwitched: '自动旋转设置已保存。',
     autoNextTitle: '学完后', autoNextLabel: '标记已学完后自动进入下一课', autoNextDesc: '开启后，点“标记已学完”会自动跳到下一课。', autoNextSwitched: '自动进入下一课设置已保存。',
     switchOn: '开', switchOff: '关', showAllParts: '显示全部',
     filterSource: '按来源', filterCat: '按主题', filterAll: '全部', filterNone: '没有符合筛选的新闻，换个筛选试试。', newsFiltered: '已按筛选显示，共 {n} 条。',
+    newsSearchPh: '搜新闻：输入标题或正文关键词', newsSearchClear: '清空搜索', filterTime: '按时间', timeToday: '今天', time7d: '最近7天', time30d: '最近30天',
     localData: '学习数据（本机）', exportLabel: '导出学习数据', exportDesc: '把本机保存的进度、收藏与测验成绩导出为 JSON 文件。', exportJson: '导出 JSON',
     clearLabel: '清除学习记录', clearDesc: '删除本机保存的全部进度、收藏与测验成绩，不可恢复。', clearBtn: '清除',
     about: '关于本站',
@@ -208,6 +214,9 @@ const I18N = {
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
+    circuitRun: 'Circuit run', circuitPrev: 'Previous', circuitNext: 'Next', circuitPlay: 'Auto play', circuitStopPlay: 'Stop', circuitExit: 'Exit',
+    circuitStepOf: 'Step {n} / {total}', circuitGenericBadge: 'Generic schematic model',
+    circuitNote: 'Circuit-run visualization: lights up step by step along the real signal path, showing how current and signals flow.',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
     seeInModel: 'See in the model: ', viewPart: 'View {look} ↗', explodedAlt: 'Exploded view',
@@ -274,11 +283,13 @@ const I18N = {
     fxDesc: 'Full motion includes hero particles, entrance animations and the welcome animation. Reduced motion turns them off to save battery and keep phones cool.',
     fxFull: 'Full motion', fxReduced: 'Reduced motion', fxSwitched: 'Motion setting saved — it takes effect the next time you open the home page.',
     hlTitle: 'Selection highlight', hlLabel: 'Highlight color', hlDesc: 'Color used to highlight a selected part in the 3D classroom. Change it, then select a part in a course to see it.', hlSwitched: 'Highlight color saved — select a part in the 3D classroom to see it.',
+    hlCustom: 'Custom color', hlStyleLabel: 'Highlight style', hlStyleDesc: 'Outline draws a highlight contour around the part edges; Glow lights up the whole part.', hlOutline: 'Outline', hlGlow: 'Glow', hlStyleSwitched: 'Highlight style saved — select a part in the 3D classroom to see it.',
     fontTitle: 'Text size', fontLabel: 'Text size', fontDesc: 'Text size across the whole site. Applies immediately.', fontStd: 'Standard', fontLarge: 'Large', fontXl: 'Extra large', fontSwitched: 'Text size changed.',
     rotateTitle: '3D classroom', rotateLabel: 'Auto-rotate on by default', rotateDesc: 'Whether the 3D classroom starts auto-rotating when you open it.', rotateSwitched: 'Auto-rotate setting saved.',
     autoNextTitle: 'After finishing', autoNextLabel: 'Go to the next lesson after marking one done', autoNextDesc: 'When on, tapping “Mark as done” jumps straight to the next lesson.', autoNextSwitched: 'Auto-advance setting saved.',
     switchOn: 'On', switchOff: 'Off', showAllParts: 'Show all',
     filterSource: 'By source', filterCat: 'By topic', filterAll: 'All', filterNone: 'No news matches these filters — try a different one.', newsFiltered: 'Filtered view, {n} stories.',
+    newsSearchPh: 'Search news: title or text', newsSearchClear: 'Clear search', filterTime: 'By time', timeToday: 'Today', time7d: 'Last 7 days', time30d: 'Last 30 days',
     localData: 'Learning data (this device)', exportLabel: 'Export learning data', exportDesc: 'Save the progress, favorites and quiz scores stored in this browser as a JSON file.', exportJson: 'Export JSON',
     clearLabel: 'Clear learning history', clearDesc: 'Delete all progress, favorites and quiz scores saved in this browser. This cannot be undone.', clearBtn: 'Clear',
     about: 'About this site',
@@ -697,6 +708,129 @@ function viewCourse(id, tab) {
   }));
   viewCourseTab(c, tab);
 }
+/* ---------------- 电路运行可视化 ----------------
+   数据驱动：配置在 js/circuit-data.js（CIRCUIT_CONFIG），按课程 id 取。
+   只在有配置的课程上显示“电路运行”按钮与徽章；不改 data.js、不改 GLB。
+   元件卡 key 匹配：先精确匹配节点名，再去掉末尾“ N”数字后匹配（如 “MOSFET 3”→“MOSFET”）。 */
+function findCircuitComponent(cfg, name) {
+  const comps = (cfg && cfg.components) || {};
+  if (comps[name]) return comps[name];
+  const base = name.replace(/\s+\d+$/, '');
+  if (base !== name && comps[base]) return comps[base];
+  return null;
+}
+function bindCircuit(box, viewer, courseId) {
+  const cfg = CIRCUIT_CONFIG[courseId];
+  if (!cfg || !(cfg.steps || []).length) return null;
+  const stage = box.querySelector('.viewer-stage');
+  const controls = box.querySelector('.viewer-controls');
+  if (!stage || !controls) return null;
+  const total = cfg.steps.length;
+  // 徽章：课堂区常驻
+  const badge = document.createElement('div');
+  badge.className = 'circuit-badge';
+  badge.textContent = cfg.badge || t('circuitGenericBadge');
+  stage.appendChild(badge);
+  // 按钮：模型加载完成前禁用
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'vc-btn';
+  btn.id = 'vc-circuit';
+  btn.textContent = '⚡ ' + t('circuitRun');
+  btn.disabled = true;
+  controls.appendChild(btn);
+  // 步骤面板
+  const panel = document.createElement('div');
+  panel.className = 'circuit-panel';
+  panel.hidden = true;
+  panel.innerHTML = `<div class="circuit-step-label" id="circuit-step-label"></div>
+    <p class="circuit-step-text" id="circuit-step-text"></p>
+    <div class="circuit-btn-row">
+      <button type="button" class="vc-btn" id="circuit-prev">${t('circuitPrev')}</button>
+      <button type="button" class="vc-btn" id="circuit-next">${t('circuitNext')}</button>
+      <button type="button" class="vc-btn" id="circuit-play">${t('circuitPlay')}</button>
+      <button type="button" class="vc-btn" id="circuit-exit">${t('circuitExit')}</button>
+    </div>
+    <p class="circuit-note">${t('circuitNote')}</p>`;
+  box.appendChild(panel);
+  // 元件作用卡：挂在 stage 右上角，电路模式下点元件弹出
+  const card = document.createElement('div');
+  card.className = 'circuit-card';
+  card.hidden = true;
+  card.innerHTML = `<button type="button" class="circuit-card-x" id="circuit-card-x" aria-label="关闭">✕</button>
+    <h4 id="circuit-card-title"></h4><p id="circuit-card-text"></p>`;
+  stage.appendChild(card);
+  const label = panel.querySelector('#circuit-step-label');
+  const text = panel.querySelector('#circuit-step-text');
+  const prevBtn = panel.querySelector('#circuit-prev');
+  const nextBtn = panel.querySelector('#circuit-next');
+  const playBtn = panel.querySelector('#circuit-play');
+  const exitBtn = panel.querySelector('#circuit-exit');
+  let step = 0;
+  let playing = false;
+  const showStep = (i) => {
+    step = Math.max(0, Math.min(total - 1, i));
+    viewer.circuitStep(step);
+    const s = cfg.steps[step];
+    label.textContent = tf('circuitStepOf', { n: step + 1, total }) + ' · ' + s.title;
+    text.textContent = s.text;
+    prevBtn.disabled = step <= 0;
+    nextBtn.disabled = step >= total - 1;
+  };
+  const stopPlay = () => {
+    if (!playing) return;
+    viewer.circuitStop();
+    playing = false;
+    playBtn.textContent = t('circuitPlay');
+  };
+  const enter = () => {
+    if (!viewer.units.length) return;
+    viewer.setCircuitMode(cfg);
+    panel.hidden = false;
+    btn.classList.add('on');
+    showStep(0);
+  };
+  const exit = () => {
+    stopPlay();
+    viewer.setCircuitMode(null);
+    panel.hidden = true;
+    card.hidden = true;
+    btn.classList.remove('on');
+  };
+  btn.addEventListener('click', () => { if (panel.hidden) enter(); else exit(); });
+  prevBtn.addEventListener('click', () => { stopPlay(); showStep(step - 1); });
+  nextBtn.addEventListener('click', () => { stopPlay(); showStep(step + 1); });
+  playBtn.addEventListener('click', () => {
+    if (playing) { stopPlay(); return; }
+    if (step >= total - 1) showStep(0);
+    playing = true;
+    playBtn.textContent = t('circuitStopPlay');
+    viewer.circuitPlay((i) => {
+      showStep(i);
+      if (i >= total - 1) { playing = false; playBtn.textContent = t('circuitPlay'); }
+    });
+  });
+  exitBtn.addEventListener('click', exit);
+  card.querySelector('#circuit-card-x').addEventListener('click', () => { card.hidden = true; });
+  // 电路模式下点元件：有作用卡就弹出，没有卡片只显示节点名（原有 #viewer-part 行为不动）
+  const prevOnPart = viewer.onPart;
+  viewer.onPart = (name) => {
+    prevOnPart(name);
+    if (!viewer.circuit || !name) { card.hidden = true; return; }
+    const comp = findCircuitComponent(cfg, name);
+    if (!comp) { card.hidden = true; return; }
+    card.querySelector('#circuit-card-title').textContent = comp.title;
+    card.querySelector('#circuit-card-text').textContent = comp.text;
+    card.hidden = false;
+  };
+  // 模型加载完成（onParts 触发）后再启用按钮
+  const prevOnParts = viewer.opts.onParts;
+  viewer.opts.onParts = (names) => {
+    if (prevOnParts) prevOnParts(names);
+    btn.disabled = false;
+  };
+  return { exit };
+}
 /* 零件清单点选隔离：点芯片只显示该零件并高亮，再点同一芯片恢复全部。
    3D 视图内直接点零件、分组芯片、“按图找零件”保持只高亮、不隔离。 */
 function bindPartIsolation(listEl, viewer, showAllBtn) {
@@ -721,6 +855,18 @@ function bindPartIsolation(listEl, viewer, showAllBtn) {
   }));
   if (showAllBtn) showAllBtn.addEventListener('click', clear);
   return { clear };
+}
+/* ---------------- 链路图：机器人是怎么动起来的 ----------------
+   仅上位机与下位机课有 c.chain 时渲染；节点/步骤全部走数据，文案在 data.js 里。 */
+function chainHtml(ch) {
+  return `<section class="chain" aria-label="${esc(ch.title)}">
+    <h2 class="chain-title">${esc(ch.title)}</h2>
+    ${ch.intro ? `<p class="chain-intro">${esc(ch.intro)}</p>` : ''}
+    <div class="chain-flow">${(ch.nodes || []).map((n, i) => `${i ? '<div class="chain-arrow" aria-hidden="true">→</div>' : ''}<div class="chain-node chain-node-${i + 1}"><span class="chain-num">${esc(String(n.n))}</span><b>${esc(n.t)}</b><span class="chain-sub">${esc(n.s)}</span></div>`).join('')}</div>
+    ${ch.feedback ? `<div class="chain-feedback"><span class="chain-fb-label">↩ 反馈闭环</span><span>${esc(ch.feedback)}</span></div>` : ''}
+    <div class="step-list chain-steps">${(ch.steps || []).map((s, i) => `<div class="step"><div class="num">${i + 1}</div><div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></div></div>`).join('')}</div>
+    ${ch.summary ? `<p class="chain-summary">${esc(ch.summary)}</p>` : ''}
+  </section>`;
 }
 function viewCourseTab(c, tab) {
   const body = $('#tab-body');
@@ -761,6 +907,7 @@ function viewCourseTab(c, tab) {
       grasp: !!c.grasp,
       grip: !!c.grip,
       hlColor: store.hlColor || '#1A5C46',
+      hlStyle: store.hlStyle || 'outline',
       onPart: (name) => { const el = $('#viewer-part'); if (el) el.textContent = name ? t('selected') + name : ''; },
       onParts: (names) => {
         const list = $('#parts-list'); if (!list) return;
@@ -771,6 +918,7 @@ function viewCourseTab(c, tab) {
     });
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
+    bindCircuit(box, viewer, c.id);
     viewer.load(c.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
     if (store.autoRotate === true) {
@@ -816,7 +964,9 @@ function viewCourseTab(c, tab) {
       else { $('#viewer-part').textContent = tf('groupMulti', { g }); }
     }));
   } else if (tab === 'principle') {
-    body.innerHTML = `<div class="step-list">${(c.steps || []).map(s => `<div class="step">
+    body.innerHTML = `${c.chain ? chainHtml(c.chain) : ''}
+    ${c.chain ? `<h2 class="chain-subhead">上下位机分工 · 六步讲清</h2>` : ''}
+    <div class="step-list">${(c.steps || []).map(s => `<div class="step">
       <div class="num">${String(s.n).padStart(2, '0')}</div>
       <div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>
       ${s.look ? `<div class="look">${t('seeInModel')}<button type="button" data-look="${esc(s.look)}">${tf('viewPart', { look: esc(s.look) })}</button></div>` : ''}
@@ -945,6 +1095,7 @@ function viewReducers(type) {
     let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer($('#viewer-box'), {
       hlColor: store.hlColor || '#1A5C46',
+      hlStyle: store.hlStyle || 'outline',
       onPart: (name) => { const el = $('#viewer-part'); if (el) el.textContent = name ? t('selected') + name : ''; },
       onParts: (names) => {
         $('#parts-count').textContent = tf('partsCount', { n: names.length });
@@ -954,6 +1105,7 @@ function viewReducers(type) {
     });
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
+    bindCircuit($('#viewer-box'), viewer, cur.id);
     viewer.load(cur.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
     if (store.autoRotate === true) {
@@ -1166,8 +1318,34 @@ function newsItemHtml(n) {
       <div class="n-meta">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</div></div>
     </a>`;
 }
-// 新闻筛选状态（来源 + 主题，取交集；进 hash，刷新不丢）
-let newsFilter = { src: '', cat: '' };
+// 新闻筛选状态（来源 + 主题 + 搜索 + 时间，四条件取交集；进 hash，刷新不丢）
+let newsFilter = { src: '', cat: '', q: '', time: '' };
+const NEWS_TIME_VALUES = ['', 'today', '7d', '30d'];
+// 时间筛选：按 published 的本地日期与今天比较；无日期的旧条目只在"全部"出现
+function newsDateOf(n) {
+  if (!n || !n.published) return null;
+  const d = new Date(n.published);
+  if (isNaN(d.getTime())) return null;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function newsTimeMatch(n, time) {
+  if (!time) return true;
+  const d = newsDateOf(n);
+  if (!d) return false;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((today - d) / 86400000);
+  if (time === 'today') return diff === 0;
+  if (time === '7d') return diff >= 0 && diff < 7;
+  if (time === '30d') return diff >= 0 && diff < 30;
+  return true;
+}
+// 搜索：标题 + 摘要 + 正文（content / content_zh），大小写不敏感
+function newsSearchMatch(n, q) {
+  if (!q) return true;
+  const hay = [n.title, n.summary, n.content, n.content_zh].filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(String(q).toLowerCase());
+}
 let newsAll = [];   // 当前列表全部条目（云端 + 本地快照）
 let newsCloud = []; // 其中云端部分（来源 chips 由此动态生成）
 function renderNewsFilters() {
@@ -1351,7 +1529,9 @@ function viewSettings() {
     </div>
     <div class="settings-card"><h2>${t('hlTitle')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('hlLabel')}</div><div class="s-desc">${t('hlDesc')}</div></div>
-        <div class="hl-swatches">${['#1A5C46', '#0891B2', '#D97706', '#E11D48', '#6D5DF6'].map(c => `<button type="button" class="hl-swatch${(store.hlColor || '#1A5C46').toUpperCase() === c ? ' on' : ''}" data-hl="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div>
+        <div class="hl-swatches">${['#1A5C46', '#0891B2', '#D97706', '#E11D48', '#6D5DF6'].map(c => `<button type="button" class="hl-swatch${(store.hlColor || '#1A5C46').toUpperCase() === c ? ' on' : ''}" data-hl="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" id="hl-custom" class="hl-color-input" value="${esc(store.hlColor || '#1A5C46')}" aria-label="${t('hlCustom')}" title="${t('hlCustom')}"></div></div>
+      <div class="settings-row"><div><div class="s-label">${t('hlStyleLabel')}</div><div class="s-desc">${t('hlStyleDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-hlstyle="outline" class="${(store.hlStyle || 'outline') === 'outline' ? 'on' : ''}">${t('hlOutline')}</button><button type="button" data-hlstyle="glow" class="${store.hlStyle === 'glow' ? 'on' : ''}">${t('hlGlow')}</button></div></div>
     </div>
     <div class="settings-card"><h2>${t('fontTitle')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('fontLabel')}</div><div class="s-desc">${t('fontDesc')}</div></div>
@@ -1391,8 +1571,24 @@ function viewSettings() {
   $$('[data-hl]', app).forEach(b => b.addEventListener('click', () => {
     store.hlColor = b.dataset.hl; saveStore();
     $$('[data-hl]', app).forEach(x => x.classList.toggle('on', x === b));
+    const hc = $('#hl-custom'); if (hc) hc.value = b.dataset.hl;
     if (currentViewer) currentViewer.setHighlightColor(store.hlColor);
     $('#settings-status').textContent = t('hlSwitched');
+  }));
+  // 自由取色器：选任意颜色即存为 hlColor，色块无匹配时都不打勾
+  const hlCustom = $('#hl-custom');
+  if (hlCustom) hlCustom.addEventListener('input', () => {
+    store.hlColor = hlCustom.value.toUpperCase(); saveStore();
+    $$('[data-hl]', app).forEach(x => x.classList.toggle('on', x.dataset.hl.toUpperCase() === store.hlColor));
+    if (currentViewer) currentViewer.setHighlightColor(store.hlColor);
+    $('#settings-status').textContent = t('hlSwitched');
+  });
+  // 高亮样式：轮廓 / 整体发光，默认轮廓；当前查看器立即重绘
+  $$('[data-hlstyle]', app).forEach(b => b.addEventListener('click', () => {
+    store.hlStyle = b.dataset.hlstyle; saveStore();
+    $$('[data-hlstyle]', app).forEach(x => x.classList.toggle('on', x === b));
+    if (currentViewer) currentViewer.setHighlightStyle(store.hlStyle);
+    $('#settings-status').textContent = t('hlStyleSwitched');
   }));
   // 正文字号：给根元素加 class，全站立即缩放
   $$('[data-fontsize]', app).forEach(b => b.addEventListener('click', () => {
@@ -1421,8 +1617,8 @@ function viewSettings() {
   });
   $('#clear-data').addEventListener('click', () => {
     if (!confirm(t('confirmClear'))) return;
-    // 只清学习记录（进度/收藏/测验）；界面偏好（语言、动效、高亮色、字号、自动旋转、自动下一课）保留
-    store = { done: {}, fav: {}, scores: {}, lang: store.lang, fx: store.fx, hlColor: store.hlColor || '#1A5C46', fontSize: store.fontSize || 'std', autoRotate: !!store.autoRotate, autoNext: !!store.autoNext };
+    // 只清学习记录（进度/收藏/测验）；界面偏好（语言、动效、高亮色、高亮样式、字号、自动旋转、自动下一课）保留
+    store = { done: {}, fav: {}, scores: {}, lang: store.lang, fx: store.fx, hlColor: store.hlColor || '#1A5C46', hlStyle: store.hlStyle || 'outline', fontSize: store.fontSize || 'std', autoRotate: !!store.autoRotate, autoNext: !!store.autoNext };
     saveStore();
     $('#settings-status').textContent = t('cleared');
   });

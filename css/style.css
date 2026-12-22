@@ -578,3 +578,59 @@ body.fx-reduced .welcome-title .w-line,
 body.fx-reduced .hero-eyebrow, body.fx-reduced .hero-en,
 body.fx-reduced .hero-intro, body.fx-reduced .hero-cta, body.fx-reduced .stats { animation: none !important; }
 body.fx-reduced #hero-fx { display: none; }
+
+/* ---------------- 电路运行可视化（新增，不改现有样式） ---------------- */
+.circuit-badge { position: absolute; right: 10px; top: 10px; z-index: 4; background: rgba(11, 124, 156, .92); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; padding: 6px 10px; border-radius: 999px; pointer-events: none; }
+.circuit-panel { padding: 12px; background: var(--stage-2); border-top: 1px solid #2A333E; }
+.circuit-step-label { font-size: 14px; font-weight: 700; color: #EAF6F1; margin-bottom: 6px; }
+.circuit-step-text { font-size: 14px; line-height: 1.65; color: #C7D2CE; margin: 0 0 10px; }
+.circuit-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.circuit-btn-row .vc-btn:disabled { opacity: .4; cursor: default; }
+.circuit-note { font-size: 12px; color: rgba(255, 255, 255, .55); margin: 10px 0 0; }
+.circuit-card { position: absolute; right: 10px; top: 44px; z-index: 4; width: min(280px, 82%); background: rgba(16, 20, 24, .94); border: 1px solid rgba(47, 212, 167, .55); border-radius: 10px; padding: 12px 14px; color: #EAF6F1; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.circuit-card h4 { margin: 0 22px 6px 0; font-size: 14.5px; }
+.circuit-card p { margin: 0; font-size: 13px; line-height: 1.65; color: #C7D2CE; }
+.circuit-card-x { position: absolute; right: 8px; top: 8px; background: none; border: none; color: #C7D2CE; font-size: 13px; cursor: pointer; padding: 2px 6px; }
+.vc-btn:disabled { opacity: .45; cursor: default; }
+@media (max-width: 720px) {
+  .circuit-card { width: calc(100% - 20px); right: 10px; left: 10px; }
+}
+
+/* 高亮自由取色器：放在 5 个色块旁边 */
+.hl-swatches { align-items: center; }
+.hl-color-input { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(11, 27, 43, .18); padding: 0; cursor: pointer; background: none; }
+.hl-color-input::-webkit-color-swatch-wrapper { padding: 2px; }
+.hl-color-input::-webkit-color-swatch { border: none; border-radius: 50%; }
+.hl-color-input::-moz-color-swatch { border: none; border-radius: 50%; }
+
+/* 链路图：机器人是怎么动起来的（仅上位机与下位机课，配色沿用本课示意图的米白/深绿/金色系） */
+.chain { background: #F5F2EA; border: 1px solid #E3DCC8; border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+.chain-title { font-size: 19px; color: #1F3D33; margin-bottom: 4px; }
+.chain-intro { font-size: 14.5px; color: var(--ink-soft); margin: 0 0 14px; }
+.chain-flow { display: flex; align-items: stretch; gap: 6px; }
+.chain-node { flex: 1; min-width: 0; border-radius: 10px; padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; align-items: center; border: 1.5px solid transparent; }
+.chain-node b { font-size: 14.5px; line-height: 1.35; }
+.chain-node .chain-sub { font-size: 12.5px; opacity: .85; }
+.chain-num { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; margin-bottom: 4px; flex: none; }
+.chain-node-1 { background: #FFFDF6; border-color: #D6B25E; color: #1F3D33; }
+.chain-node-1 .chain-num { background: #D6B25E; color: #fff; }
+.chain-node-2 { background: #1F3D33; color: #fff; }
+.chain-node-2 .chain-num { background: #D6B25E; color: #1F3D33; }
+.chain-node-3 { background: #FBF3DF; border-color: #D6B25E; color: #7A5A12; }
+.chain-node-3 .chain-num { background: #D6B25E; color: #fff; }
+.chain-node-4 { background: #26313F; color: #fff; }
+.chain-node-4 .chain-num { background: #D6B25E; color: #26313F; }
+.chain-node-5 { background: #E8EDF2; border-color: #B9CBD8; color: #26313F; }
+.chain-node-5 .chain-num { background: #26313F; color: #fff; }
+.chain-arrow { align-self: center; font-size: 18px; color: #B08A2E; font-weight: 800; flex: none; }
+.chain-feedback { margin-top: 10px; display: flex; gap: 8px; align-items: baseline; background: #FFFDF6; border: 1.5px dashed #D6B25E; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; color: var(--ink-soft); }
+.chain-fb-label { color: #7A5A12; font-weight: 800; white-space: nowrap; }
+.chain-steps { margin-top: 14px; }
+.chain-summary { margin: 14px 0 0; font-size: 15px; font-weight: 700; color: #1F3D33; }
+.chain-subhead { font-size: 17px; margin: 18px 0 10px; }
+@media (max-width: 720px) {
+  .chain-flow { flex-direction: column; }
+  .chain-arrow { transform: rotate(90deg); }
+  .chain-node { padding: 10px 12px; }
+  .chain-feedback { flex-direction: column; gap: 2px; }
+}

@@ -3,6 +3,7 @@
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
 import { Viewer } from './viewer.js';
 import { cloud } from './cloud.js';
+import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
 const D = window.SITE_DATA;
 const app = document.getElementById('app');
@@ -17,7 +18,7 @@ const t2s = (t) => { const [m, s] = t.split(':').map(Number); return m * 60 + (s
 
 /* ---------------- 本地存储 ---------------- */
 const KEY = 'eihk-public-v1';
-let store = { done: {}, fav: {}, scores: {}, lang: 'zh' };
+let store = { done: {}, fav: {}, scores: {}, lang: 'zh', fx: 'full' };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const saveStore = (skipCloud) => {
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
@@ -127,6 +128,9 @@ const I18N = {
     myFavs: '我的收藏', noFavs: '还没有收藏。点课程或机器人卡片上的 ♡ 即可收藏。',
     settingsSub: '界面语言、学习数据与版本信息。', uiLang: '界面语言',
     uiLangDesc: '只切换导航与按钮等界面文字；课程内容、视频与图片保持中文。',
+    fxTitle: '动效与动画', fxLabel: '界面动效',
+    fxDesc: '完整动效包含首页粒子、入场动画与欢迎动画；精简动效会关掉它们，手机更省电、不发烫。',
+    fxFull: '完整动效', fxReduced: '精简动效', fxSwitched: '动效设置已保存，下次打开首页生效。',
     localData: '学习数据（本机）', exportLabel: '导出学习数据', exportDesc: '把本机保存的进度、收藏与测验成绩导出为 JSON 文件。', exportJson: '导出 JSON',
     clearLabel: '清除学习记录', clearDesc: '删除本机保存的全部进度、收藏与测验成绩，不可恢复。', clearBtn: '清除',
     about: '关于本站',
@@ -254,6 +258,9 @@ const I18N = {
     myFavs: 'My favorites', noFavs: 'No favorites yet. Tap ♡ on a course or robot card to save it.',
     settingsSub: 'Interface language, learning data and version info.', uiLang: 'Interface language',
     uiLangDesc: 'Switches navigation, buttons and other interface text only. Course content, videos and images stay in Chinese.',
+    fxTitle: 'Motion & animation', fxLabel: 'Interface motion',
+    fxDesc: 'Full motion includes hero particles, entrance animations and the welcome animation. Reduced motion turns them off to save battery and keep phones cool.',
+    fxFull: 'Full motion', fxReduced: 'Reduced motion', fxSwitched: 'Motion setting saved — it takes effect the next time you open the home page.',
     localData: 'Learning data (this device)', exportLabel: 'Export learning data', exportDesc: 'Save the progress, favorites and quiz scores stored in this browser as a JSON file.', exportJson: 'Export JSON',
     clearLabel: 'Clear learning history', clearDesc: 'Delete all progress, favorites and quiz scores saved in this browser. This cannot be undone.', clearBtn: 'Clear',
     about: 'About this site',
@@ -508,30 +515,40 @@ function bindVideo(container) {
 }
 
 /* ---------------- 首页 ---------------- */
+/* 标题逐字弹入：中文按字、拉丁按词，延迟递增 */
+const splitChars = (text, base = 0, step = 0.06) => [...text].map((ch, i) =>
+  `<span class="h-char" style="--d:${(base + i * step).toFixed(2)}s">${esc(ch === ' ' ? ' ' : ch)}</span>`).join('');
+const splitWords = (text, base = 0, step = 0.12) => text.split(' ').map((w, i) =>
+  `<span class="h-char" style="--d:${(base + i * step).toFixed(2)}s">${esc(w)}</span>`).join(' ');
 function viewHome() {
   const stats = D.meta.stats;
   const ht = isEn() && D.meta.heroTitleEn ? D.meta.heroTitleEn : D.meta.heroTitle;
   const qs = allQuizzes();
   const day = Math.floor(Date.now() / 86400000);
   const today = qs[day % qs.length];
+  const split = isEn() ? splitWords : splitChars;
   app.innerHTML = `<div class="page">
-    <section class="hero">
-      <h1><span class="line1">${esc(ht[0])}</span><span class="line2">${esc(ht[1])}</span></h1>
-      <p class="hero-en">EMBODIED INTELLIGENCE HUMANOID ROBOT KNOWLEDGE PLATFORM</p>
-      <p class="hero-intro">${esc(isEn() && D.meta.heroIntroEn ? D.meta.heroIntroEn : D.meta.heroIntro)}</p>
-      <div class="hero-cta">
-        <a class="btn" href="#/courses">${t('start')} →</a>
-        <a class="btn ghost" href="#/robots">${t('seeRobots')}</a>
+    <section class="hero" id="hero">
+      <canvas id="hero-fx" aria-hidden="true"></canvas>
+      <div class="hero-inner">
+        <p class="hero-eyebrow"><span class="hero-dot"></span>EMBODIED INTELLIGENCE · HUMANOID ROBOT</p>
+        <h1><span class="h-line">${split(ht[0], 0.05)}</span><span class="h-line grad">${split(ht[1], 0.35)}</span></h1>
+        <p class="hero-en">EMBODIED INTELLIGENCE HUMANOID ROBOT KNOWLEDGE PLATFORM</p>
+        <p class="hero-intro">${esc(isEn() && D.meta.heroIntroEn ? D.meta.heroIntroEn : D.meta.heroIntro)}</p>
+        <div class="hero-cta">
+          <a class="btn" href="#/courses">${t('start')} →</a>
+          <a class="btn ghost" href="#/robots">${t('seeRobots')}</a>
+        </div>
+        <section class="stats" aria-label="${t('statsAria')}">
+          ${stats.map(s => `<div class="stat"><b><span class="stat-num" data-n="${esc(s.n)}">0</span>${isEn() ? '' : `<small>${esc(s.unit)}</small>`}</b><span>${esc(isEn() && s.labelEn ? s.labelEn : s.label)}</span></div>`).join('')}
+        </section>
       </div>
     </section>
-    <section class="stats" aria-label="${t('statsAria')}">
-      ${stats.map(s => `<div class="stat"><b>${esc(s.n)}${isEn() ? '' : `<small>${esc(s.unit)}</small>`}</b><span>${esc(isEn() && s.labelEn ? s.labelEn : s.label)}</span></div>`).join('')}
-    </section>
-    <section class="section">
+    <section class="section reveal">
       <h2>${t('modulesTitle')}</h2>
       <div class="module-grid">${D.modules.map(moduleCard).join('')}</div>
     </section>
-    <section class="section">
+    <section class="section reveal" data-d="1">
       <h2>${t('todayQuiz')} <a class="more" href="#/courses">${t('goCourses')}</a></h2>
       <div class="today-quiz" id="today-quiz">
         <h3>${tf('dailyQuiz', { from: esc(today.from) })}</h3>
@@ -541,15 +558,19 @@ function viewHome() {
         <p class="tq-from">${tf('dailyQuizFrom', { from: esc(today.from) })}</p>
       </div>
     </section>
-    <section class="section">
+    <section class="section reveal" data-d="2">
       <h2>${t('teardownTitle')} <a class="more" href="#/courses">${t('allCourses')} →</a></h2>
       <div class="grid">${D.courses.map(courseCard).join('')}</div>
       <div style="margin-top:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a></div>
     </section>
-    <div class="notice"><b>${t('publicNote')}</b>${esc(isEn() && D.meta.noticeEn ? D.meta.noticeEn : D.meta.notice)}</div>
+    <div class="notice reveal" data-d="3"><b>${t('publicNote')}</b>${esc(isEn() && D.meta.noticeEn ? D.meta.noticeEn : D.meta.notice)}</div>
   </div>`;
+  // 首页动效：粒子 + 数字滚动 + 滚动显现
+  initHeroFx($('#hero-fx'));
+  initReveal(app);
+  $$('.stat-num', app).forEach(el => countUp(el, Number(el.dataset.n)));
   // 今日一题交互
   const tq = $('#today-quiz');
   $$('.opt', tq).forEach(b => b.addEventListener('click', () => {
@@ -1189,6 +1210,10 @@ function viewSettings() {
       <div class="settings-row"><div><div class="s-label">${t('uiLang')}</div><div class="s-desc">${t('uiLangDesc')}</div></div>
         <div class="lang-switch"><button type="button" data-lang="zh" class="${store.lang === 'zh' ? 'on' : ''}">中文</button><button type="button" data-lang="en" class="${store.lang === 'en' ? 'on' : ''}">English</button></div></div>
     </div>
+    <div class="settings-card"><h2>${t('fxTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('fxLabel')}</div><div class="s-desc">${t('fxDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-fx="full" class="${store.fx !== 'reduced' ? 'on' : ''}">${t('fxFull')}</button><button type="button" data-fx="reduced" class="${store.fx === 'reduced' ? 'on' : ''}">${t('fxReduced')}</button></div></div>
+    </div>
     <div class="settings-card"><h2>${t('localData')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('exportLabel')}</div><div class="s-desc">${t('exportDesc')}</div></div><button type="button" class="btn ghost small" id="export-data">${t('exportJson')}</button></div>
       <div class="settings-row"><div><div class="s-label">${t('clearLabel')}</div><div class="s-desc">${t('clearDesc')}</div></div><button type="button" class="btn ghost small" id="clear-data">${t('clearBtn')}</button></div>
@@ -1205,6 +1230,12 @@ function viewSettings() {
     route(); // 立即按新语言重渲染本页，不用刷新
     $('#settings-status').textContent = t('langSwitched');
   }));
+  $$('[data-fx]', app).forEach(b => b.addEventListener('click', () => {
+    store.fx = b.dataset.fx; saveStore();
+    document.body.classList.toggle('fx-reduced', store.fx === 'reduced');
+    $$('[data-fx]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('fxSwitched');
+  }));
   $('#export-data').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -1214,7 +1245,7 @@ function viewSettings() {
   });
   $('#clear-data').addEventListener('click', () => {
     if (!confirm(t('confirmClear'))) return;
-    store = { done: {}, fav: {}, scores: {}, lang: store.lang };
+    store = { done: {}, fav: {}, scores: {}, lang: store.lang, fx: store.fx };
     saveStore();
     $('#settings-status').textContent = t('cleared');
   });
@@ -1503,14 +1534,20 @@ $('#menu-btn').addEventListener('click', () => {
 });
 $$('#mobile-nav a').forEach(a => a.addEventListener('click', () => $('#mobile-nav').classList.remove('open')));
 applyLang();
-// 先恢复登录会话（接通时顺带合并一次云端数据），再渲染；3 秒兜底，离线也不卡住首页
-Promise.race([cloud.init(), new Promise(r => setTimeout(() => r(null), 3000))]).then(() => {
+if (store.fx === 'reduced' || fxReduced()) document.body.classList.add('fx-reduced');
+// 先渲染首页（不等云端会话，避免首屏白 4–5 秒）；欢迎动画盖在上面播，内容在下面照常渲染
+runWelcome();
+route();
+window.__appReady = true;
+window.__heroAt = Math.round(performance.now() - (window.__t0 || 0));
+// 会话在后台恢复：接通后刷新顶栏文案；验证回跳改了 hash 时重路由到账号页
+cloud.init().then(() => {
   applyLang();
-  route();
-  window.__appReady = true;
-  cloud.onAuthChange(() => {
-    applyLang();
-    const h = location.hash;
-    if (h === '#/account' || h.startsWith('#/account') || h === '#/learning' || h.startsWith('#/learning')) route();
-  });
-}).catch(() => { route(); window.__appReady = true; });
+  const h = location.hash;
+  if (h === '#/account' || h.startsWith('#/account')) route();
+}).catch(() => {});
+cloud.onAuthChange(() => {
+  applyLang();
+  const h = location.hash;
+  if (h === '#/account' || h.startsWith('#/account') || h === '#/learning' || h.startsWith('#/learning')) route();
+});

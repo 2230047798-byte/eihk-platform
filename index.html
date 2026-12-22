@@ -6,7 +6,35 @@
 <title>具身智能人形机器人知识平台</title>
 <meta name="description" content="把人形机器人拆开来看：拆解课程、数据采集、机器人档案、AI 大模型，一个平台看懂具身智能。">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="preload" href="assets/fonts/orbitron.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* 首屏关键样式（内联）：不等 style.css 也能先画出顶栏与骨架，避免白屏。放在外链样式之前，主样式加载后接管。 */
+html, body { margin: 0; padding: 0; }
+body { background: #04070F; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+.topbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #071224; color: #F5F2EA; min-height: 52px; box-sizing: border-box; }
+.brand { display: flex; align-items: center; gap: 9px; color: #F5F2EA; text-decoration: none; }
+.brand-mark { width: 30px; height: 30px; border-radius: 7px; background: #fff; flex: none; }
+.brand-name { font-weight: 700; font-size: 16px; white-space: nowrap; }
+.boot-shell { background: #04070F; color: #EAF6FF; padding: 34px 16px 48px; min-height: 70vh; box-sizing: border-box; }
+.boot-shell .shimmer { display: block; border-radius: 8px; background: linear-gradient(90deg, rgba(255,255,255,.06) 25%, rgba(255,255,255,.16) 50%, rgba(255,255,255,.06) 75%); background-size: 200% 100%; animation: boot-shimmer 1.4s linear infinite; }
+@keyframes boot-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.boot-eyebrow { width: 220px; height: 12px; margin-bottom: 18px; }
+.boot-title { width: min(420px, 88%); height: 44px; margin-bottom: 12px; }
+.boot-title.short { width: min(300px, 64%); }
+.boot-intro { width: min(560px, 92%); height: 14px; margin: 18px 0 22px; }
+.boot-cta { display: flex; gap: 10px; }
+.boot-cta span { width: 110px; height: 38px; border-radius: 999px; }
+.boot-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 30px; }
+.boot-stats span { height: 64px; border-radius: 14px; }
+.boot-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 16px; }
+.boot-cards span { height: 150px; border-radius: 14px; }
+@media (max-width: 720px) { .boot-cards { grid-template-columns: 1fr 1fr; } }
+/* 欢迎动画容器：默认隐藏；首次访问由 <head> 内联脚本加 welcome-first 类后显示 */
+#welcome { display: none; }
+html.welcome-first #welcome { display: flex; }
+</style>
 <link rel="stylesheet" href="css/style.css">
+<script>window.__t0 = performance.now(); try { if (!sessionStorage.getItem('eihk-welcome-v1')) document.documentElement.classList.add('welcome-first'); } catch (e) { document.documentElement.classList.add('welcome-first'); }</script>
 <script type="importmap">
 {"imports": {"three": "./vendor/three.module.js", "three/addons/": "./vendor/"}}
 </script>
@@ -45,7 +73,15 @@
   <a href="#/account" data-nav="account">我的账号</a>
 </nav>
 
-<main id="app" aria-live="polite"></main>
+<main id="app" aria-live="polite"><div class="boot-shell" aria-hidden="true">
+  <span class="shimmer boot-eyebrow"></span>
+  <span class="shimmer boot-title"></span>
+  <span class="shimmer boot-title short"></span>
+  <span class="shimmer boot-intro"></span>
+  <div class="boot-cta"><span class="shimmer"></span><span class="shimmer"></span></div>
+  <div class="boot-stats"><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer"></span></div>
+  <div class="boot-cards"><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer"></span></div>
+</div></main>
 
 <footer class="footer">
   <div class="footer-inner">
@@ -54,10 +90,21 @@
   </div>
 </footer>
 
-<script src="js/data.js"></script>
-<script src="js/glossary-data.js"></script>
-<script src="js/cloud-config.js"></script>
-<script src="vendor/supabase.min.js"></script>
+<div id="welcome" role="dialog" aria-label="欢迎来到具身智能人形机器人知识平台" aria-hidden="true">
+  <div class="welcome-inner">
+    <img class="welcome-logo" src="assets/logo.svg" alt="" width="84" height="84">
+    <h2 class="welcome-title"><span class="w-line">具身智能</span><span class="w-line w-line2">人形机器人知识平台</span></h2>
+    <p class="welcome-en">EMBODIED INTELLIGENCE · HUMANOID ROBOT</p>
+    <div class="welcome-boot" id="welcome-boot" aria-hidden="true"></div>
+    <div class="welcome-bar" aria-hidden="true"><i id="welcome-bar"></i></div>
+    <button type="button" class="welcome-skip" id="welcome-skip">跳过 →</button>
+  </div>
+</div>
+
+<script defer src="js/data.js"></script>
+<script defer src="js/glossary-data.js"></script>
+<script defer src="js/cloud-config.js"></script>
+<script defer src="vendor/supabase.min.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

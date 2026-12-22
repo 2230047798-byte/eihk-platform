@@ -75,7 +75,7 @@ const I18N = {
     hostLowerDesc: '一个想，一个动：上位机做感知、决策与规划，下位机做电机驱动与实时控制，中间靠通信连成一条线。',
     otherTeardownTitle: '其他拆解课程', publicNote: '本站说明：',
     coursesSub: '五大模块：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案、AI 大模型和术语词典帮你把行业拼完整。',
-    teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集',
+    teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集', dcSequel: '续集课程', dcNextQc: '下一课：数据质检 →',
     dcArticleTitle: '数据采集方法总览', dcArticleDesc: '有本体采集与无本体采集，五种方法、一张总表、常见误区。',
     dcVideoTitle: '数据采集解说视频', dcVideoDesc: '机器人是怎么学会干活的 · 9 章 · 05:09',
     dcVideoDesc2: '机器人是怎么学会干活的 · 普通话解说 · 9 章 · 05:09',
@@ -92,7 +92,7 @@ const I18N = {
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
-    circuitRun: '电路运行', circuitPrev: '上一步', circuitNext: '下一步', circuitPlay: '自动播放', circuitStopPlay: '停止播放', circuitExit: '退出',
+    circuitRun: '电路运行', circuitPrev: '上一步', circuitNext: '下一步', circuitPlay: '自动播放', circuitStopPlay: '停止播放', circuitExit: '退出', spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转',
     circuitStepOf: '第 {n} / {total} 步', circuitGenericBadge: '通用示意模型',
     circuitNote: '电路运行可视化：按真实信号路径分步点亮，展示电流与信号的流动方向。',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
@@ -223,7 +223,7 @@ const I18N = {
     hostLowerDesc: 'One thinks, one moves: the host computer handles perception, decisions and planning, the lower computer drives motors and real-time control — linked by communication.',
     otherTeardownTitle: 'More Teardowns', publicNote: 'About this site: ',
     coursesSub: 'Five modules: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles, AI models and the glossary complete the picture.',
-    teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection',
+    teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection', dcSequel: 'Sequel course', dcNextQc: 'Next: Data Quality Check →',
     dcArticleTitle: 'Data collection methods at a glance', dcArticleDesc: 'Embodied and non-embodied collection: five methods, one comparison table, common pitfalls.',
     dcVideoTitle: 'Data collection, explained on video', dcVideoDesc: 'How robots learn to work · 9 chapters · 05:09',
     dcVideoDesc2: 'How robots learn to work · Mandarin narration · 9 chapters · 05:09',
@@ -240,7 +240,7 @@ const I18N = {
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
-    circuitRun: 'Circuit run', circuitPrev: 'Previous', circuitNext: 'Next', circuitPlay: 'Auto play', circuitStopPlay: 'Stop', circuitExit: 'Exit',
+    circuitRun: 'Circuit run', circuitPrev: 'Previous', circuitNext: 'Next', circuitPlay: 'Auto play', circuitStopPlay: 'Stop', circuitExit: 'Exit', spinRun: '▶ Run motor', spinStop: '⏸ Stop',
     circuitStepOf: 'Step {n} / {total}', circuitGenericBadge: 'Generic schematic model',
     circuitNote: 'Circuit-run visualization: lights up step by step along the real signal path, showing how current and signals flow.',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
@@ -365,7 +365,7 @@ const tf = (k, vars) => {
 };
 const isEn = () => store.lang === 'en';
 /* 内容字段的英文对照：界面标签按语言切换，深层内容（详情正文、参数值）保持中文 */
-const CATEGORY_EN = { '传动': 'Transmission', '末端执行器': 'End Effector', '感知系统': 'Perception', '驱动系统': 'Drive System', '控制系统': 'Control System' };
+const CATEGORY_EN = { '传动': 'Transmission', '末端执行器': 'End Effector', '感知系统': 'Perception', '驱动系统': 'Drive System', '控制系统': 'Control System', '数据采集': 'Data Collection' };
 const catLabel = (c) => isEn() ? (CATEGORY_EN[c.category] || c.category) : c.category;
 const DIFF_EN = { '入门': 'Beginner', '进阶': 'Intermediate' };
 const diffLabel = (c) => isEn() ? (DIFF_EN[c.difficulty] || c.difficulty) : c.difficulty;
@@ -629,7 +629,7 @@ function viewHome() {
     </section>
     <section class="section reveal" data-d="2">
       <h2>${t('teardownTitle')} <a class="more" href="#/courses">${t('allCourses')} →</a></h2>
-      <div class="grid">${D.courses.map(courseCard).join('')}</div>
+      <div class="grid">${D.courses.filter(c => c.module !== 'dc').map(courseCard).join('')}</div>
       <div style="margin-top:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a></div>
@@ -675,11 +675,11 @@ function viewTeardown() {
   const mod = D.modules.find(m => m.id === 'disassembly');
   const title = isEn() ? mod.en : mod.title;
   const desc = isEn() && mod.descEn ? mod.descEn : mod.desc;
-  const others = D.courses.filter(c => c.category !== '传动' && c.id !== 'upper-lower');
+  const others = D.courses.filter(c => c.category !== '传动' && c.id !== 'upper-lower' && c.module !== 'dc');
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/courses">${t('courses')}</a> / ${esc(title)}</div>
       <h1>${esc(title)}</h1><p class="sub">${esc(desc)}</p></div>
-    <section class="section"><h2>${tf('teardownCount', { n: D.courses.length })}</h2>
+    <section class="section"><h2>${tf('teardownCount', { n: D.courses.filter(c => c.module !== 'dc').length })}</h2>
       <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a><a class="module-card" href="#/course/upper-lower">
@@ -899,16 +899,110 @@ function chainHtml(ch) {
   return `<section class="chain" aria-label="${esc(ch.title)}">
     <h2 class="chain-title">${esc(ch.title)}</h2>
     ${ch.intro ? `<p class="chain-intro">${esc(ch.intro)}</p>` : ''}
-    <div class="chain-flow">${(ch.nodes || []).map((n, i) => `${i ? '<div class="chain-arrow" aria-hidden="true">→</div>' : ''}<div class="chain-node chain-node-${i + 1}"><span class="chain-num">${esc(String(n.n))}</span><b>${esc(n.t)}</b><span class="chain-sub">${esc(n.s)}</span></div>`).join('')}</div>
+    <p class="chain-hint">👆 点任意一步，对应节点就会亮起来；往下读，节点会跟着走</p>
+    <div class="chain-flow">${(ch.nodes || []).map((n, i) => `${i ? '<div class="chain-arrow" aria-hidden="true">→</div>' : ''}<div class="chain-node chain-node-${i + 1}" data-node="${i}" tabindex="0" role="button" aria-label="第 ${i + 1} 步：${esc(n.t)}"><span class="chain-num">${esc(String(n.n))}</span><b>${esc(n.t)}</b><span class="chain-sub">${esc(n.s)}</span></div>`).join('')}</div>
     ${ch.feedback ? `<div class="chain-feedback"><span class="chain-fb-label">↩ 反馈闭环</span><span>${esc(ch.feedback)}</span></div>` : ''}
-    <div class="step-list chain-steps">${(ch.steps || []).map((s, i) => `<div class="step"><div class="num">${i + 1}</div><div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></div></div>`).join('')}</div>
+    <div class="step-list chain-steps">${(ch.steps || []).map((s, i) => `<div class="step chain-step" data-step="${i}" tabindex="0"><div class="num">${i + 1}</div><div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></div></div>`).join('')}</div>
     ${ch.summary ? `<p class="chain-summary">${esc(ch.summary)}</p>` : ''}
   </section>`;
+}
+/* 链路图按步骤高亮：点步骤/节点联动 + 滚动到哪步亮哪步（IntersectionObserver，手机无 hover 也能用）。
+   仅上位机与下位机课有 .chain 时生效；切标签页时 viewCourseTab 会断开旧的 observer。 */
+let chainObserver = null;
+function bindChainHighlight() {
+  const section = document.querySelector('.chain');
+  if (!section) return;
+  if (chainObserver) { chainObserver.disconnect(); chainObserver = null; }
+  const nodes = [...section.querySelectorAll('.chain-node')];
+  const steps = [...section.querySelectorAll('.chain-step')];
+  const arrows = [...section.querySelectorAll('.chain-arrow')];
+  const feedback = section.querySelector('.chain-feedback');
+  if (!nodes.length || !steps.length) return;
+  let active = -1;
+  const setActive = (i, opts = {}) => {
+    if (i === active && !opts.force) return;
+    active = i;
+    nodes.forEach((n, k) => {
+      n.classList.toggle('is-active', k === i);
+      n.classList.toggle('is-read', k < i);
+      n.setAttribute('aria-current', k === i ? 'true' : 'false');
+    });
+    steps.forEach((s, k) => {
+      s.classList.toggle('is-active', k === i);
+      s.classList.toggle('is-read', k < i);
+    });
+    arrows.forEach((a, k) => a.classList.toggle('is-active', k < i)); // 走过的箭头也亮
+    if (feedback) feedback.classList.toggle('is-active', i === nodes.length - 1);
+  };
+  steps.forEach((s, i) => {
+    s.addEventListener('click', () => setActive(i));
+    s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActive(i); } });
+  });
+  nodes.forEach((n, i) => {
+    const go = () => { setActive(i); steps[i].scrollIntoView({ behavior: 'auto', block: 'start' }); };
+    n.addEventListener('click', go);
+    n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  // 滚动联动：步骤进入视口中部带（40%–60%）时成为当前步；反馈条进入视口时也点亮第 5 步。
+  // 中部带够宽，居中滚到的步骤一定落在带里；同时多步在带里时取交集最大的那一步，避免跳变。
+  const targets = [...steps];
+  if (feedback) targets.push(feedback);
+  chainObserver = new IntersectionObserver((entries) => {
+    let best = null; let bestRatio = 0;
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      if (en.intersectionRatio > bestRatio) { best = en.target; bestRatio = en.intersectionRatio; }
+    }
+    if (!best) return;
+    if (best === feedback) { setActive(nodes.length - 1); return; }
+    const i = steps.indexOf(best);
+    if (i >= 0) setActive(i);
+  }, { rootMargin: '-40% 0px -40% 0px', threshold: 0 });
+  targets.forEach(t => chainObserver.observe(t));
+  setActive(0, { force: true }); // 初始默认亮第 1 步
+}
+/* ---------------- 关节课（行星减速器）三维课堂专属配置 ----------------
+   爆炸加成：后盖组件多推 50mm、驱动板多推 12mm（原逻辑只按离中心距离散开，
+   后盖与板子只差 6mm，100% 爆炸时仍贴在一起）；板子翻面 150°（绕 Y 轴，
+   元件面朝 -X、被后盖挡住，翻过来背面朝向默认视角），f 过 0.65 才开始翻，
+   避免翻面中途板边撞上后盖。电机运转：减速比 4:1（课内数据：内齿圈 54 齿、
+   太阳轮 18 齿，1+54/18=4；电机 400rpm → 法兰 100rpm），转子 120°/s。 */
+const JOINT_VIEWER_OPTS = {
+  // 注意：板子在 GLB 里是“印制电路板”组下的两个 mesh（印制电路板 1/2，pcb + pcb_photo），
+  // 它们的 group 是“印制电路板”而不是“驱动功率板”——翻面/加成必须用“印制电路板”这个 key
+  // 才能匹配到（2026-12-22 探针实测：只写“驱动功率板”时板子 flip=0、boost=0，翻面根本没生效）。
+  explodeBoost: { '后盖紧固螺钉': 0.05, '驱动端后盖': 0.05, '驱动功率板': 0.012, '印制电路板': 0.012 },
+  explodeFlip: { '印制电路板': 2.618 },
+  explodeFlipStart: 0.65,
+  spin: {
+    speed: 2.094, // 转子 120°/s，一眼能看出在转，又不会快成一团糊
+    rotor: ['永磁转子与轴', '太阳轮', '编码器磁钢与座'],
+    planet: ['三枚行星轮'],
+    carrier: ['行星架与销轴', '输出安装法兰'],
+  },
+};
+// 电机运转按钮接线（课程页与关节模组页共用）：点一下转、再点停；复位视角时一并停下
+function bindSpinButton(viewer, box) {
+  const btn = box.querySelector('#vc-spin');
+  if (!btn || typeof viewer.setSpin !== 'function') return null;
+  btn.addEventListener('click', () => {
+    const on = viewer.setSpin(!viewer.spinOn);
+    btn.classList.toggle('on', on);
+    btn.textContent = on ? t('spinStop') : t('spinRun');
+  });
+  return btn;
+}
+function stopSpinButton(viewer, box) {
+  if (!viewer || !viewer.spinOn) return;
+  viewer.setSpin(false);
+  const btn = box ? box.querySelector('#vc-spin') : null;
+  if (btn) { btn.classList.remove('on'); btn.textContent = t('spinRun'); }
 }
 function viewCourseTab(c, tab) {
   const body = $('#tab-body');
   if (!body) return;
   disposeViewer();
+  if (chainObserver) { chainObserver.disconnect(); chainObserver = null; }
   if (tab === 'model') {
     if (!c.model) {
       body.innerHTML = `<div class="settings-card"><h2>${t('noModelTitle')}</h2>
@@ -926,6 +1020,7 @@ function viewCourseTab(c, tab) {
         <button type="button" class="vc-btn" id="vc-explode">${t('explode')}</button>
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
+        ${c.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
       ${c.grasp ? `<div class="grasp-row"><span>${t('grasp')}</span><input type="range" id="vc-grasp" min="0" max="100" value="0"><span id="vc-grasp-val">${t('graspOpen')}</span></div>` : ''}
@@ -941,6 +1036,7 @@ function viewCourseTab(c, tab) {
     const box = $('#viewer-box');
     let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer(box, {
+      ...(c.id === 'joint' ? JOINT_VIEWER_OPTS : {}),
       grasp: !!c.grasp,
       grip: !!c.grip,
       hlColor: store.hlColor || '#1A5C46',
@@ -956,6 +1052,7 @@ function viewCourseTab(c, tab) {
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
     bindCircuit(box, viewer, c.id);
+    bindSpinButton(viewer, box);
     const modelPromise = viewer.load(c.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
     if (store.autoRotate === true) {
@@ -987,7 +1084,7 @@ function viewCourseTab(c, tab) {
       e.target.classList.toggle('on', on);
       e.target.textContent = on ? t('stopRotate') : t('autoRotate');
     });
-    $('#vc-reset').addEventListener('click', () => { viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
+    $('#vc-reset').addEventListener('click', () => { stopSpinButton(viewer, box); viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
     const grasp = $('#vc-grasp');
     if (grasp) grasp.addEventListener('input', () => {
       const v = Number(grasp.value);
@@ -1013,10 +1110,12 @@ function viewCourseTab(c, tab) {
       <div class="num">${String(s.n).padStart(2, '0')}</div>
       <div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>
       ${s.look ? `<div class="look">${t('seeInModel')}<button type="button" data-look="${esc(s.look)}">${tf('viewPart', { look: esc(s.look) })}</button></div>` : ''}
-      ${c.exploded ? `<img class="step-img" src="${esc(c.exploded)}" alt="${t('explodedAlt')}" loading="lazy">` : ''}</div>
+      ${c.exploded && c.id !== 'upper-lower' ? `<img class="step-img" src="${esc(c.exploded)}" alt="${t('explodedAlt')}" loading="lazy">` : ''}</div>
     </div>`).join('')}</div>
+    ${c.id === 'upper-lower' && c.exploded ? `<figure class="chain-ref"><img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} 结构总图" loading="lazy"><figcaption>结构总图（参考）——整条链路的总览图，不是某一步的配图；每一步讲什么，看上面链路图里亮起的节点</figcaption></figure>` : ''}
     ${(c.whys || []).map(w => `<div class="why-box"><h3>💡 ${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join('')}
     ${c.hold ? `<div class="why-box" style="background:#FFF7E6;border-left-color:#B45309"><h3>🤔 ${esc(c.hold.q)}</h3><p>${esc(c.hold.text)}</p></div>` : ''}`;
+    bindChainHighlight();
     $$('[data-look]', body).forEach(b => b.addEventListener('click', () => {
       history.replaceState(null, '', '#/course/' + c.id + '?tab=model');
       viewCourseTab(c, 'model');
@@ -1131,12 +1230,14 @@ function viewReducers(type) {
         <button type="button" class="vc-btn" id="vc-explode">${t('explode')}</button>
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
+        ${cur.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
     </div>
     <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span><button type="button" class="btn ghost small" id="show-all-parts" hidden>${t('showAllParts')}</button></h3><div class="parts-list" id="parts-list"></div></div>`;
     let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer($('#viewer-box'), {
+      ...(cur.id === 'joint' ? JOINT_VIEWER_OPTS : {}),
       hlColor: store.hlColor || '#1A5C46',
       hlStyle: store.hlStyle || 'outline',
       onPart: (name) => { const el = $('#viewer-part'); if (el) el.textContent = name ? t('selected') + name : ''; },
@@ -1149,6 +1250,7 @@ function viewReducers(type) {
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
     bindCircuit($('#viewer-box'), viewer, cur.id);
+    bindSpinButton(viewer, $('#viewer-box'));
     const modelPromise = viewer.load(cur.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
     if (store.autoRotate === true) {
@@ -1165,7 +1267,7 @@ function viewReducers(type) {
     range.addEventListener('input', () => applyExplode(Number(range.value)));
     $('#vc-explode').addEventListener('click', () => { const v = Number(range.value) > 0 ? 0 : 100; range.value = v; applyExplode(v); });
     $('#vc-rotate').addEventListener('click', (e) => { const on = !viewer.controls.autoRotate; viewer.setAutoRotate(on); applyRotateSpeed(viewer); e.target.classList.toggle('on', on); });
-    $('#vc-reset').addEventListener('click', () => { viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
+    $('#vc-reset').addEventListener('click', () => { stopSpinButton(viewer, $('#viewer-box')); viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
   } else {
     body.innerHTML = `<div class="rv-placeholder"><div class="big">⚙️</div>
       <h3 style="color:#fff">${t('rvWorking')}</h3>
@@ -1206,7 +1308,8 @@ function viewDc() {
       <a class="card" href="#/dc/video"><img class="cover" src="assets/covers/data-collection-cover.png" alt="${t('dcVideoTitle')}" loading="lazy"><div class="c-body"><h3>${t('dcVideoTitle')}</h3><p class="c-desc">${t('dcVideoDesc2')}</p><div class="c-meta"><span class="tag">${t('tagVideo')}</span><span class="tag gray">05:09</span></div></div></a>
       <a class="card" href="#/dc/quiz"><div class="c-body"><h3>${t('dcQuizTitle')}</h3><p class="c-desc">${t('dcQuizDesc')}</p><div class="c-meta"><span class="tag">${t('tagQuiz')}</span><span class="tag gray">${t('tagQuizCount')}</span></div></div></a>
     </div>
-    <section class="section"><h2>${t('dcDiagrams')}</h2>
+        ${(() => { const qc = D.courses.find(c => c.id === 'data-qc'); return qc ? `<section class="section"><h2>${t('dcSequel')}</h2><div class="grid">${courseCard(qc)}</div></section>` : ''; })()}
+<section class="section"><h2>${t('dcDiagrams')}</h2>
       <div class="dc-diagrams">${DC_DIAGRAMS.map(([src, key]) => { const cap = t(key); return `<figure><img src="${esc(src)}" alt="${esc(cap)}" loading="lazy" onerror="this.closest('figure').style.display='none'"><figcaption>${esc(cap)}</figcaption></figure>`; }).join('')}</div>
     </section>
   </div>`;
@@ -1216,7 +1319,7 @@ function viewDcArticle() {
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/dc">${t('dcTitle')}</a> / ${t('tagArticle')}</div>
       <h1>${t('dcArticleTitle')}</h1><p class="sub">${t('dcArticleSub')}</p></div>
     <div class="dc-article">${D.dataCollection.articleHtml}</div>
-    <div class="detail-actions"><a class="btn" href="#/dc/video">${t('watchVideo')}</a><a class="btn ghost" href="#/dc/quiz">${t('doQuiz')}</a></div>
+    <div class="detail-actions"><a class="btn" href="#/dc/video">${t('watchVideo')}</a><a class="btn ghost" href="#/dc/quiz">${t('doQuiz')}</a><a class="btn ghost" href="#/course/data-qc">${t('dcNextQc')}</a></div>
   </div>`;
 }
 function viewDcVideo() {

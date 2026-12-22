@@ -6,6 +6,25 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 
 const PALM_NORMAL = new THREE.Vector3(0, 0, 1);
 
+// 电路运行可视化：节点名归一化，与 _collectUnits 里 disp() 完全一致
+// （去 G\d+ 前缀、下划线转空格），配置里的 GLB 原始节点名经此归一化后再比对 unit 名。
+const dispName = (n) => (n || '零件').replace(/^G\d+[_\s]+/, '').replace(/_/g, ' ').replace(/\//g, '');
+// 去重后缀（同名零件的“（N）”）后再比对
+const stripDup = (s) => (s || '').replace(/（\d+）$/, '');
+// 按名查配置：先精确匹配零件名，再匹配父组名（去 G\d+ 前缀后，如“驱动功率板”）
+const matchMap = (map, name, group) => {
+  if (!map) return undefined;
+  const n = stripDup(name), g = stripDup(group);
+  if (Object.prototype.hasOwnProperty.call(map, n)) return map[n];
+  if (g && Object.prototype.hasOwnProperty.call(map, g)) return map[g];
+  return undefined;
+};
+const matchList = (list, name, group) => {
+  if (!list) return false;
+  const n = stripDup(name), g = stripDup(group);
+  return list.includes(n) || (g && list.includes(g));
+};
+
 export class Viewer {
   constructor(container, opts = {}) {
     this.container = container;
@@ -22,8 +41,36 @@ export class Viewer {
     this.selected = null;
     this.hovered = null;
     this.isolated = null; // 零件清单隔离态：只显示这一个单元，其余隐藏
+    // 电路运行可视化态：{ cfg, step, stepUnits, glowUnits, timer, onStep }，null = 未开启
+    this.circuit = null;
+    this._circuitLit = new Map(); // 电路点亮的 unit -> 亮度（当前步 0.9，之前步骤 0.35）
     // 点选高亮色：默认墨绿，可在设置里切换（opts.hlColor 传入 '#RRGGBB'）
     this.hlColor = Viewer.parseHex(opts.hlColor) || 0x1a5c46;
+    // 高亮样式：'outline' 轮廓（默认）/ 'glow' 整体发光，可在设置里切换（opts.hlStyle）
+    this.hlStyle = opts.hlStyle === 'glow' ? 'glow' : 'outline';
+    // 电机运转动画（关节课）：opts.spin = { speed, rotor:[名/组], planet:[...], carrier:[...] }
+    // 减速比 4:1（课内数据：内齿圈 54 齿、太阳轮 18 齿，1+54/18=4）：转子/太阳轮 ω，
+    // 行星架/法兰 ω/4；行星轮公转 ω/4、自转 -ω/2（固定内齿圈时 ωp = 2ωc - ωs）。
+    this.spinCfg = opts.spin || null;
+    this.spinOn = false;
+    this._spinAngle = 0;
+    this._lastFrameT = 0;
+    // 爆炸位移加成 / 爆炸翻面：opts.explodeBoost（米）/ opts.explodeFlip（弧度），
+    // key 为零件名或父组名（去 G\d+ 前缀后，如“驱动功率板”）；flip 默认从 f=0 开始，
+    // opts.explodeFlipStart 可推迟翻面起始（0~1），避免翻面中途板边撞上后盖。
+    this.explodeBoost = opts.explodeBoost || {};
+    this.explodeFlip = opts.explodeFlip || {};
+    this.explodeFlipStart = (opts.explodeFlipStart === undefined) ? 0 : opts.explodeFlipStart;
+    // 临时对象：运转/翻面每帧复用，不分配
+    this._tmpQ1 = new THREE.Quaternion();
+    this._tmpQ2 = new THREE.Quaternion();
+    this._tmpQ3 = new THREE.Quaternion();
+    this._tmpV1 = new THREE.Vector3();
+    this._tmpV2 = new THREE.Vector3();
+    this._tmpV3 = new THREE.Vector3();
+    this._tmpV4 = new THREE.Vector3();
+    this._tmpX = new THREE.Vector3(1, 0, 0);
+    this._tmpY = new THREE.Vector3(0, 1, 0);
     this.discBaseY = null;
     this.disposed = false;
     this._buildStage();
@@ -35,19 +82,166 @@ export class Viewer {
     return m ? parseInt(m[1], 16) : null;
   }
 
-  // 设置页改高亮色：换色并立即重涂当前选中件（悬停琥珀色不动）
+  // ---- 集中高亮：零件点选、零件清单隔离、“按图找零件”、电路分步点亮都走同一套 ----
+  // hlStyle 'outline'（默认）：EdgesGeometry 轮廓线（LineSegments，颜色取 hlColor）叠加显示，
+  // 再加极淡发光（0.12）帮深色舞台上看清被选中的体；'glow'：整块发光（原有 emissive 行为）。
+  // 原态保存在 userData._em/_emi（与悬停的琥珀色共用同一槽位，先存者为准）。
+  _applyHighlight(unit, intensity = 0.9) {
+    if (!unit) return;
+    unit.obj.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      if (this.hlStyle === 'outline') {
+        this._addOutline(o, intensity);
+        if (o.material.emissive) {
+          if (o.userData._em === undefined) { o.userData._em = o.material.emissive.getHex(); o.userData._emi = o.material.emissiveIntensity; }
+          o.material.emissive.setHex(this.hlColor);
+          o.material.emissiveIntensity = 0.12 * intensity;
+        }
+      } else if (o.material.emissive) {
+        if (o.userData._em === undefined) { o.userData._em = o.material.emissive.getHex(); o.userData._emi = o.material.emissiveIntensity; }
+        o.material.emissive.setHex(this.hlColor);
+        o.material.emissiveIntensity = intensity;
+      }
+    });
+  }
+
+  _clearHighlight(unit) {
+    if (!unit) return;
+    unit.obj.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      this._removeOutline(o);
+      if (o.material.emissive && o.userData._em !== undefined) {
+        o.material.emissive.setHex(o.userData._em);
+        o.material.emissiveIntensity = o.userData._emi;
+        delete o.userData._em;
+        delete o.userData._emi;
+      }
+    });
+  }
+
+  // 轮廓线挂在 mesh 自身下面，跟随拆解位移、抓握卷曲、夹爪开合；不参与点选射线。
+  // 已有轮廓线时只更新颜色与透明度（换色/换步时不重建几何）。
+  _addOutline(mesh, opacity = 0.9) {
+    if (!mesh.geometry) return null;
+    const old = mesh.userData._outline;
+    if (old) {
+      if (old.material) { old.material.color.setHex(this.hlColor); old.material.opacity = opacity; }
+      return old;
+    }
+    let geo;
+    try { geo = new THREE.EdgesGeometry(mesh.geometry, 30); } catch (e) { return null; }
+    if (!geo.attributes.position || geo.attributes.position.count === 0) { geo.dispose(); return null; }
+    const mat = new THREE.LineBasicMaterial({ color: this.hlColor, transparent: true, opacity });
+    const line = new THREE.LineSegments(geo, mat);
+    line.name = '__hl_outline';
+    line.raycast = () => {};
+    mesh.add(line);
+    mesh.userData._outline = line;
+    return line;
+  }
+
+  _removeOutline(mesh) {
+    const l = mesh.userData._outline;
+    if (!l) return;
+    if (l.parent) l.parent.remove(l);
+    if (l.geometry) l.geometry.dispose();
+    if (l.material) l.material.dispose();
+    delete mesh.userData._outline;
+  }
+
+  // 设置页改高亮色：换色并立即重涂当前选中件与电路已点亮的步骤（悬停琥珀色不动）
   setHighlightColor(hex) {
     const v = Viewer.parseHex(hex);
     if (v === null) return;
     this.hlColor = v;
-    if (this.selected) {
-      this.selected.obj.traverse((o) => {
-        if (o.isMesh && o.material && o.material.emissive) {
-          o.material.emissive.setHex(v);
-          o.material.emissiveIntensity = 0.9;
-        }
-      });
+    if (this.selected) this._applyHighlight(this.selected, 0.9);
+    if (this.circuit) {
+      for (const [u, inten] of this._circuitLit) {
+        if (u === this.selected) continue;
+        this._applyHighlight(u, inten);
+      }
     }
+  }
+
+  // 设置页切换高亮样式：当前已选中/已点亮的零件立即按新样式重绘
+  setHighlightStyle(style) {
+    const s = style === 'glow' ? 'glow' : 'outline';
+    if (s === this.hlStyle) return;
+    this.hlStyle = s;
+    if (this.selected) { this._clearHighlight(this.selected); this._applyHighlight(this.selected, 0.9); }
+    if (this.circuit) {
+      for (const [u, inten] of this._circuitLit) {
+        if (u === this.selected) continue;
+        this._clearHighlight(u);
+        this._applyHighlight(u, inten);
+      }
+    }
+  }
+
+  // ---- 电机运转动画：转子真的转起来 ----
+  // 世界旋转 → 局部四元数：parentQuat⁻¹ × R × parentQuat（父级无旋转时等于 R 本身）。
+  // 本模型 GLB 里所有节点都没有 rotation 字段，父级四元数恒为单位阵，但按通用公式写，
+  // 换模型也不至于转错轴。
+  _toLocalQuat(u, qWorld, out) {
+    out.copy(u.parentQuat).invert().multiply(qWorld).multiply(u.parentQuat);
+    return out;
+  }
+
+  // 组合朝向：爆炸翻面（绕世界 Y，角度 = flip × 翻面进度）× 运转自转（绕电机轴 X）× 原始朝向。
+  // 翻面进度：f 小于 explodeFlipStart 时为 0，之后线性到 1（板子先散开、再翻面，不撞后盖）。
+  _applyUnitQuat(u) {
+    if (!u.baseQuat) return;
+    const q = this._tmpQ1;
+    q.identity();
+    if (u.flip) {
+      const f = this.explodeFactor || 0;
+      const p = Math.max(0, Math.min(1, (f - (this.explodeFlipStart || 0)) / Math.max(1e-6, 1 - (this.explodeFlipStart || 0))));
+      if (p > 0) {
+        this._tmpQ2.setFromAxisAngle(this._tmpY, u.flip * p);
+        q.multiply(this._toLocalQuat(u, this._tmpQ2, this._tmpQ3));
+      }
+    }
+    if (this.spinOn && u.spinRole) {
+      const a = this._spinAngle;
+      const sa = u.spinRole === 'rotor' ? a : u.spinRole === 'carrier' ? a / 4 : -a / 2;
+      this._tmpQ2.setFromAxisAngle(this._tmpX, sa);
+      q.multiply(this._toLocalQuat(u, this._tmpQ2, this._tmpQ3));
+    }
+    u.obj.quaternion.copy(q).multiply(u.baseQuat);
+  }
+
+  // 行星轮公转：几何中心绕电机轴（世界 X 轴）转 angle/4，自转绝对角 -angle/2。
+  // 中心按 +a/4 公转，mesh 原点 = 公转后中心 − 当前总朝向 × 中心偏移；
+  // 位置在世界坐标下算完再换回局部坐标。朝向见 _applyUnitQuat。
+  _applyPlanetPos(u) {
+    const a = this._spinAngle;
+    // 未公转的 mesh 原点世界坐标（含拆解位移）
+    const wp = this._tmpV1.copy(u.parentPos).add(this._tmpV2.copy(u._pos0).applyQuaternion(u.parentQuat));
+    // 未公转的几何中心世界坐标（只用原始朝向，不含自转）
+    const cw = this._tmpV3.copy(wp).add(this._tmpV4.copy(u.orbitC).applyQuaternion(this._tmpQ1.copy(u.parentQuat).multiply(u.baseQuat)));
+    // 中心按 +a/4 公转
+    cw.applyAxisAngle(this._tmpX, a / 4);
+    // 当前总朝向 = RotX(-a/2) × parentQuat × baseQuat（与 _applyUnitQuat 一致）
+    this._tmpQ2.setFromAxisAngle(this._tmpX, -a / 2);
+    this._tmpQ3.copy(u.parentQuat).multiply(u.baseQuat);
+    this._tmpQ2.multiply(this._tmpQ3);
+    const off = this._tmpV4.copy(u.orbitC).applyQuaternion(this._tmpQ2);
+    const pw = cw.sub(off);
+    u.obj.position.copy(pw.sub(u.parentPos)).applyQuaternion(this._tmpQ1.copy(u.parentQuat).invert());
+  }
+
+  // 电机运转开关：点一下转起来，再点停下并恢复原位（位置与朝向都回装配态）。
+  // 没有 spin 配置的课程返回 false（按钮只在有关节课的课堂上显示）。
+  setSpin(on) {
+    if (!this.spinCfg) return false;
+    on = !!on;
+    if (on === this.spinOn) return this.spinOn;
+    this.spinOn = on;
+    if (!on) {
+      this._spinAngle = 0;
+      this._applyUnitPositions(); // 位置与朝向全部恢复原状
+    }
+    return this.spinOn;
   }
 
   // 零件清单隔离：只显示这一个单元，其余全部隐藏；传 null 恢复全部
@@ -60,6 +254,96 @@ export class Viewer {
     this.isolated = null;
     for (const u of this.units) u.obj.visible = true;
     this._updateDisc();
+  }
+
+  // ---- 电路运行可视化：分步点亮 + 走线发光流动 ----
+  // 步骤高亮与点选共用 _applyHighlight/_clearHighlight（轮廓/整体发光按设置走）；
+  // 按配置名找 unit：配置写 GLB 原始节点名，先按 dispName() 归一化再比对 unit 名
+  // （unit 名里同名零件的“（N）”去重后缀也去掉再比）。
+  _findCircuitUnit(name) {
+    const want = dispName(name).replace(/（\d+）$/, '');
+    return this.units.find(u => u.name.replace(/（\d+）$/, '') === want) || null;
+  }
+
+  // 开启 / 关闭电路模式。config 为 null 时退出：停播放、恢复所有材质原态、清除选中。
+  // 与拆解滑杆可共存：高亮是改材质 emissive，与零件位置无关，拆解时步骤高亮仍跟随对应单元。
+  setCircuitMode(config) {
+    this.circuitStop();
+    if (this.circuit) this._circuitClearAll();
+    this.circuit = null;
+    if (!config) { this.selectUnit(null); this._clearHover(); return; }
+    const stepUnits = (config.steps || []).map(s => (s.nodes || []).map(n => this._findCircuitUnit(n)).filter(Boolean));
+    const glowUnits = (config.glowTraces || []).map(n => this._findCircuitUnit(n)).filter(Boolean);
+    this.circuit = { cfg: config, step: -1, stepUnits, glowUnits, timer: null, onStep: null };
+    this.selectUnit(null); // 进模式先清点选，避免两种高亮叠在一起
+  }
+
+  // 跳到第 i 步：当前步全亮（0.9），之前步骤弱亮（0.35），之后步骤不亮。
+  // 与点选共用 _applyHighlight：轮廓模式下步骤显示轮廓（当前步不透明、之前步骤半透明），
+  // 整体发光模式下按亮度区分。选中件的高亮优先，不被步骤覆盖或清除。
+  circuitStep(i) {
+    const c = this.circuit;
+    if (!c || !c.stepUnits.length) return -1;
+    const idx = Math.max(0, Math.min(c.stepUnits.length - 1, i));
+    for (const [u] of this._circuitLit) {
+      if (u === this.selected) continue; // 选中件的高亮不动，记录保留
+      this._clearHighlight(u);
+      this._circuitLit.delete(u);
+    }
+    c.stepUnits.forEach((units, si) => {
+      if (si > idx) return;
+      const inten = si === idx ? 0.9 : 0.35;
+      for (const u of units) {
+        this._circuitLit.set(u, inten);
+        if (u === this.selected) continue; // 选中态优先
+        this._applyHighlight(u, inten);
+      }
+    });
+    c.step = idx;
+    return idx;
+  }
+
+  // 自动播放：每 1.7s 前进一步，每步回调 onStep(i)；走到最后一步自动停。
+  circuitPlay(onStep) {
+    const c = this.circuit;
+    if (!c) return;
+    this.circuitStop();
+    c.onStep = onStep || null;
+    c.timer = setInterval(() => {
+      if (this.disposed || !this.circuit) { this.circuitStop(); return; }
+      const next = this.circuit.step < 0 ? 0 : this.circuit.step + 1;
+      if (next >= this.circuit.stepUnits.length) { this.circuitStop(); if (c.onStep) c.onStep(this.circuit.step); return; }
+      const idx = this.circuitStep(next);
+      if (c.onStep) c.onStep(idx);
+    }, 1700);
+  }
+
+  circuitStop() {
+    const c = this.circuit;
+    if (c && c.timer) { clearInterval(c.timer); c.timer = null; }
+  }
+
+  // 走线发光专用恢复（_cem/_cemi 槽位，只供渲染循环的 glow 脉冲用，与点选/步骤的 _em 槽位分开）
+  _circuitRestore(unit) {
+    unit.obj.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.material.emissive) return;
+      if (o.userData._cem !== undefined) {
+        o.material.emissive.setHex(o.userData._cem);
+        o.material.emissiveIntensity = o.userData._cemi;
+        delete o.userData._cem;
+        delete o.userData._cemi;
+      }
+    });
+  }
+
+  // 退出电路模式时清掉全部步骤高亮与走线发光；选中件随后由 setCircuitMode(null) 里的 selectUnit(null) 清除
+  _circuitClearAll() {
+    for (const [u] of this._circuitLit) {
+      if (u !== this.selected) this._clearHighlight(u);
+    }
+    this._circuitLit.clear();
+    const c = this.circuit;
+    if (c) for (const u of c.glowUnits) this._circuitRestore(u);
   }
 
   _buildStage() {
@@ -236,32 +520,147 @@ export class Viewer {
     this.tooltip.style.top = Math.max(y + 14, 0) + 'px';
   }
 
+  // 模型加载：超时 + 自动重试（国内手机网络下载卡住时，进度条不再永远停住）
+  // 规则：20 秒收不到任何进度事件，或 60 秒没下载完 → 中断并自动重试一次；
+  // 重试也卡住 → 显示失败提示 + “重新加载”按钮（点按钮重新调 load）。
+  // 进度显示：label 显示已下载 MB 数（total 未知也显示）；3 秒无进度事件 → 进度条切不定式动画。
+  // 进度字节数透传：this.loadProgress = { loaded, total }，并调 opts.onLoadProgress?.(loaded, total)。
+  // 实现：不用 GLTFLoader.load（它内部请求中断不掉），改用 fetch(AbortController) + parseAsync，
+  // 正常流程（_setModel、onParts、自动旋转、爆炸滑杆）一律不动。
   load(url) {
+    const loading = this.container.querySelector('.viewer-loading');
+    // 失败提示里点过“重新加载”后，loading 可能是失败文案，先恢复成进度条结构
+    if (loading) {
+      loading.style.display = '';
+      loading.classList.remove('indeterminate');
+      loading.innerHTML = '<div class="bar"><i></i></div><span class="load-label">模型加载中…</span>';
+    }
+    this.loadProgress = { loaded: 0, total: 0 };
+    this.loadAttempts = 0;
+    return this._loadAttempt(url, 0);
+  }
+
+  _loadAttempt(url, attempt) {
     const loading = this.container.querySelector('.viewer-loading');
     const bar = loading ? loading.querySelector('.bar i') : null;
     const label = loading ? loading.querySelector('.load-label') : null;
+    this.loadAttempts = attempt + 1;
+    const fmtMB = (b) => (b / 1048576).toFixed(1) + ' MB';
     return new Promise((resolve, reject) => {
-      new GLTFLoader().load(url, (gltf) => {
+      const ctrl = new AbortController();
+      const startedAt = Date.now();
+      let lastProgressAt = startedAt;
+      let loadedBytes = 0, totalBytes = 0;
+      let finished = false;
+      const updateLabel = () => {
+        if (!label) return;
+        if (totalBytes > 0) label.textContent = '模型加载中 ' + Math.round(loadedBytes / totalBytes * 100) + '% · 已下载 ' + fmtMB(loadedBytes) + ' / ' + fmtMB(totalBytes);
+        else if (loadedBytes > 0) label.textContent = '已下载 ' + fmtMB(loadedBytes) + '…';
+      };
+      const reportProgress = () => {
+        this.loadProgress = { loaded: loadedBytes, total: totalBytes };
+        if (this.opts.onLoadProgress) { try { this.opts.onLoadProgress(loadedBytes, totalBytes); } catch (e) {} }
+      };
+      const finish = () => { finished = true; clearInterval(watchdog); if (loading) loading.classList.remove('indeterminate'); };
+      // 看门狗：1 秒检查一次。20 秒无进度 / 60 秒未完成 → 中断；3 秒无进度 → 不定式动画。
+      const watchdog = setInterval(() => {
+        if (finished) return;
+        if (this.disposed) { finish(); ctrl.abort(); reject(new Error('disposed')); return; }
+        const now = Date.now();
+        const stalled = now - lastProgressAt > 20000;
+        const tooSlow = now - startedAt > 60000;
+        if (loading) {
+          const indet = now - lastProgressAt > 3000;
+          loading.classList.toggle('indeterminate', indet);
+          if (indet && loadedBytes === 0 && label) label.textContent = '正在连接服务器…';
+        }
+        if (!stalled && !tooSlow) return;
+        ctrl.abort();
+        finish();
+        if (attempt < 1) {
+          this._loadAttempt(url, attempt + 1).then(resolve, reject); // 自动重试一次，计时器重置
+        } else {
+          const reason = stalled ? '下载停滞超过 20 秒' : '下载超过 60 秒未完成';
+          this._showLoadFailed(loading, url, reason);
+          reject(new Error(stalled ? 'load stalled 20s' : 'load timeout 60s'));
+        }
+      }, 1000);
+      fetch(url, { signal: ctrl.signal }).then((res) => {
+        if (finished) return null;
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        totalBytes = Number(res.headers.get('content-length')) || 0;
+        lastProgressAt = Date.now();
+        reportProgress();
+        if (!res.body) {
+          return res.arrayBuffer().then((ab) => {
+            loadedBytes = ab.byteLength; lastProgressAt = Date.now();
+            if (!totalBytes) totalBytes = ab.byteLength;
+            updateLabel(); reportProgress();
+            return [new Uint8Array(ab)];
+          });
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        const pump = () => reader.read().then(({ done, value }) => {
+          if (finished) return null;
+          if (done) return chunks;
+          chunks.push(value);
+          loadedBytes += value.byteLength;
+          lastProgressAt = Date.now();
+          if (bar && totalBytes > 0) bar.style.width = Math.round(loadedBytes / totalBytes * 100) + '%';
+          if (loading) loading.classList.remove('indeterminate');
+          updateLabel();
+          reportProgress();
+          return pump();
+        });
+        return pump();
+      }).then((chunks) => {
+        if (finished || !chunks) return null;
+        let len = 0;
+        for (const c of chunks) len += c.byteLength;
+        const buf = new Uint8Array(len);
+        let off = 0;
+        for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+        const path = url.slice(0, url.lastIndexOf('/') + 1);
+        return new GLTFLoader().parseAsync(buf.buffer, path);
+      }).then((gltf) => {
+        if (finished || !gltf) return;
         try {
           if (this.disposed) { window.__viewerError = 'onLoad after dispose'; return; }
           this._setModel(gltf.scene);
         } catch (e) {
+          finish();
           window.__viewerError = 'setModel: ' + (e && e.message) + ' | ' + (e && e.stack || '').split('\n').slice(0, 3).join(' / ');
           if (loading) loading.innerHTML = '<p>模型解析失败：' + (e && e.message) + '</p>';
           reject(e);
           return;
         }
+        finish();
         if (loading) loading.style.display = 'none';
         resolve(gltf);
-      }, (xhr) => {
-        if (xhr.total > 0 && bar) bar.style.width = Math.round(xhr.loaded / xhr.total * 100) + '%';
-        if (label && xhr.total > 0) label.textContent = '模型加载中 ' + Math.round(xhr.loaded / xhr.total * 100) + '%';
-      }, (err) => {
-        window.__viewerError = 'load error: ' + String(err && err.message || err);
-        if (loading) loading.innerHTML = '<p>模型加载失败，请检查网络或刷新页面。</p><p style="font-size:12px;opacity:.7">' + String(err && err.message || err) + '</p>';
-        reject(err);
+      }).catch((err) => {
+        if (finished) return; // 已是超时中断（看门狗接管重试/失败），或已 dispose
+        if (err && err.name === 'AbortError') return;
+        finish();
+        if (attempt < 1) {
+          this._loadAttempt(url, attempt + 1).then(resolve, reject); // 网络错误也自动重试一次
+        } else {
+          this._showLoadFailed(loading, url, String(err && err.message || err));
+          window.__viewerError = 'load error: ' + String(err && err.message || err);
+          reject(err);
+        }
       });
     });
+  }
+
+  // 重试也失败：沿用原有失败文案，再加一个“重新加载”按钮
+  _showLoadFailed(loading, url, reason) {
+    window.__viewerError = 'load error: ' + reason;
+    if (!loading) return;
+    loading.classList.remove('indeterminate');
+    loading.innerHTML = '<p>模型加载失败，请检查网络或刷新页面。</p><p style="font-size:12px;opacity:.7">' + reason + '</p><button type="button" class="btn load-retry">重新加载</button>';
+    const btn = loading.querySelector('.load-retry');
+    if (btn) btn.addEventListener('click', () => { this.load(url).catch(() => {}); });
   }
 
   _setModel(scene) {
@@ -278,6 +677,21 @@ export class Viewer {
     // 环境反光别太强：白塑料模型会曝掉，黑金属又需要反光，0.6 是折中
     scene.traverse((o) => {
       if (o.isMesh && o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.6;
+    });
+
+    // 板面照片提亮：pcb_photo 是实拍照片烘成的贴图（本身很暗，圆盘区均值仅约 35/255），
+    // 在查看器灯光下走线/丝印看不清。只提亮这一张材质（漫反射颜色 ×1.8 + 环境反光 1.8），
+    // 不走 emissive——高亮机制接管 emissive，A2 试过加自发光实测零变化；其他材质一律不动。
+    // 实测（100% 爆炸 + 板面特写）：板面裁剪区均值 59.9→70.1、p90 125→175，整机其他零件外观不变。
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of ms) {
+        if (m.name === 'pcb_photo') {
+          if (m.color) m.color.setScalar(1.8);
+          if ('envMapIntensity' in m) m.envMapIntensity = 1.8;
+        }
+      }
     });
 
     // 归一化：居中 + 缩放到统一尺寸
@@ -338,7 +752,7 @@ export class Viewer {
     // 注意：GLTFLoader 会把节点名里的空格/点号清理成下划线
     // （"G01 后盖紧固螺钉" -> "G01_后盖紧固螺钉"），所以前缀用 [_ ] 匹配；
     // 展示时再把下划线还原为空格。
-    const disp = (n) => (n || '零件').replace(/^G\d+[_\s]+/, '').replace(/_/g, ' ');
+    const disp = (n) => (n || '零件').replace(/^G\d+[_\s]+/, '').replace(/_/g, ' ').replace(/\//g, '');
     // 抓握模型（灵巧手）保持按组拆解：grasp pivots 依赖分组
     if (this.opts.grasp) {
       const gNodes = [];
@@ -371,17 +785,39 @@ export class Viewer {
     const center = new THREE.Vector3(0, 0, 0);
     for (const u of this.units) {
       u.base = u.obj.position.clone();
+      u.baseQuat = u.obj.quaternion.clone();
       u.gripOffset = new THREE.Vector3(); // 夹爪开合偏移，默认零，与拆解位移叠加
+      u._pos0 = new THREE.Vector3(); // 未公转的基准位置（base + 拆解位移 + 夹爪偏移），行星轮公转以此为基准
       const b = new THREE.Box3().setFromObject(u.obj);
       const c = b.getCenter(new THREE.Vector3());
       const dir = c.clone().sub(center);
       u.dist = dir.length();
       if (dir.lengthSq() < 1e-8) dir.set(0, 1, 0);
       u.dir = dir.normalize();
-      // 局部方向：父级若有旋转要换算
+      // 局部方向：父级若有旋转要换算（注意：先 clone 再 invert，parentQuat 要留原值）
       const pq = new THREE.Quaternion();
       if (u.obj.parent) u.obj.parent.getWorldQuaternion(pq);
+      u.parentQuat = pq.clone();
+      const pp = new THREE.Vector3();
+      if (u.obj.parent) u.obj.parent.getWorldPosition(pp);
+      u.parentPos = pp;
+      // 行星轮公转基准：几何中心相对 mesh 原点的偏移（局部帧，静止态）。
+      // 行星轮 mesh 原点在主轴上，几何中心偏离约 18mm；公转时中心按 +a/4 走、
+      // 自转按 -a/2，位置必须按中心算——直接转 _pos0（≈原点）等于没转（旧 bug）。
+      const p0 = new THREE.Vector3();
+      u.obj.getWorldPosition(p0);
+      u.orbitC = c.clone().sub(p0).applyQuaternion(pq.clone().multiply(u.baseQuat).invert());
       u.localDir = u.dir.clone().applyQuaternion(pq.invert());
+      // 爆炸加成 / 翻面 / 运转角色：按零件名或父组名匹配（如“驱动功率板”是 G03 组的组名）
+      u.group = u.obj.parent ? dispName(u.obj.parent.name) : '';
+      u.boost = matchMap(this.explodeBoost, u.name, u.group) || 0;
+      u.flip = matchMap(this.explodeFlip, u.name, u.group) || 0;
+      u.spinRole = null;
+      if (this.spinCfg) {
+        if (matchList(this.spinCfg.rotor, u.name, u.group)) u.spinRole = 'rotor';
+        else if (matchList(this.spinCfg.planet, u.name, u.group)) u.spinRole = 'planet';
+        else if (matchList(this.spinCfg.carrier, u.name, u.group)) u.spinRole = 'carrier';
+      }
     }
   }
 
@@ -411,32 +847,28 @@ export class Viewer {
         });
       }
     }
-    // 取消旧高亮
+    // 取消旧高亮：若旧选中件同时是电路已点亮的步骤，恢复后按电路亮度重涂（不丢步骤高亮）
     if (this.selected) {
-      this.selected.obj.traverse((o) => {
-        if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(o.userData._em || 0x000000);
-      });
+      const old = this.selected;
+      this._clearHighlight(old);
+      if (this.circuit && this._circuitLit.has(old)) this._applyHighlight(old, this._circuitLit.get(old));
     }
     this.selected = unit;
-    if (unit) {
-      unit.obj.traverse((o) => {
-        if (o.isMesh && o.material && o.material.emissive) {
-          if (o.userData._em === undefined) o.userData._em = o.material.emissive.getHex();
-          o.material.emissive.setHex(this.hlColor);
-          o.material.emissiveIntensity = 0.9;
-        }
-      });
-    }
+    if (unit) this._applyHighlight(unit, 0.9);
     this.onPart(unit ? unit.name : '');
   }
 
-  // 统一应用零件位置：base + 拆解位移 + 夹爪开合偏移（三者叠加共存）
+  // 统一应用零件位置：base + 拆解位移（+ 后盖/板子加成）+ 夹爪开合偏移（三者叠加共存）
+  // 翻面朝向也在这里统一应用；运转动画开着时行星轮位置由 _loop 按公转角重算。
   _applyUnitPositions() {
     const f = this.explodeFactor || 0;
     for (const u of this.units) {
-      const d = ((u.dist || 0) * 1.5 + this.modelSize * 0.15) * f;
+      const d = ((u.dist || 0) * 1.5 + this.modelSize * 0.15 + (u.boost || 0)) * f;
       u.obj.position.copy(u.base).addScaledVector(u.localDir, d);
       if (u.gripOffset) u.obj.position.add(u.gripOffset);
+      u._pos0.copy(u.obj.position);
+      this._applyUnitQuat(u);
+      if (this.spinOn && u.spinRole === 'planet') this._applyPlanetPos(u);
     }
   }
 
@@ -661,11 +1093,48 @@ export class Viewer {
     if (this.disposed) return;
     requestAnimationFrame(() => this._loop());
     this.controls.update();
+    // 电机运转：按帧推进转角（dt 上限 0.05s，切后台回来不跳变）；转子/太阳轮 ω，
+    // 行星架/法兰 ω/4，行星轮公转 ω/4、自转 -ω/2（见 _applyUnitQuat / _applyPlanetPos）。
+    if (this.spinOn && this.spinCfg) {
+      const now = performance.now();
+      const dt = this._lastFrameT ? Math.min((now - this._lastFrameT) / 1000, 0.05) : 0;
+      this._lastFrameT = now;
+      if (dt > 0) {
+        this._spinAngle += (this.spinCfg.speed || 2.094) * dt;
+        for (const u of this.units) {
+          if (!u.spinRole) continue;
+          this._applyUnitQuat(u);
+          if (u.spinRole === 'planet') this._applyPlanetPos(u);
+        }
+      }
+    } else {
+      this._lastFrameT = 0;
+    }
+    // 电路模式：走线发光流动——给 glowTraces 里的 mesh 做 emissiveIntensity 脉冲，
+    // 每条走线相位不同，形成“亮度波”沿走线方向流动的近似效果（不要求逐点动画）。
+    if (this.circuit && this.circuit.glowUnits.length) {
+      const tsec = performance.now() / 1000;
+      this.circuit.glowUnits.forEach((u, ui) => {
+        u.obj.traverse((o) => {
+          if (!o.isMesh || !o.material || !o.material.emissive) return;
+          if (o.userData._cem === undefined) {
+            o.userData._cem = o.material.emissive.getHex();
+            o.userData._cemi = o.material.emissiveIntensity;
+          }
+          o.material.emissive.setHex(0x2fd4a7);
+          o.material.emissiveIntensity = 0.5 + 0.45 * Math.sin(tsec * 3 + ui * 1.7);
+        });
+      });
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
     this.disposed = true;
+    this.spinOn = false; // 停掉电机运转动画（渲染循环随 disposed 一起停）
+    this.circuitStop(); // 停掉电路自动播放的定时器
+    // 清掉所有轮廓线对象（几何与材质随之释放），不许泄漏
+    if (this.modelRoot) this.modelRoot.traverse((o) => { if (o.isMesh) this._removeOutline(o); });
     if (this._ro) this._ro.disconnect();
     if (this.tooltip && this.tooltip.parentNode) this.tooltip.parentNode.removeChild(this.tooltip);
     this.controls.dispose();

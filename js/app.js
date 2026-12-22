@@ -1094,11 +1094,17 @@ function viewNews() {
 }
 async function viewNewsDetail(id) {
   let n = D.news.find(x => x.id === id) || cloudNews.find(x => x.id === id);
-  if (!n && cloud.enabled()) {
+  // 静态快照只有摘要：同一篇文章云端有全文时优先用云端那条（按 URL 匹配）。
+  const byUrl = u => u && cloudNews.find(x => x.url && x.url === u);
+  if (n && !n.content && !n.content_zh) {
+    const better = byUrl(n.url);
+    if (better) n = better;
+  }
+  if ((!n || (!n.content && !n.content_zh)) && cloud.enabled()) {
     const fresh = await cloud.loadNews();
     if (fresh && location.hash === '#/news/' + id) {
       cloudNews = fresh;
-      n = cloudNews.find(x => x.id === id);
+      n = cloudNews.find(x => x.id === id) || byUrl(n && n.url) || n;
     }
   }
   if (!n) return viewNotFound();

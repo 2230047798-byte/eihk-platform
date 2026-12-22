@@ -634,9 +634,37 @@ body.fx-reduced #hero-fx { display: none; }
 .chain-steps { margin-top: 14px; }
 .chain-summary { margin: 14px 0 0; font-size: 15px; font-weight: 700; color: #1F3D33; }
 .chain-subhead { font-size: 17px; margin: 18px 0 10px; }
+/* 链路图按步骤高亮：当前节点放大 + 金色描边 + 光晕；已读节点留 ✓ 弱化态；反馈条随第 5 步亮 */
+.chain-hint { font-size: 13px; color: #7A5A12; margin: 0 0 10px; }
+.chain-node { position: relative; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, opacity .18s ease; }
+.chain-node:focus-visible, .chain-step:focus-visible { outline: 3px solid #D6B25E; outline-offset: 2px; }
+.chain-node.is-active { transform: scale(1.06); border: 3px solid #B45309; box-shadow: 0 0 0 3px rgba(214, 178, 94, .45), 0 8px 20px rgba(180, 83, 9, .28); z-index: 2; }
+.chain-node.is-active .chain-num { transform: scale(1.15); }
+.chain-num { transition: transform .18s ease; }
+.chain-node.is-read { opacity: .88; }
+.chain-node.is-read::after { content: '✓'; position: absolute; top: 5px; right: 6px; width: 18px; height: 18px; border-radius: 50%; background: #D6B25E; color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.chain-arrow { transition: color .18s ease, transform .18s ease; }
+.chain-arrow.is-active { color: #B45309; }
+.chain-step { cursor: pointer; scroll-margin-top: 76px; transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+.chain-step.is-active { border-color: #B45309; background: #FFFDF6; box-shadow: 0 0 0 3px rgba(214, 178, 94, .35); }
+.chain-step.is-active .num { background: #B45309; }
+.chain-step.is-read .num { background: #D6B25E; }
+.chain-feedback { transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+.chain-feedback.is-active { border-style: solid; border-color: #B45309; background: #FFF8E1; box-shadow: 0 0 0 3px rgba(214, 178, 94, .35); }
+/* 结构总图（参考）：只在六步讲解下方出现一次，不再冒充每步配图 */
+.chain-ref { margin: 18px 0 0; }
+.chain-ref img { width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.chain-ref figcaption { font-size: 13px; color: var(--ink-soft); text-align: center; margin-top: 6px; }
 @media (max-width: 720px) {
   .chain-flow { flex-direction: column; }
   .chain-arrow { transform: rotate(90deg); }
+  .chain-arrow.is-active { transform: rotate(90deg); }
   .chain-node { padding: 10px 12px; }
+  .chain-node.is-active { transform: scale(1.03); }
   .chain-feedback { flex-direction: column; gap: 2px; }
 }
+
+/* 模型加载：3 秒无进度切不定式动画（来回走，别看起来死在那里） */
+@keyframes load-indet { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+.viewer-loading.indeterminate .bar i { width: 40% !important; animation: load-indet 1.2s ease-in-out infinite; }
+.load-retry { margin-top: 10px; }

@@ -565,9 +565,69 @@ function bindQuiz(container, quiz, qidPrefix) {
 }
 function videoHtml(course, videoSrc, chapters, poster) {
   const ch = (chapters || []).map(c => `<button type="button" class="chapter" data-sec="${c.sec ?? t2s(c.t)}"><time>${esc(c.t)}</time><span>${esc(c.title)}</span></button>`).join('');
-  return `<div class="video-box"><video controls preload="none" poster="${esc(poster || '')}" src="${esc(videoUrl(videoSrc))}"></video></div>
+  return `<div class="video-box"><video controls preload="metadata" poster="${esc(poster || '')}" src="${esc(videoUrl(videoSrc))}"></video></div>
   <p class="search-meta">${t('videoHint')}</p>
   ${ch ? `<div class="chapters">${ch}</div>` : ''}`;
+}
+/* 章节跳转：本站托管不支持 HTTP Range 请求时，跳到未缓冲处会失败（视频回到 0:00 重播）。
+   先正常 seek，2.5 秒内不到目标就把整段视频取成 blob 再播——blob 一定可 seek。
+   blob 按源地址缓存，同一视频只取一次，之后跳转都是即时的。 */
+const videoBlobUrls = new Map(); // 绝对地址 -> objectURL
+const videoBlobFetching = new Map(); // 绝对地址 -> Promise<objectURL>
+function videoSeekTo(v, sec, btn) {
+  const target = Number(sec);
+  const key = v.dataset.vkey || (v.currentSrc || v.src);
+  const playIt = () => { v.play().catch(() => {}); };
+  const setLoading = (on) => {
+    if (!btn) return;
+    if (on) { btn.dataset.origText = btn.innerHTML; btn.disabled = true; btn.querySelector('span').textContent = '加载中…'; }
+    else if (btn.dataset.origText) { btn.innerHTML = btn.dataset.origText; btn.disabled = false; }
+  };
+  const tryBlob = async () => {
+    setLoading(true);
+    try {
+      let url = videoBlobUrls.get(key);
+      if (!url) {
+        let p = videoBlobFetching.get(key);
+        if (!p) {
+          p = (async () => {
+            const res = await fetch(key);
+            if (!res.ok) throw new Error('fetch ' + res.status);
+            const u = URL.createObjectURL(await res.blob());
+            videoBlobUrls.set(key, u);
+            return u;
+          })();
+          videoBlobFetching.set(key, p);
+        }
+        url = await p;
+      }
+      if (v.src !== url) {
+        v.src = url; v.dataset.blobSrc = key; v.load();
+        await new Promise((res, rej) => { v.addEventListener('loadedmetadata', res, { once: true }); v.addEventListener('error', rej, { once: true }); });
+      }
+      v.currentTime = target;
+      playIt();
+    } catch (e) { /* blob 也失败：保持原样，用户可继续从头看 */ }
+    setLoading(false);
+  };
+  if (v.dataset.blobSrc) { v.currentTime = target; playIt(); return; }
+  if (v.readyState < 1) {
+    v.load();
+    v.addEventListener('loadedmetadata', () => videoSeekTo(v, target, btn), { once: true });
+    return;
+  }
+  let settled = false;
+  const finish = (ok) => { if (settled) return; settled = true; if (ok) playIt(); else tryBlob(); };
+  const onSeeked = () => { clearTimeout(timer); finish(Math.abs(v.currentTime - target) <= 1.5); };
+  const timer = setTimeout(() => {
+    v.removeEventListener('seeked', onSeeked);
+    if (v.seeking) { // 还在 seek：再给 2.5 秒，仍不到就走 blob
+      const t2 = setTimeout(() => { if (Math.abs(v.currentTime - target) > 1.5) finish(false); else finish(true); }, 2500);
+      v.addEventListener('seeked', () => { clearTimeout(t2); finish(Math.abs(v.currentTime - target) <= 1.5); }, { once: true });
+    } else finish(Math.abs(v.currentTime - target) <= 1.5);
+  }, 2500);
+  v.addEventListener('seeked', onSeeked, { once: true });
+  v.currentTime = target;
 }
 function bindVideo(container) {
   const v = $('video', container);
@@ -576,9 +636,10 @@ function bindVideo(container) {
   const rate = [0.75, 1, 1.25, 1.5].includes(Number(store.videoRate)) ? Number(store.videoRate) : 1;
   v.playbackRate = rate;
   v.muted = store.videoMuted === true;
+  try { v.dataset.vkey = new URL(v.getAttribute('src'), location.href).href; } catch (e) { v.dataset.vkey = v.src; }
+  if (videoBlobUrls.has(v.dataset.vkey)) { v.src = videoBlobUrls.get(v.dataset.vkey); v.dataset.blobSrc = v.dataset.vkey; }
   $$('.chapter', container).forEach(b => b.addEventListener('click', () => {
-    v.currentTime = Number(b.dataset.sec);
-    v.play().catch(() => {});
+    videoSeekTo(v, Number(b.dataset.sec), b);
     v.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }));
 }
@@ -919,6 +980,23 @@ function bindChainHighlight() {
   const feedback = section.querySelector('.chain-feedback');
   if (!nodes.length || !steps.length) return;
   let active = -1;
+  let clickGuardUntil = 0; // 点完 1 秒内滚动侦测不覆盖点选（点节点会 scrollIntoView，observer 紧接着触发会把点中的改掉）
+  let guardSeq = 0; // 每次点击递增，过期回调只认最新一次点击
+  let pendingObserverIndex = -1; // 守卫期内滚动侦测想点亮的步骤，守卫结束后再补上
+  let lastClickAt = 0;
+  let lastProgrammaticScrollAt = 0; // 点节点时 scrollIntoView 的时刻（它自己引起的 observer 触发要忽略）
+  // 点后守卫 ms：期间 observer 只记不改；过期后把守卫期内最后一次侦测值补上（若有），
+  // 这样“点完再滚到第 5 步”仍能亮第 5 步，而点那一刻的滚动不会把点中的改掉。
+  const armGuard = (ms) => {
+    clickGuardUntil = Date.now() + ms;
+    lastClickAt = Date.now();
+    pendingObserverIndex = -1;
+    const seq = ++guardSeq;
+    setTimeout(() => {
+      if (seq !== guardSeq) return; // 已有更新的点击
+      if (pendingObserverIndex >= 0) { const i = pendingObserverIndex; pendingObserverIndex = -1; setActive(i); }
+    }, ms + 100);
+  };
   const setActive = (i, opts = {}) => {
     if (i === active && !opts.force) return;
     active = i;
@@ -935,11 +1013,11 @@ function bindChainHighlight() {
     if (feedback) feedback.classList.toggle('is-active', i === nodes.length - 1);
   };
   steps.forEach((s, i) => {
-    s.addEventListener('click', () => setActive(i));
-    s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActive(i); } });
+    s.addEventListener('click', () => { armGuard(1000); setActive(i); });
+    s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); armGuard(1000); setActive(i); } });
   });
   nodes.forEach((n, i) => {
-    const go = () => { setActive(i); steps[i].scrollIntoView({ behavior: 'auto', block: 'start' }); };
+    const go = () => { armGuard(1200); setActive(i); lastProgrammaticScrollAt = Date.now(); steps[i].scrollIntoView({ behavior: 'auto', block: 'start' }); };
     n.addEventListener('click', go);
     n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
@@ -947,16 +1025,33 @@ function bindChainHighlight() {
   // 中部带够宽，居中滚到的步骤一定落在带里；同时多步在带里时取交集最大的那一步，避免跳变。
   const targets = [...steps];
   if (feedback) targets.push(feedback);
-  chainObserver = new IntersectionObserver((entries) => {
-    let best = null; let bestRatio = 0;
-    for (const en of entries) {
-      if (!en.isIntersecting) continue;
-      if (en.intersectionRatio > bestRatio) { best = en.target; bestRatio = en.intersectionRatio; }
+  // 每次重算全部目标的带内比率再挑最大——不能只在 observer 传来的 entries（仅含交集“变了”的目标）
+  // 里挑，否则一次布局微移会让带里比率低的步骤反超带里最高的步骤（原 +2 错位的另一半根因）。
+  const bestInBand = () => {
+    const vh = window.innerHeight;
+    const bandTop = vh * 0.4, bandBot = vh * 0.6;
+    let best = -1; let bestRatio = 0;
+    targets.forEach((t, ti) => {
+      const r = t.getBoundingClientRect();
+      if (!r.height) return;
+      const inter = Math.max(0, Math.min(r.bottom, bandBot) - Math.max(r.top, bandTop));
+      const ratio = inter / r.height;
+      if (ratio > bestRatio) { bestRatio = ratio; best = ti; }
+    });
+    if (best < 0) return -1;
+    return targets[best] === feedback ? nodes.length - 1 : steps.indexOf(targets[best]);
+  };
+  chainObserver = new IntersectionObserver(() => {
+    const want = bestInBand();
+    if (want < 0) return;
+    if (Date.now() < clickGuardUntil) {
+      // 刚点过：滚动侦测先让路，但记下它想要的值，守卫结束后再补上。
+      // 点后 200ms 内、或程序化 scrollIntoView 后 500ms 内的触发忽略——那是点击自己引起的滚动，
+      // 不是用户又滚了；用户手动滚（离点击较久）才记下来。
+      if (Date.now() - lastClickAt > 200 && Date.now() - lastProgrammaticScrollAt > 500) pendingObserverIndex = want;
+      return;
     }
-    if (!best) return;
-    if (best === feedback) { setActive(nodes.length - 1); return; }
-    const i = steps.indexOf(best);
-    if (i >= 0) setActive(i);
+    setActive(want);
   }, { rootMargin: '-40% 0px -40% 0px', threshold: 0 });
   targets.forEach(t => chainObserver.observe(t));
   setActive(0, { force: true }); // 初始默认亮第 1 步

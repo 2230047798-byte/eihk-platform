@@ -54,7 +54,7 @@ export class Viewer {
     this.spinCfg = opts.spin || null;
     this.spinOn = false;
     this._spinAngle = 0;
-    this._lastFrameT = 0;
+    this._spinT0 = 0; // 运转起始挂钟（转角按挂钟算，与帧率无关）
     // 爆炸位移加成 / 爆炸翻面：opts.explodeBoost（米）/ opts.explodeFlip（弧度），
     // key 为零件名或父组名（去 G\d+ 前缀后，如“驱动功率板”）；flip 默认从 f=0 开始，
     // opts.explodeFlipStart 可推迟翻面起始（0~1），避免翻面中途板边撞上后盖。
@@ -237,8 +237,13 @@ export class Viewer {
     on = !!on;
     if (on === this.spinOn) return this.spinOn;
     this.spinOn = on;
-    if (!on) {
+    if (this._spinMarker) this._spinMarker.visible = on; // 运转指示标：转时显示、停时隐藏
+    if (on) {
       this._spinAngle = 0;
+      this._spinT0 = performance.now();
+    } else {
+      this._spinAngle = 0;
+      this._spinT0 = 0;
       this._applyUnitPositions(); // 位置与朝向全部恢复原状
     }
     return this.spinOn;
@@ -743,9 +748,46 @@ export class Viewer {
       if (this.gripValue) this.setGrip(this.gripValue);
     }
 
+    // 运转指示标：法兰盘面上的亮色圆点，跟着法兰一起转（只在运转时显示）
+    this._buildSpinMarker();
+
     // 零件列表回调
     if (this.opts.onParts) this.opts.onParts(this.units.map(u => u.name));
     this._fitStage();
+  }
+
+  // 运转指示标：输出法兰外端面上的亮橙色小圆点，偏心 65% 半径，跟着法兰一起绕电机轴转（30°/s）。
+  // 转子/太阳轮转得快（120°/s）但装配态藏在壳里看不见；法兰是装配/爆炸都露在外面的输出面，
+  // 偏心圆点绕轴转最直观——点一下运转，圆点立刻开始绕圈，停下即消失，不动模型本身、不参与点选。
+  _buildSpinMarker() {
+    if (!this.spinCfg || this._spinMarker) return;
+    const flange = this.units.find(u => u.spinRole === 'carrier' && /输出安装法兰/.test(u.name))
+      || this.units.find(u => u.spinRole === 'carrier' && /法兰/.test(u.name));
+    if (!flange || !flange.obj) return;
+    flange.obj.updateWorldMatrix(true, false);
+    const box = new THREE.Box3().setFromObject(flange.obj);
+    if (!box || box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const radius = Math.max(size.y, size.z) / 2; // 法兰面在 Y-Z 平面
+    if (!radius || radius <= 0) return;
+    // 外端面：离整机中心更远的那一面（输出侧）
+    const sceneBox = new THREE.Box3().setFromObject(this.modelRoot);
+    const sceneCenter = sceneBox.isEmpty() ? center : sceneBox.getCenter(new THREE.Vector3());
+    const faceX = (box.max.x - sceneCenter.x) >= (sceneCenter.x - box.min.x) ? box.max.x : box.min.x;
+    const worldPos = new THREE.Vector3(faceX + (faceX >= sceneCenter.x ? 0.0012 : -0.0012), center.y + radius * 0.65, center.z);
+    const localPos = flange.obj.worldToLocal(worldPos);
+    const marker = new THREE.Mesh(
+      new THREE.SphereGeometry(Math.max(0.0035, radius * 0.09), 20, 14),
+      new THREE.MeshStandardMaterial({ color: 0xff5a1f, emissive: 0xff3d00, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.1 })
+    );
+    marker.position.copy(localPos);
+    marker.raycast = () => {}; // 不参与零件点选
+    marker.visible = false;
+    marker.name = '__spinMarker';
+    flange.obj.add(marker);
+    this._spinMarker = marker;
+    this._spinMarkerUnit = flange;
   }
 
   _collectUnits(scene) {
@@ -1093,22 +1135,17 @@ export class Viewer {
     if (this.disposed) return;
     requestAnimationFrame(() => this._loop());
     this.controls.update();
-    // 电机运转：按帧推进转角（dt 上限 0.05s，切后台回来不跳变）；转子/太阳轮 ω，
-    // 行星架/法兰 ω/4，行星轮公转 ω/4、自转 -ω/2（见 _applyUnitQuat / _applyPlanetPos）。
+    // 电机运转：转角按挂钟时间算（_spinT0 起算），与帧率无关。
+    // 之前按帧累加 dt 且 dt 上限 0.05s：帧率一低（如 headless/切后台后节流）转速就按比例变慢，
+    // 甚至 2.5 秒内一帧不跑、角度完全不动——这就是线上“点了运转却看不见转”的根因。
+    // 挂钟算法下转角永远是“该转到的角度”，帧率只影响画面流畅度，不影响转速。
     if (this.spinOn && this.spinCfg) {
-      const now = performance.now();
-      const dt = this._lastFrameT ? Math.min((now - this._lastFrameT) / 1000, 0.05) : 0;
-      this._lastFrameT = now;
-      if (dt > 0) {
-        this._spinAngle += (this.spinCfg.speed || 2.094) * dt;
-        for (const u of this.units) {
-          if (!u.spinRole) continue;
-          this._applyUnitQuat(u);
-          if (u.spinRole === 'planet') this._applyPlanetPos(u);
-        }
+      this._spinAngle = ((performance.now() - (this._spinT0 || performance.now())) / 1000) * (this.spinCfg.speed || 2.094);
+      for (const u of this.units) {
+        if (!u.spinRole) continue;
+        this._applyUnitQuat(u);
+        if (u.spinRole === 'planet') this._applyPlanetPos(u);
       }
-    } else {
-      this._lastFrameT = 0;
     }
     // 电路模式：走线发光流动——给 glowTraces 里的 mesh 做 emissiveIntensity 脉冲，
     // 每条走线相位不同，形成“亮度波”沿走线方向流动的近似效果（不要求逐点动画）。

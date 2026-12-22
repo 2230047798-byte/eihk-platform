@@ -3,7 +3,12 @@ name: 抓取科技新闻（每小时）
 on:
   schedule:
     - cron: '7 * * * *'
-  workflow_dispatch:
+  workflow_dispatch: # 允许在 Actions 页手动点 Run workflow 立即跑一次
+    inputs:
+      backfill:
+        description: '回填旧文章（全文+大图+补译）'
+        type: boolean
+        default: false
 jobs:
   fetch-news:
     runs-on: ubuntu-latest
@@ -21,3 +26,4 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKFILL: ${{ inputs.backfill && '1' || '' }}

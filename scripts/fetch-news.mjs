@@ -65,6 +65,15 @@ const unescapeHtml = (s) => String(s || '')
   .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch { return ''; } })
   .replace(/&#(\d+);/g, (_, d) => { try { return String.fromCodePoint(parseInt(d, 10)); } catch { return ''; } });
 const stripHtml = (s) => unescapeHtml(String(s || '').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+// RSS description 里的 <p> 段落：按段抽出来、用 \n\n 连接，保留原文分段。
+// （之前直接 stripHtml 会把全部空白压成一个空格，IT之家全文存成一长串、前端没法分段。）
+const parasFromHtml = (html) => {
+  const scope = String(html || '').replace(/<br\s*\/?>/gi, '\n\n');
+  const paras = [...scope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+    .map((m) => stripHtml(m[1]))
+    .filter((t) => t.length > 0);
+  return paras.length ? paras.join('\n\n').slice(0, 20000) : null;
+};
 // 抓文章页（零新增依赖，纯 fetch；15 秒超时，失败抛错由调用方接住降级）
 const fetchText = async (url, timeoutMs = 15000) => {
   const res = await fetch(url, {
@@ -259,8 +268,9 @@ for (const feed of FEEDS) {
       // 全文 + 配图
       let content = null, contentLang = null, imageUrl = pickImage(item);
       if (feed.fullTextInRss) {
-        // IT之家：RSS description 本身就是全文（含图，图已是原图尺寸，如 1440×810）
-        content = stripHtml(item.content || item.contentEncoded || '').slice(0, 20000) || null;
+        // IT之家：RSS description 本身就是全文（含图，图已是原图尺寸，如 1440×810）；
+        // 按 <p> 抽段落保留分段，抽不到段落时才退回整串 stripHtml
+        content = parasFromHtml(item.content || item.contentEncoded || '') || stripHtml(item.content || item.contentEncoded || '').slice(0, 20000) || null;
         contentLang = content ? 'zh' : null;
       } else {
         // 其余源：抓文章页，一次请求同时拿 og:image 原图 + 正文

@@ -281,7 +281,8 @@ p { margin: 0 0 .8em; }
 .grasp-row, .grip-row { display: flex; align-items: center; gap: 8px; color: #C7D2CE; font-size: 13px; padding: 0 12px 12px; background: var(--stage-2); }
 .grasp-row input[type="range"], .grip-row input[type="range"] { flex: 1; accent-color: var(--accent); }
 .parts-panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 12px; padding: 14px 16px; }
-.parts-panel h3 { font-size: 15.5px; margin-bottom: 8px; }
+.parts-panel h3 { font-size: 15.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.parts-panel h3 .btn { margin-left: auto; }
 .parts-list { display: flex; flex-wrap: wrap; gap: 7px; max-height: 220px; overflow-y: auto; }
 .part-chip { background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 13.5px; }
 .part-chip:hover { border-color: var(--accent); }
@@ -549,6 +550,19 @@ html.welcome-first #welcome { display: flex; }
 .fx-switch { display: flex; gap: 6px; }
 .fx-switch button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 14px; }
 .fx-switch button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--green); font-weight: 700; }
+/* 高亮颜色块：点选，当前选中打勾 */
+.hl-swatches { display: flex; gap: 10px; }
+.hl-swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(11, 27, 43, .18); padding: 0; cursor: pointer; color: #fff; font-size: 16px; font-weight: 700; line-height: 1; }
+.hl-swatch.on { border-color: var(--ink); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+.hl-swatch.on::after { content: '✓'; }
+/* 正文字号：给根元素加 class，全站缩放 */
+html.fs-large body { zoom: 1.125; }
+html.fs-xl body { zoom: 1.25; }
+/* 新闻筛选栏 */
+.news-filters { margin-top: 14px; display: grid; gap: 10px; }
+.filter-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.filter-label { font-size: 14px; font-weight: 700; color: var(--ink-soft); padding-top: 8px; flex: none; }
+.filter-row .chip-row { margin-top: 0; }
 
 /* ---------------- 降级：精简动效 / 系统减弱动效 ---------------- */
 @media (prefers-reduced-motion: reduce) {

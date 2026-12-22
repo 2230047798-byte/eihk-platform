@@ -24,6 +24,12 @@ const saveStore = (skipCloud) => {
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
   if (!skipCloud) cloud.syncSoon();
 };
+// 正文字号：给根元素加 class，全站生效（CSS 里用 zoom 缩放整页）
+const applyFontSize = () => {
+  const fs = store.fontSize || 'std';
+  document.documentElement.classList.toggle('fs-large', fs === 'large');
+  document.documentElement.classList.toggle('fs-xl', fs === 'xl');
+};
 // 供 cloud.js 读写本机 store（用 getter，store 被整体替换时也不失效）
 Object.defineProperty(window, '__store', { get: () => store, configurable: true });
 window.__saveStore = (skipCloud) => saveStore(skipCloud);
@@ -41,14 +47,14 @@ const I18N = {
     enterModule: '进入模块 →', noQuiz: '本课暂无练习题。', qNum: '第 {n} 题', explain: '解析：', quizSubmit: '提交判分', quizRetry: '重新作答',
     quizScore: '答对 {score} / {total} 题。', quizScoreAll: '全部答对，本节已掌握。', quizScoreRetry: '可以修改答案后再次提交，或点“重新作答”。',
     bestScore: '最佳成绩：{score} / {total} 题', videoHint: '点播播放 · 章节可跳转 · 视频较大时请耐心等待加载',
-    heroL1: '了解具身智能，', heroL2: '从这里开始', seeRobots: '看看机器人档案', modulesTitle: '五大模块 · 并行', todayQuiz: '今日一题', goCourses: '去课程库 →',
+    heroL1: '了解具身智能，', heroL2: '从这里开始', seeRobots: '看看机器人档案', modulesTitle: '五大模块', todayQuiz: '今日一题', goCourses: '去课程库 →',
     dailyQuiz: '每天一题 · {from}', dailyQuizFrom: '出自「{from}」课后练习 · 每天换一题',
     teardownTitle: '拆解课程', jointModuleTitle: '关节模组',
     jointModuleDesc: '行星、谐波、RV 三种减速器：课程拆解加统一对比，速比、齿数、输出方向一次看懂。',
     hostLowerTitle: '上位机与下位机',
     hostLowerDesc: '一个想，一个动：上位机做感知、决策与规划，下位机做电机驱动与实时控制，中间靠通信连成一条线。',
     otherTeardownTitle: '其他拆解课程', publicNote: '本站说明：',
-    coursesSub: '五大模块并行：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案、AI 大模型和术语词典帮你把行业拼完整。',
+    coursesSub: '五大模块：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案、AI 大模型和术语词典帮你把行业拼完整。',
     teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集',
     dcArticleTitle: '数据采集方法总览', dcArticleDesc: '有本体采集与无本体采集，五种方法、一张总表、常见误区。',
     dcVideoTitle: '数据采集解说视频', dcVideoDesc: '机器人是怎么学会干活的 · 9 章 · 05:09',
@@ -102,8 +108,8 @@ const I18N = {
     dcCapExo: '外骨骼采集', dcCapUmi: 'UMI 手持采集', dcCapEgo: 'Ego 第一人称采集',
     dcVideoSub: '数据采集解说视频 · 普通话男声 · 9 章 · 05:09', dcQuizSub: '3 道题 · 选出答案再查看解析',
     watchVideo: '看解说视频 →', doQuiz: '做课后练习 →', readArticle: '读文章 →', howRobotsLearn: '机器人是怎么学会干活的',
-    robotsSub: '{h} 款人形机器人 + {a} 款机械臂，按公司分组。卡片只显示图片、名字和公司，详情点进去看。',
-    robotSearchPh: '搜机器人名字或公司…', robotSearchAria: '搜索机器人', typeLabel: '类型', humanoid: '人形机器人', arm: '机械臂',
+    robotsSub: '{h} 款人形机器人 + {a} 款机械臂 + {p} 款机器人部件，按公司分组。卡片只显示图片、名字和公司，详情点进去看。',
+    robotSearchPh: '搜机器人名字或公司…', robotSearchAria: '搜索机器人', typeLabel: '类型', humanoid: '人形机器人', arm: '机械臂', parts: '机器人部件',
     allCompanies: '全部公司', countModels: '共 {n} 款', noRobots: '没有符合条件的机器人，请换个关键词或分组试试。',
     spec_height: '身高', spec_weight: '重量', spec_dof: '自由度', spec_compute: '算力', spec_payload: '负载', spec_price: '售价',
     spec_release: '发布时间', spec_runtime: '续航', spec_sensors: '传感器', spec_speed: '速度', spec_use: '用途', spec_model_alias: '别名', spec_company_en: '英文名',
@@ -131,12 +137,18 @@ const I18N = {
     fxTitle: '动效与动画', fxLabel: '界面动效',
     fxDesc: '完整动效包含首页粒子、入场动画与欢迎动画；精简动效会关掉它们，手机更省电、不发烫。',
     fxFull: '完整动效', fxReduced: '精简动效', fxSwitched: '动效设置已保存，下次打开首页生效。',
+    hlTitle: '选中高亮', hlLabel: '高亮颜色', hlDesc: '在三维课堂里点选零件时的高亮颜色；换色后进课程点一个零件就能看到。', hlSwitched: '高亮颜色已保存，进三维课堂点一个零件就能看到。',
+    fontTitle: '正文字号', fontLabel: '正文字号', fontDesc: '全站正文大小，改完立即生效。', fontStd: '标准', fontLarge: '大', fontXl: '特大', fontSwitched: '正文字号已调整。',
+    rotateTitle: '三维课堂', rotateLabel: '自动旋转默认开启', rotateDesc: '打开三维课堂时，自动旋转是默认开着还是关着。', rotateSwitched: '自动旋转设置已保存。',
+    autoNextTitle: '学完后', autoNextLabel: '标记已学完后自动进入下一课', autoNextDesc: '开启后，点“标记已学完”会自动跳到下一课。', autoNextSwitched: '自动进入下一课设置已保存。',
+    switchOn: '开', switchOff: '关', showAllParts: '显示全部',
+    filterSource: '按来源', filterCat: '按主题', filterAll: '全部', filterNone: '没有符合筛选的新闻，换个筛选试试。', newsFiltered: '已按筛选显示，共 {n} 条。',
     localData: '学习数据（本机）', exportLabel: '导出学习数据', exportDesc: '把本机保存的进度、收藏与测验成绩导出为 JSON 文件。', exportJson: '导出 JSON',
     clearLabel: '清除学习记录', clearDesc: '删除本机保存的全部进度、收藏与测验成绩，不可恢复。', clearBtn: '清除',
     about: '关于本站',
     about1: '具身智能人形机器人知识平台 · 已上线：账号登录与邮箱验证、学习进度与收藏云端同步、评论同步、科技新闻每小时自动更新。前端在 Cloudflare Pages，账号与数据在 Supabase。',
     about2: '部署说明：两门超大视频已压缩到 Pages 限制内，直接由 Pages 提供，无需对象存储。',
-    about3: '已知缺口：约 22 款机器人档案暂缺（现有 30 款人形机器人 + 10 款机械臂）、机器人多图画廊暂缺、13 张 AI 模型官方图标已补（剩下 11 张：10 个研究型模型 + Llama，仍用字母标识）、8 门课的 6 步原理专属配图暂缺（现用爆炸图）、夹爪 v3 专属文案待同步。',
+    about3: '已知缺口：5 款机器人部件档案待补（钛虎 PG、绿的 KGU-20、科峰 KR090-25、卧龙无框电机、速腾 MX，白底真图暂缺；乐聚夸父 3.0 已按要求删除）、机器人多图画廊暂缺、13 张 AI 模型官方图标已补（剩下 11 张：10 个研究型模型 + Llama，仍用字母标识）、8 门课的 6 步原理专属配图暂缺（现用爆炸图）、夹爪 v3 专属文案待同步。',
     langSwitched: '已切换界面语言，内容保持中文。', exported: '已导出学习数据 JSON。', confirmClear: '确定清除本机全部学习记录吗？', cleared: '已清除本机学习记录。',
     accountOfflineSub: '账号系统在接通 Supabase 后开放。', loginNotOpen: '暂未开放登录',
     accountOffline1: '本站还没有填入 Supabase 配置（js/cloud-config.js），所以现在还不能注册或登录。这里不做假登录界面，也不编造账号。',
@@ -171,14 +183,14 @@ const I18N = {
     enterModule: 'Enter module →', noQuiz: 'No practice questions for this lesson yet.', qNum: 'Question {n}', explain: 'Explanation: ', quizSubmit: 'Check answers', quizRetry: 'Try again',
     quizScore: 'You got {score} of {total} right. ', quizScoreAll: 'All correct — you have mastered this lesson.', quizScoreRetry: 'You can change your answers and submit again, or start over.',
     bestScore: 'Best score: {score} / {total}', videoHint: 'Tap to play · Jump between chapters · Large videos may take a moment to load',
-    heroL1: 'Understand Embodied Intelligence,', heroL2: 'Start Here.', seeRobots: 'Browse robot profiles', modulesTitle: 'Five modules, side by side', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
+    heroL1: 'Understand Embodied Intelligence,', heroL2: 'Start Here.', seeRobots: 'Browse robot profiles', modulesTitle: 'Five modules', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
     dailyQuiz: 'Daily question · {from}', dailyQuizFrom: 'From the “{from}” practice set · A new question every day',
     teardownTitle: 'Teardown courses', jointModuleTitle: 'Joint Module',
     jointModuleDesc: 'Planetary, harmonic and RV reducers: teardown courses plus a unified comparison — ratios, tooth counts and output direction, all in one place.',
     hostLowerTitle: 'Host & Lower Computers',
     hostLowerDesc: 'One thinks, one moves: the host computer handles perception, decisions and planning, the lower computer drives motors and real-time control — linked by communication.',
     otherTeardownTitle: 'More Teardowns', publicNote: 'About this site: ',
-    coursesSub: 'Five modules in parallel: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles, AI models and the glossary complete the picture.',
+    coursesSub: 'Five modules: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles, AI models and the glossary complete the picture.',
     teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection',
     dcArticleTitle: 'Data collection methods at a glance', dcArticleDesc: 'Embodied and non-embodied collection: five methods, one comparison table, common pitfalls.',
     dcVideoTitle: 'Data collection, explained on video', dcVideoDesc: 'How robots learn to work · 9 chapters · 05:09',
@@ -232,8 +244,8 @@ const I18N = {
     dcCapExo: 'Exoskeleton capture', dcCapUmi: 'UMI handheld capture', dcCapEgo: 'Ego first-person capture',
     dcVideoSub: 'Data collection video · Mandarin narration · 9 chapters · 05:09', dcQuizSub: '3 questions · Pick an answer to see the explanation',
     watchVideo: 'Watch the video →', doQuiz: 'Try the practice →', readArticle: 'Read the article →', howRobotsLearn: 'How robots learn to work',
-    robotsSub: '{h} humanoid robots + {a} robotic arms, grouped by company. Cards show the image, name and company — tap for details.',
-    robotSearchPh: 'Search robot or company…', robotSearchAria: 'Search robots', typeLabel: 'Type', humanoid: 'Humanoid robots', arm: 'Robotic arms',
+    robotsSub: '{h} humanoid robots + {a} robotic arms + {p} robot parts, grouped by company. Cards show the image, name and company — tap for details.',
+    robotSearchPh: 'Search robot or company…', robotSearchAria: 'Search robots', typeLabel: 'Type', humanoid: 'Humanoid robots', arm: 'Robotic arms', parts: 'Robot parts',
     allCompanies: 'All companies', countModels: '{n} models', noRobots: 'No matching robots — try a different keyword or group.',
     spec_height: 'Height', spec_weight: 'Weight', spec_dof: 'DOF', spec_compute: 'Compute', spec_payload: 'Payload', spec_price: 'Price',
     spec_release: 'Released', spec_runtime: 'Battery life', spec_sensors: 'Sensors', spec_speed: 'Speed', spec_use: 'Use', spec_model_alias: 'Also known as', spec_company_en: 'English name',
@@ -261,12 +273,18 @@ const I18N = {
     fxTitle: 'Motion & animation', fxLabel: 'Interface motion',
     fxDesc: 'Full motion includes hero particles, entrance animations and the welcome animation. Reduced motion turns them off to save battery and keep phones cool.',
     fxFull: 'Full motion', fxReduced: 'Reduced motion', fxSwitched: 'Motion setting saved — it takes effect the next time you open the home page.',
+    hlTitle: 'Selection highlight', hlLabel: 'Highlight color', hlDesc: 'Color used to highlight a selected part in the 3D classroom. Change it, then select a part in a course to see it.', hlSwitched: 'Highlight color saved — select a part in the 3D classroom to see it.',
+    fontTitle: 'Text size', fontLabel: 'Text size', fontDesc: 'Text size across the whole site. Applies immediately.', fontStd: 'Standard', fontLarge: 'Large', fontXl: 'Extra large', fontSwitched: 'Text size changed.',
+    rotateTitle: '3D classroom', rotateLabel: 'Auto-rotate on by default', rotateDesc: 'Whether the 3D classroom starts auto-rotating when you open it.', rotateSwitched: 'Auto-rotate setting saved.',
+    autoNextTitle: 'After finishing', autoNextLabel: 'Go to the next lesson after marking one done', autoNextDesc: 'When on, tapping “Mark as done” jumps straight to the next lesson.', autoNextSwitched: 'Auto-advance setting saved.',
+    switchOn: 'On', switchOff: 'Off', showAllParts: 'Show all',
+    filterSource: 'By source', filterCat: 'By topic', filterAll: 'All', filterNone: 'No news matches these filters — try a different one.', newsFiltered: 'Filtered view, {n} stories.',
     localData: 'Learning data (this device)', exportLabel: 'Export learning data', exportDesc: 'Save the progress, favorites and quiz scores stored in this browser as a JSON file.', exportJson: 'Export JSON',
     clearLabel: 'Clear learning history', clearDesc: 'Delete all progress, favorites and quiz scores saved in this browser. This cannot be undone.', clearBtn: 'Clear',
     about: 'About this site',
     about1: 'Embodied Intelligence Humanoid Robot Knowledge Platform · Live: accounts with email verification, cloud sync for progress and favorites, comment sync, and hourly news updates. Frontend on Cloudflare Pages, accounts and data on Supabase.',
     about2: 'Deployment: the two oversized lesson videos were compressed to fit Pages and stream directly, so no object storage is needed.',
-    about3: 'Known gaps: about 22 robot profiles still missing (30 humanoids + 10 arms on hand), multi-image robot galleries missing, 13 AI model icons added (11 left — 10 research models + Llama — still use letter marks), dedicated step illustrations missing for 8 courses (exploded views used instead), and gripper v3 copy still to sync.',
+    about3: 'Known gaps: 5 robot-part profiles still pending (Ti5 PG, Leaderdrive KGU-20, Kofon KR090-25, Wolong frameless motor, RoboSense MX — no suitable white-background product photo yet; Leju Kuavo 3.0 removed as requested), multi-image robot galleries missing, 13 AI model icons added (11 left — 10 research models + Llama — still use letter marks), dedicated step illustrations missing for 8 courses (exploded views used instead), and gripper v3 copy still to sync.',
     langSwitched: 'Language switched. Content stays in Chinese.', exported: 'Learning data exported as JSON.', confirmClear: 'Clear all learning history saved in this browser?', cleared: 'Learning history cleared.',
     accountOfflineSub: 'Accounts open once Supabase is connected.', loginNotOpen: 'Sign-in is not open yet',
     accountOffline1: 'No Supabase configuration has been added yet (js/cloud-config.js), so sign-up and sign-in are not available. There is no fake login screen here, and no accounts are made up.',
@@ -326,7 +344,9 @@ const AI_KIND_EN = {
   '具身智能 · 方向': 'Embodied intelligence',
 };
 const aiKindLabel = (a) => isEn() ? (AI_KIND_EN[a.kind] || a.kind) : a.kind;
-const NEWS_CAT_EN = { 'AI 大模型': 'AI models', '具身智能': 'Embodied intelligence', '前沿科技': 'Frontier tech' };
+const NEWS_CAT_EN = { 'AI 大模型': 'AI models', '具身智能': 'Embodied intelligence', '前沿科技': 'Frontier tech', '科技新闻': 'Tech news' };
+// 本地快照的“前沿科技”和云端的“科技新闻”是同一个兜底类：筛选时归一
+const newsCatKey = (n) => { const c = n.category || '科技新闻'; return c === '前沿科技' ? '科技新闻' : c; };
 const newsCatLabel = (n) => isEn() ? (NEWS_CAT_EN[n.category] || n.category || '') : (n.category || '');
 const ARTICLE_TAG_EN = { '世界模型': 'World models', '数据': 'Data', '仿真': 'Simulation', '触觉': 'Touch', '端侧部署': 'On-device deployment', '量产': 'Mass production', '安全': 'Safety' };
 const articleTagLabel = (a) => isEn() ? (ARTICLE_TAG_EN[a.tag] || a.tag) : a.tag;
@@ -380,7 +400,7 @@ function route() {
   else if (seg[0] === 'ai') view = viewAi;
   else if (seg[0] === 'article' && seg[1]) view = () => viewArticle(seg[1]);
   else if (seg[0] === 'news' && seg[1]) view = () => viewNewsDetail(seg[1]);
-  else if (seg[0] === 'news') view = viewNews;
+  else if (seg[0] === 'news') view = () => viewNews(params);
   else if (seg[0] === 'learning') view = viewLearning;
   else if (seg[0] === 'settings') view = viewSettings;
   else if (seg[0] === 'account') view = viewAccount;
@@ -659,7 +679,11 @@ function viewCourse(id, tab) {
   </div>`;
   $('#mark-done').addEventListener('click', (e) => {
     if (store.done[c.id]) { unmarkDone(c.id); e.target.textContent = t('markDone'); }
-    else { markDone(c.id); e.target.textContent = t('doneUndo'); }
+    else {
+      markDone(c.id); e.target.textContent = t('doneUndo');
+      // 设置里开了“自动进入下一课”：标完即跳下一课
+      if (store.autoNext === true && next) location.hash = '#/course/' + next.id;
+    }
   });
   $('#fav-course').addEventListener('click', (e) => {
     toggleFav('course:' + c.id);
@@ -672,6 +696,31 @@ function viewCourse(id, tab) {
     $$('.tab', app).forEach(x => x.classList.toggle('active', x === b));
   }));
   viewCourseTab(c, tab);
+}
+/* 零件清单点选隔离：点芯片只显示该零件并高亮，再点同一芯片恢复全部。
+   3D 视图内直接点零件、分组芯片、“按图找零件”保持只高亮、不隔离。 */
+function bindPartIsolation(listEl, viewer, showAllBtn) {
+  let isolated = null;
+  const clear = () => {
+    isolated = null;
+    viewer.showAllUnits();
+    viewer.selectUnit(null);
+    $$('.part-chip', listEl).forEach(x => x.classList.remove('sel'));
+    if (showAllBtn) showAllBtn.hidden = true;
+  };
+  $$('.part-chip', listEl).forEach(ch => ch.addEventListener('click', () => {
+    const u = viewer.units.find(u => u.name === ch.dataset.part);
+    if (!u) return;
+    if (isolated === u) { clear(); return; }
+    isolated = u;
+    $$('.part-chip', listEl).forEach(x => x.classList.remove('sel'));
+    ch.classList.add('sel');
+    viewer.isolateUnit(u);
+    viewer.selectUnit(u);
+    if (showAllBtn) showAllBtn.hidden = false;
+  }));
+  if (showAllBtn) showAllBtn.addEventListener('click', clear);
+  return { clear };
 }
 function viewCourseTab(c, tab) {
   const body = $('#tab-body');
@@ -699,7 +748,7 @@ function viewCourseTab(c, tab) {
       ${c.grasp ? `<div class="grasp-row"><span>${t('grasp')}</span><input type="range" id="vc-grasp" min="0" max="100" value="0"><span id="vc-grasp-val">${t('graspOpen')}</span></div>` : ''}
       ${c.grip ? `<div class="grip-row"><span>${t('gripLabel')}</span><input type="range" id="vc-grip" min="0" max="100" value="0"><span id="vc-grip-val">${t('gripOpen')}</span></div>` : ''}
     </div>
-    <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span></h3>
+    <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span><button type="button" class="btn ghost small" id="show-all-parts" hidden>${t('showAllParts')}</button></h3>
       <div class="parts-list" id="parts-list"><p class="search-meta">${t('partsHint')}</p></div>
     </div>
     <h3 style="margin-top:22px">${t('groupsTitle')}</h3>
@@ -707,25 +756,28 @@ function viewCourseTab(c, tab) {
     ${c.exploded ? `<img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} ${t('explodedAlt')}" loading="lazy">` : ''}
     ${c.refImage ? `<figure class="ref-figure"><img class="ref-img" src="${esc(c.refImage)}" alt="灵巧手外形参考"><figcaption>${esc(c.refCaption || '')}</figcaption></figure>` : ''}`;
     const box = $('#viewer-box');
+    let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer(box, {
       grasp: !!c.grasp,
       grip: !!c.grip,
+      hlColor: store.hlColor || '#1A5C46',
       onPart: (name) => { const el = $('#viewer-part'); if (el) el.textContent = name ? t('selected') + name : ''; },
       onParts: (names) => {
         const list = $('#parts-list'); if (!list) return;
         $('#parts-count').textContent = tf('partsCount', { n: names.length });
         list.innerHTML = names.map(n => `<button type="button" class="part-chip" data-part="${esc(n)}">${esc(n)}</button>`).join('');
-        $$('.part-chip', list).forEach(ch => ch.addEventListener('click', () => {
-          $$('.part-chip', list).forEach(x => x.classList.remove('sel'));
-          ch.classList.add('sel');
-          const u = viewer.units.find(u => u.name === ch.dataset.part);
-          if (u) viewer.selectUnit(u);
-        }));
+        partIsolation = bindPartIsolation(list, viewer, $('#show-all-parts'));
       },
     });
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
     viewer.load(c.model).catch(() => {});
+    // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
+    if (store.autoRotate === true) {
+      viewer.setAutoRotate(true);
+      const rb = $('#vc-rotate');
+      if (rb) { rb.classList.add('on'); rb.textContent = t('stopRotate'); }
+    }
     const range = $('#vc-explode-range');
     const applyExplode = (v) => {
       viewer.setExplode(v / 100);
@@ -744,7 +796,7 @@ function viewCourseTab(c, tab) {
       e.target.classList.toggle('on', on);
       e.target.textContent = on ? t('stopRotate') : t('autoRotate');
     });
-    $('#vc-reset').addEventListener('click', () => { viewer.resetView(); range.value = 0; applyExplode(0); });
+    $('#vc-reset').addEventListener('click', () => { viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
     const grasp = $('#vc-grasp');
     if (grasp) grasp.addEventListener('input', () => {
       const v = Number(grasp.value);
@@ -889,29 +941,32 @@ function viewReducers(type) {
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
     </div>
-    <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span></h3><div class="parts-list" id="parts-list"></div></div>`;
+    <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span><button type="button" class="btn ghost small" id="show-all-parts" hidden>${t('showAllParts')}</button></h3><div class="parts-list" id="parts-list"></div></div>`;
+    let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer($('#viewer-box'), {
+      hlColor: store.hlColor || '#1A5C46',
       onPart: (name) => { const el = $('#viewer-part'); if (el) el.textContent = name ? t('selected') + name : ''; },
       onParts: (names) => {
         $('#parts-count').textContent = tf('partsCount', { n: names.length });
         $('#parts-list').innerHTML = names.map(n => `<button type="button" class="part-chip" data-part="${esc(n)}">${esc(n)}</button>`).join('');
-        $$('.part-chip', $('#parts-list')).forEach(ch => ch.addEventListener('click', () => {
-          $$('.part-chip', $('#parts-list')).forEach(x => x.classList.remove('sel'));
-          ch.classList.add('sel');
-          const u = viewer.units.find(u => u.name === ch.dataset.part);
-          if (u) viewer.selectUnit(u);
-        }));
+        partIsolation = bindPartIsolation($('#parts-list'), viewer, $('#show-all-parts'));
       },
     });
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
     viewer.load(cur.model).catch(() => {});
+    // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
+    if (store.autoRotate === true) {
+      viewer.setAutoRotate(true);
+      const rb = $('#vc-rotate');
+      if (rb) rb.classList.add('on');
+    }
     const range = $('#vc-explode-range');
     const applyExplode = (v) => { viewer.setExplode(v / 100); $('#vc-explode-val').textContent = v + '%'; $('#vc-explode').textContent = v > 0 ? t('restore') : t('explode'); };
     range.addEventListener('input', () => applyExplode(Number(range.value)));
     $('#vc-explode').addEventListener('click', () => { const v = Number(range.value) > 0 ? 0 : 100; range.value = v; applyExplode(v); });
     $('#vc-rotate').addEventListener('click', (e) => { const on = !viewer.controls.autoRotate; viewer.setAutoRotate(on); e.target.classList.toggle('on', on); });
-    $('#vc-reset').addEventListener('click', () => { viewer.resetView(); range.value = 0; applyExplode(0); });
+    $('#vc-reset').addEventListener('click', () => { viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
   } else {
     body.innerHTML = `<div class="rv-placeholder"><div class="big">⚙️</div>
       <h3 style="color:#fff">${t('rvWorking')}</h3>
@@ -992,22 +1047,27 @@ function robotCard(r) {
   </a>`;
 }
 function viewRobots() {
-  const companies = [...new Set(D.robots.map(r => r.companyShort).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh'));
+  const parts = D.parts || [];
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('robots')}</div>
-      <h1>${t('robots')}</h1><p class="sub">${tf('robotsSub', { h: D.robots.length, a: D.arms.length })}</p></div>
+      <h1>${t('robots')}</h1><p class="sub">${tf('robotsSub', { h: D.robots.length, a: D.arms.length, p: parts.length })}</p></div>
     <div class="filter-bar">
       <input type="search" id="robot-q" placeholder="${t('robotSearchPh')}" aria-label="${t('robotSearchAria')}">
-      <select id="robot-kind" aria-label="${t('typeLabel')}"><option value="humanoid">${t('humanoid')}</option><option value="arm">${t('arm')}</option></select>
+      <select id="robot-kind" aria-label="${t('typeLabel')}"><option value="humanoid">${t('humanoid')}</option><option value="arm">${t('arm')}</option><option value="parts">${t('parts')}</option></select>
     </div>
-    <div class="chip-row" id="company-chips"><button type="button" class="chip on" data-co="">${t('allCompanies')}</button>${companies.map(c => `<button type="button" class="chip" data-co="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="chip-row" id="company-chips"></div>
     <div id="robot-results"></div>
   </div>`;
+  let co = '';
   const render = () => {
     const q = ($('#robot-q').value || '').trim().toLowerCase();
     const kind = $('#robot-kind').value;
-    const co = $('.chip.on', $('#company-chips')).dataset.co;
-    const list = (kind === 'arm' ? D.arms : D.robots).filter(r =>
+    const pool = kind === 'arm' ? D.arms : kind === 'parts' ? parts : D.robots;
+    const companies = [...new Set(pool.map(r => r.companyShort).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh'));
+    if (!companies.includes(co)) co = '';
+    $('#company-chips').innerHTML = `<button type="button" class="chip${co === '' ? ' on' : ''}" data-co="">${t('allCompanies')}</button>${companies.map(c => `<button type="button" class="chip${co === c ? ' on' : ''}" data-co="${esc(c)}">${esc(c)}</button>`).join('')}`;
+    $$('#company-chips .chip').forEach(ch => ch.addEventListener('click', () => { co = ch.dataset.co; render(); }));
+    const list = pool.filter(r =>
       (!co || r.companyShort === co) &&
       (!q || (r.name + r.company + (r.companyShort || '')).toLowerCase().includes(q)));
     $('#robot-results').innerHTML = list.length
@@ -1016,20 +1076,18 @@ function viewRobots() {
   };
   $('#robot-q').addEventListener('input', render);
   $('#robot-kind').addEventListener('change', render);
-  $$('#company-chips .chip').forEach(ch => ch.addEventListener('click', () => {
-    $$('#company-chips .chip').forEach(x => x.classList.remove('on'));
-    ch.classList.add('on'); render();
-  }));
   render();
 }
 function viewRobot(id) {
-  const r = D.robots.find(x => x.id === id) || D.arms.find(x => x.id === id);
+  const r = D.robots.find(x => x.id === id) || D.arms.find(x => x.id === id) || (D.parts || []).find(x => x.id === id);
   if (!r) return viewNotFound();
   const isArm = D.arms.some(x => x.id === id);
+  const isPart = (D.parts || []).some(x => x.id === id);
   const labels = {};
   for (const k of ['height', 'weight', 'dof', 'compute', 'payload', 'price', 'release', 'runtime', 'sensors', 'speed', 'use', 'model_alias', 'company_en']) labels[k] = t('spec_' + k);
   const rows = Object.entries(r.fields || {}).filter(([, v]) => v).map(([k, v]) => `<tr><th>${labels[k] || k}</th><td>${esc(v)}</td></tr>`).join('');
-  const sameCo = D.robots.filter(x => x.companyShort === r.companyShort && x.id !== r.id);
+  const pool = isArm ? D.arms : isPart ? (D.parts || []) : D.robots;
+  const sameCo = pool.filter(x => x.companyShort === r.companyShort && x.id !== r.id);
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/robots">${t('robots')}</a> / ${esc(r.name)}</div></div>
     <div class="robot-detail">
@@ -1047,7 +1105,7 @@ function viewRobot(id) {
       </div>
     </div>
     ${sameCo.length ? `<section class="section"><h2>${tf('otherModels', { co: esc(r.companyShort) })}</h2><div class="robot-grid">${sameCo.map(robotCard).join('')}</div></section>` : ''}
-    ${isArm ? '' : `<section class="section"><h2>${t('armsSection')}</h2><p class="search-meta">${tf('armsNote', { n: D.arms.length })}<a href="#/robots">${t('goArmsList')}</a></p></section>`}
+    ${isArm || isPart ? '' : `<section class="section"><h2>${t('armsSection')}</h2><p class="search-meta">${tf('armsNote', { n: D.arms.length })}<a href="#/robots">${t('goArmsList')}</a></p></section>`}
   </div>`;
   $('#fav-robot').addEventListener('click', (e) => {
     toggleFav('robot:' + r.id);
@@ -1108,24 +1166,76 @@ function newsItemHtml(n) {
       <div class="n-meta">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</div></div>
     </a>`;
 }
-function viewNews() {
-  const items = D.news;
+// 新闻筛选状态（来源 + 主题，取交集；进 hash，刷新不丢）
+let newsFilter = { src: '', cat: '' };
+let newsAll = [];   // 当前列表全部条目（云端 + 本地快照）
+let newsCloud = []; // 其中云端部分（来源 chips 由此动态生成）
+function renderNewsFilters() {
+  const srcBox = $('#filter-src'), catBox = $('#filter-cat');
+  if (!srcBox || !catBox) return;
+  const srcCounts = {};
+  for (const n of newsAll) if (n.source) srcCounts[n.source] = (srcCounts[n.source] || 0) + 1;
+  const sources = [...new Set(newsCloud.map(n => n.source).filter(Boolean))];
+  srcBox.innerHTML = [`<button type="button" class="chip${!newsFilter.src ? ' on' : ''}" data-src="">${t('filterAll')}</button>`]
+    .concat(sources.map(s => `<button type="button" class="chip${newsFilter.src === s ? ' on' : ''}" data-src="${esc(s)}">${esc(s)} (${srcCounts[s] || 0})</button>`)).join('');
+  const catCounts = {};
+  for (const n of newsAll) { const k = newsCatKey(n); catCounts[k] = (catCounts[k] || 0) + 1; }
+  const cats = ['AI 大模型', '具身智能', '科技新闻'];
+  catBox.innerHTML = [`<button type="button" class="chip${!newsFilter.cat ? ' on' : ''}" data-cat="">${t('filterAll')}</button>`]
+    .concat(cats.map(k => `<button type="button" class="chip${newsFilter.cat === k ? ' on' : ''}" data-cat="${esc(k)}">${esc(newsCatLabel({ category: k }))} (${catCounts[k] || 0})</button>`)).join('');
+  $$('#filter-src .chip').forEach(ch => ch.addEventListener('click', () => {
+    newsFilter.src = ch.dataset.src || '';
+    syncNewsHash(); renderNewsFilters(); renderNewsList();
+  }));
+  $$('#filter-cat .chip').forEach(ch => ch.addEventListener('click', () => {
+    newsFilter.cat = ch.dataset.cat || '';
+    syncNewsHash(); renderNewsFilters(); renderNewsList();
+  }));
+}
+function syncNewsHash() {
+  const q = new URLSearchParams();
+  if (newsFilter.src) q.set('src', newsFilter.src);
+  if (newsFilter.cat) q.set('cat', newsFilter.cat);
+  const s = q.toString();
+  history.replaceState(null, '', '#/news' + (s ? '?' + s : ''));
+}
+function renderNewsList() {
+  const listEl = document.querySelector('.news-list');
+  if (!listEl) return;
+  const items = newsAll.filter(n => (!newsFilter.src || n.source === newsFilter.src) && (!newsFilter.cat || newsCatKey(n) === newsFilter.cat));
+  listEl.innerHTML = items.length ? items.map(newsItemHtml).join('') : `<p class="empty">${t('filterNone')}</p>`;
+  const sub = $('#news-sub');
+  if (sub) {
+    if (newsFilter.src || newsFilter.cat) sub.textContent = tf('newsFiltered', { n: items.length });
+    else if (newsCloud.length) sub.textContent = tf('newsSynced', { n: newsAll.length });
+  }
+}
+function viewNews(params) {
+  newsFilter = { src: (params && params.get('src')) || '', cat: (params && params.get('cat')) || '' };
+  newsAll = D.news;
+  newsCloud = [];
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('news')}</div>
       <h1>${t('news')}</h1><p class="sub" id="news-sub">${tf('newsSub', { date: esc(fmtAt(D.newsGenerated) || D.newsGenerated) })}</p></div>
-    <div class="news-list">${items.map(newsItemHtml).join('')}</div>
+    <div class="news-filters">
+      <div class="filter-row"><span class="filter-label">${t('filterSource')}</span><div class="chip-row" id="filter-src"></div></div>
+      <div class="filter-row"><span class="filter-label">${t('filterCat')}</span><div class="chip-row" id="filter-cat"></div></div>
+    </div>
+    <div class="news-list"></div>
   </div>`;
+  renderNewsFilters();
+  renderNewsList();
   // 已接通时从云端拉最新新闻（云端在前、本地快照去重补后），失败则保留快照
   if (cloud.enabled()) {
     cloud.loadNews().then(fresh => {
-      if (!fresh || !document.querySelector('.news-list') || location.hash !== '#/news') return;
+      if (!fresh || !document.querySelector('.news-list') || location.hash.replace(/^#\/?/, '').split('?')[0] !== 'news') return;
       cloudNews = fresh;
+      newsCloud = fresh;
       const seen = new Set(fresh.map(n => n.id));
       const seenUrl = new Set(fresh.map(n => n.url).filter(Boolean));
-      const merged = fresh.concat(D.news.filter(n => !seen.has(String(n.id)) && !(n.url && seenUrl.has(n.url))));
-      document.querySelector('.news-list').innerHTML = merged.map(newsItemHtml).join('');
-      const sub = $('#news-sub');
-      if (sub) sub.textContent = tf('newsSynced', { n: merged.length });
+      newsAll = fresh.concat(D.news.filter(n => !seen.has(String(n.id)) && !(n.url && seenUrl.has(n.url))));
+      renderNewsFilters();
+      renderNewsList();
     }).catch(() => {});
   }
 }
@@ -1150,7 +1260,34 @@ async function viewNewsDetail(id) {
   const fullZh = n.content_zh || '';
   const fullEn = (n.content_lang === 'en' && n.content) ? n.content : '';
   const full = fullZh || n.content || '';
-  const paras = s => s.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
+  // 分段：先按空行拆（新抓的文章自带 \n\n 段落，直接保留原文分段）；
+  // 无断段的旧数据（IT之家 8 条是整串）按句末标点切句、每 3~4 句合成一段——
+  // 只切分、不改写、不编造、不加小标题。
+  const splitSentences = (text) => {
+    const parts = text.split(/(?<=[。！？；][”’"'）】」』]*)|(?<=[.!?][”’"'）】」』]*)(?=\s+[A-Z0-9\u4e00-\u9fa5“"（(]|$)/).map(s => s.trim()).filter(Boolean);
+    return parts.length >= 2 ? parts : null;
+  };
+  const groupSentences = (text) => {
+    const sents = splitSentences(text);
+    if (!sents) return [text];
+    const out = [];
+    for (let i = 0; i < sents.length; i += 3) {
+      const g = sents.slice(i, i + 3);
+      // 最后只剩一句时并入上一段，别留孤零零的一句
+      if (i + 3 >= sents.length && g.length === 1 && out.length) out[out.length - 1] += g[0];
+      else out.push(g.join(''));
+    }
+    return out;
+  };
+  const paras = s => {
+    const blocks = s.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+    if (blocks.length === 1) {
+      const lines = blocks[0].split(/\n+/).map(x => x.trim()).filter(Boolean);
+      if (lines.length > 1) return lines.map(p => `<p>${esc(p)}</p>`).join('');
+      return groupSentences(blocks[0]).map(p => `<p>${esc(p)}</p>`).join('');
+    }
+    return blocks.map(p => `<p>${esc(p)}</p>`).join('');
+  };
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/news">${t('news')}</a> / ${t('newsDetail')}</div>
       <h1 style="font-size:24px">${esc(n.title)}</h1>
@@ -1171,7 +1308,7 @@ function viewLearning() {
   const doneCount = D.courses.filter(c => store.done[c.id]).length;
   const pct = Math.round(doneCount / total * 100);
   const favCourses = D.courses.filter(c => isFav('course:' + c.id));
-  const favRobots = [...D.robots, ...D.arms].filter(r => isFav('robot:' + r.id));
+  const favRobots = [...D.robots, ...D.arms, ...(D.parts || [])].filter(r => isFav('robot:' + r.id));
   const scoreEntries = Object.entries(store.scores);
   const R = 34, CIRC = 2 * Math.PI * R;
   app.innerHTML = `<div class="page">
@@ -1212,6 +1349,22 @@ function viewSettings() {
       <div class="settings-row"><div><div class="s-label">${t('fxLabel')}</div><div class="s-desc">${t('fxDesc')}</div></div>
         <div class="fx-switch"><button type="button" data-fx="full" class="${store.fx !== 'reduced' ? 'on' : ''}">${t('fxFull')}</button><button type="button" data-fx="reduced" class="${store.fx === 'reduced' ? 'on' : ''}">${t('fxReduced')}</button></div></div>
     </div>
+    <div class="settings-card"><h2>${t('hlTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('hlLabel')}</div><div class="s-desc">${t('hlDesc')}</div></div>
+        <div class="hl-swatches">${['#1A5C46', '#0891B2', '#D97706', '#E11D48', '#6D5DF6'].map(c => `<button type="button" class="hl-swatch${(store.hlColor || '#1A5C46').toUpperCase() === c ? ' on' : ''}" data-hl="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div>
+    </div>
+    <div class="settings-card"><h2>${t('fontTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('fontLabel')}</div><div class="s-desc">${t('fontDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-fontsize="std" class="${(store.fontSize || 'std') === 'std' ? 'on' : ''}">${t('fontStd')}</button><button type="button" data-fontsize="large" class="${store.fontSize === 'large' ? 'on' : ''}">${t('fontLarge')}</button><button type="button" data-fontsize="xl" class="${store.fontSize === 'xl' ? 'on' : ''}">${t('fontXl')}</button></div></div>
+    </div>
+    <div class="settings-card"><h2>${t('rotateTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('rotateLabel')}</div><div class="s-desc">${t('rotateDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-rotate="on" class="${store.autoRotate === true ? 'on' : ''}">${t('switchOn')}</button><button type="button" data-rotate="off" class="${store.autoRotate !== true ? 'on' : ''}">${t('switchOff')}</button></div></div>
+    </div>
+    <div class="settings-card"><h2>${t('autoNextTitle')}</h2>
+      <div class="settings-row"><div><div class="s-label">${t('autoNextLabel')}</div><div class="s-desc">${t('autoNextDesc')}</div></div>
+        <div class="fx-switch"><button type="button" data-autonext="on" class="${store.autoNext === true ? 'on' : ''}">${t('switchOn')}</button><button type="button" data-autonext="off" class="${store.autoNext !== true ? 'on' : ''}">${t('switchOff')}</button></div></div>
+    </div>
     <div class="settings-card"><h2>${t('localData')}</h2>
       <div class="settings-row"><div><div class="s-label">${t('exportLabel')}</div><div class="s-desc">${t('exportDesc')}</div></div><button type="button" class="btn ghost small" id="export-data">${t('exportJson')}</button></div>
       <div class="settings-row"><div><div class="s-label">${t('clearLabel')}</div><div class="s-desc">${t('clearDesc')}</div></div><button type="button" class="btn ghost small" id="clear-data">${t('clearBtn')}</button></div>
@@ -1234,6 +1387,31 @@ function viewSettings() {
     $$('[data-fx]', app).forEach(x => x.classList.toggle('on', x === b));
     $('#settings-status').textContent = t('fxSwitched');
   }));
+  // 高亮颜色：点色块即存，当前选中打勾；三维课堂创建查看器时按它着色
+  $$('[data-hl]', app).forEach(b => b.addEventListener('click', () => {
+    store.hlColor = b.dataset.hl; saveStore();
+    $$('[data-hl]', app).forEach(x => x.classList.toggle('on', x === b));
+    if (currentViewer) currentViewer.setHighlightColor(store.hlColor);
+    $('#settings-status').textContent = t('hlSwitched');
+  }));
+  // 正文字号：给根元素加 class，全站立即缩放
+  $$('[data-fontsize]', app).forEach(b => b.addEventListener('click', () => {
+    store.fontSize = b.dataset.fontsize; saveStore(); applyFontSize();
+    $$('[data-fontsize]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('fontSwitched');
+  }));
+  // 三维课堂自动旋转默认态
+  $$('[data-rotate]', app).forEach(b => b.addEventListener('click', () => {
+    store.autoRotate = b.dataset.rotate === 'on'; saveStore();
+    $$('[data-rotate]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('rotateSwitched');
+  }));
+  // 标记已学完后自动进入下一课
+  $$('[data-autonext]', app).forEach(b => b.addEventListener('click', () => {
+    store.autoNext = b.dataset.autonext === 'on'; saveStore();
+    $$('[data-autonext]', app).forEach(x => x.classList.toggle('on', x === b));
+    $('#settings-status').textContent = t('autoNextSwitched');
+  }));
   $('#export-data').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -1243,7 +1421,8 @@ function viewSettings() {
   });
   $('#clear-data').addEventListener('click', () => {
     if (!confirm(t('confirmClear'))) return;
-    store = { done: {}, fav: {}, scores: {}, lang: store.lang, fx: store.fx };
+    // 只清学习记录（进度/收藏/测验）；界面偏好（语言、动效、高亮色、字号、自动旋转、自动下一课）保留
+    store = { done: {}, fav: {}, scores: {}, lang: store.lang, fx: store.fx, hlColor: store.hlColor || '#1A5C46', fontSize: store.fontSize || 'std', autoRotate: !!store.autoRotate, autoNext: !!store.autoNext };
     saveStore();
     $('#settings-status').textContent = t('cleared');
   });
@@ -1494,7 +1673,7 @@ function viewSearch(q) {
   const results = { courses: [], robots: [], ai: [], articles: [], news: [], glossary: [] };
   if (ql) {
     results.courses = D.courses.filter(c => (c.title + c.intro + c.en + c.category).toLowerCase().includes(ql));
-    results.robots = [...D.robots, ...D.arms].filter(r => (r.name + r.company + (r.companyShort || '')).toLowerCase().includes(ql));
+    results.robots = [...D.robots, ...D.arms, ...(D.parts || [])].filter(r => (r.name + r.company + (r.companyShort || '')).toLowerCase().includes(ql));
     results.ai = D.aiCards.filter(a => (a.name + a.vendor + a.intro + a.kind).toLowerCase().includes(ql));
     results.articles = D.articles.filter(a => (a.title + a.body).toLowerCase().includes(ql));
     results.news = D.news.filter(n => (n.title + (n.summary || '')).toLowerCase().includes(ql));
@@ -1533,6 +1712,7 @@ $('#menu-btn').addEventListener('click', () => {
 $$('#mobile-nav a').forEach(a => a.addEventListener('click', () => $('#mobile-nav').classList.remove('open')));
 applyLang();
 if (store.fx === 'reduced' || fxReduced()) document.body.classList.add('fx-reduced');
+applyFontSize(); // 正文字号：启动即按保存的设置缩放
 // 先渲染首页（不等云端会话，避免首屏白 4–5 秒）；欢迎动画盖在上面播，内容在下面照常渲染
 runWelcome();
 route();

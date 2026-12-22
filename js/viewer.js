@@ -21,9 +21,45 @@ export class Viewer {
     this.graspTendons = []; // 通长腱绳：抓握时藏起来（刚性转不动，会变成斜插的棍子）
     this.selected = null;
     this.hovered = null;
+    this.isolated = null; // 零件清单隔离态：只显示这一个单元，其余隐藏
+    // 点选高亮色：默认墨绿，可在设置里切换（opts.hlColor 传入 '#RRGGBB'）
+    this.hlColor = Viewer.parseHex(opts.hlColor) || 0x1a5c46;
     this.discBaseY = null;
     this.disposed = false;
     this._buildStage();
+  }
+
+  // '#RRGGBB' -> 整数色值；非法返回 null
+  static parseHex(hex) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
+    return m ? parseInt(m[1], 16) : null;
+  }
+
+  // 设置页改高亮色：换色并立即重涂当前选中件（悬停琥珀色不动）
+  setHighlightColor(hex) {
+    const v = Viewer.parseHex(hex);
+    if (v === null) return;
+    this.hlColor = v;
+    if (this.selected) {
+      this.selected.obj.traverse((o) => {
+        if (o.isMesh && o.material && o.material.emissive) {
+          o.material.emissive.setHex(v);
+          o.material.emissiveIntensity = 0.9;
+        }
+      });
+    }
+  }
+
+  // 零件清单隔离：只显示这一个单元，其余全部隐藏；传 null 恢复全部
+  isolateUnit(unit) {
+    this.isolated = unit || null;
+    for (const u of this.units) u.obj.visible = !unit || u === unit;
+    this._updateDisc();
+  }
+  showAllUnits() {
+    this.isolated = null;
+    for (const u of this.units) u.obj.visible = true;
+    this._updateDisc();
   }
 
   _buildStage() {
@@ -386,7 +422,7 @@ export class Viewer {
       unit.obj.traverse((o) => {
         if (o.isMesh && o.material && o.material.emissive) {
           if (o.userData._em === undefined) o.userData._em = o.material.emissive.getHex();
-          o.material.emissive.setHex(0x1a5c46);
+          o.material.emissive.setHex(this.hlColor);
           o.material.emissiveIntensity = 0.9;
         }
       });
@@ -433,9 +469,20 @@ export class Viewer {
   // 到 modelSize*0.25（f=1，约 65px），再配合 0.55 倍的小圆盘，
   // 拆开的零件投影基本落在椭圆之外、明显浮在圆盘上方。
   // 圆盘永不高于装配原位：零件收拢时回到 discBaseY。
+  // 只算可见零件：隔离态下隐藏的零件不参与（否则圆盘还沉在隐藏件下方）；
+  // 抓握藏起的腱绳等不可见 mesh 也不参与。
   _updateDisc() {
     if (!this.modelRoot || !this.modelSize) return;
-    const box = new THREE.Box3().setFromObject(this.modelRoot);
+    const box = new THREE.Box3();
+    let any = false;
+    this.modelRoot.traverse((o) => {
+      if (!o.isMesh || o.visible === false) return;
+      const u = this._unitOf(o);
+      if (u && u.obj.visible === false) return;
+      box.expandByObject(o);
+      any = true;
+    });
+    if (!any) box.setFromObject(this.modelRoot);
     const gap = this.modelSize * (0.02 + 0.23 * (this.explodeFactor || 0));
     const y = box.min.y - gap;
     this.disc.position.y = (this.discBaseY !== null && this.discBaseY !== undefined) ? Math.min(y, this.discBaseY) : y;
@@ -513,6 +560,8 @@ export class Viewer {
   }
 
   resetView() {
+    // 复位视角同时恢复全部显示（零件清单隔离态也一起解除）
+    this.showAllUnits();
     const dist = this.modelSize * 2.1;
     this.camera.position.set(dist * 0.75, dist * 0.5, dist * 0.85);
     this.controls.target.set(0, 0, 0);

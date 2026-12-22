@@ -980,23 +980,16 @@ function bindChainHighlight() {
   const feedback = section.querySelector('.chain-feedback');
   if (!nodes.length || !steps.length) return;
   let active = -1;
-  let clickGuardUntil = 0; // 点完 1 秒内滚动侦测不覆盖点选（点节点会 scrollIntoView，observer 紧接着触发会把点中的改掉）
-  let guardSeq = 0; // 每次点击递增，过期回调只认最新一次点击
-  let pendingObserverIndex = -1; // 守卫期内滚动侦测想点亮的步骤，守卫结束后再补上
-  let lastClickAt = 0;
+  // 点选粘住：点步骤/节点后，该步一直亮着，直到用户往下翻、把点选的那一步完全翻出中部带上方
+  // （即真正读到更靠后的步骤），滚动联动才接管。只比下标不够：1920 下实测，滚回链式图看图时
+  // 第 2 步正好落在中部带里（第 1 步在 287–394，第 2 步在 406–560，中部带 345–518），
+  // “滚到更靠后才接管”会被误触发——点第 1 步后滚回看图，第 2 步在带里、下标更大，
+  // 就把点中的第 1 步改成了节点 2（线上曾是节点 5，因反馈条也在 observer 目标里）。
+  // 所以接管条件改成位置：点选步还在中部带里或带下方（看图/重读），都不覆盖；
+  // 只有点选步已完全滚出中部带上方（用户确实往下翻过了它），才允许滚动联动接管。
+  let sticky = -1; // 最后一次点选的步骤下标；-1 表示无点选，滚动联动正常工作
+  let lastClickAt = 0; // 点完 300ms 内的 observer 触发忽略（点选本身引起的布局微移）
   let lastProgrammaticScrollAt = 0; // 点节点时 scrollIntoView 的时刻（它自己引起的 observer 触发要忽略）
-  // 点后守卫 ms：期间 observer 只记不改；过期后把守卫期内最后一次侦测值补上（若有），
-  // 这样“点完再滚到第 5 步”仍能亮第 5 步，而点那一刻的滚动不会把点中的改掉。
-  const armGuard = (ms) => {
-    clickGuardUntil = Date.now() + ms;
-    lastClickAt = Date.now();
-    pendingObserverIndex = -1;
-    const seq = ++guardSeq;
-    setTimeout(() => {
-      if (seq !== guardSeq) return; // 已有更新的点击
-      if (pendingObserverIndex >= 0) { const i = pendingObserverIndex; pendingObserverIndex = -1; setActive(i); }
-    }, ms + 100);
-  };
   const setActive = (i, opts = {}) => {
     if (i === active && !opts.force) return;
     active = i;
@@ -1013,47 +1006,53 @@ function bindChainHighlight() {
     if (feedback) feedback.classList.toggle('is-active', i === nodes.length - 1);
   };
   steps.forEach((s, i) => {
-    s.addEventListener('click', () => { armGuard(1000); setActive(i); });
-    s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); armGuard(1000); setActive(i); } });
+    const pick = () => { sticky = i; lastClickAt = Date.now(); setActive(i); };
+    s.addEventListener('click', pick);
+    s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
   });
   nodes.forEach((n, i) => {
-    const go = () => { armGuard(1200); setActive(i); lastProgrammaticScrollAt = Date.now(); steps[i].scrollIntoView({ behavior: 'auto', block: 'start' }); };
+    const go = () => { sticky = i; lastClickAt = Date.now(); setActive(i); lastProgrammaticScrollAt = Date.now(); steps[i].scrollIntoView({ behavior: 'auto', block: 'start' }); };
     n.addEventListener('click', go);
     n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
-  // 滚动联动：步骤进入视口中部带（40%–60%）时成为当前步；反馈条进入视口时也点亮第 5 步。
-  // 中部带够宽，居中滚到的步骤一定落在带里；同时多步在带里时取交集最大的那一步，避免跳变。
-  const targets = [...steps];
-  if (feedback) targets.push(feedback);
-  // 每次重算全部目标的带内比率再挑最大——不能只在 observer 传来的 entries（仅含交集“变了”的目标）
-  // 里挑，否则一次布局微移会让带里比率低的步骤反超带里最高的步骤（原 +2 错位的另一半根因）。
+  // 滚动联动：步骤进入视口中部带（40%–60%）时成为当前步。
+  // 只观察步骤本身，不观察反馈条——反馈条在节点图与步骤之间，滚回看图时它会落入中部带，
+  // 而它被映射为第 5 步，会把点选的第 1/3 步误改成节点 5。
+  // 每次重算全部步骤在中部带的交集比率再挑最大——不能只在 observer 传来的 entries
+  // （仅含交集“变了”的目标）里挑，否则一次布局微移会让带里比率低的步骤反超带里最高的步骤。
   const bestInBand = () => {
     const vh = window.innerHeight;
     const bandTop = vh * 0.4, bandBot = vh * 0.6;
     let best = -1; let bestRatio = 0;
-    targets.forEach((t, ti) => {
+    steps.forEach((t, ti) => {
       const r = t.getBoundingClientRect();
       if (!r.height) return;
       const inter = Math.max(0, Math.min(r.bottom, bandBot) - Math.max(r.top, bandTop));
       const ratio = inter / r.height;
       if (ratio > bestRatio) { bestRatio = ratio; best = ti; }
     });
-    if (best < 0) return -1;
-    return targets[best] === feedback ? nodes.length - 1 : steps.indexOf(targets[best]);
+    return best;
   };
   chainObserver = new IntersectionObserver(() => {
+    // 点选或程序化滚动刚发生：忽略这次触发（点选自己引起的布局/滚动微移）。
+    if (Date.now() - lastClickAt < 300) return;
+    if (Date.now() - lastProgrammaticScrollAt < 600) return;
     const want = bestInBand();
-    if (want < 0) return;
-    if (Date.now() < clickGuardUntil) {
-      // 刚点过：滚动侦测先让路，但记下它想要的值，守卫结束后再补上。
-      // 点后 200ms 内、或程序化 scrollIntoView 后 500ms 内的触发忽略——那是点击自己引起的滚动，
-      // 不是用户又滚了；用户手动滚（离点击较久）才记下来。
-      if (Date.now() - lastClickAt > 200 && Date.now() - lastProgrammaticScrollAt > 500) pendingObserverIndex = want;
-      return;
+    if (want < 0) return; // 中部带里没有步骤（例如正在看链式图）：保持当前点亮，不改
+    if (sticky >= 0) {
+      // 点选步还在中部带里或带下方（正在看图/重读它）：点选粘住，不覆盖。
+      // 只有点选步已完全滚出中部带上方（用户往下翻过了它——例如滚到第 5 步居中时，
+      // 第 3 步的底边已在带顶之上），才允许滚动联动接管到更靠后的步骤。
+      // 注意：不能用“点选步完全滚出视口”做条件——视口够高时，第 5 步居中了第 3 步
+      // 还在视口内（底边约 189px），那样滚动联动永远接管不了（上一版的教训）。
+      const r = steps[sticky].getBoundingClientRect();
+      const bandTop = window.innerHeight * 0.4;
+      if (r.bottom > bandTop || want <= sticky) return;
     }
+    sticky = -1; // 滚动联动接管
     setActive(want);
   }, { rootMargin: '-40% 0px -40% 0px', threshold: 0 });
-  targets.forEach(t => chainObserver.observe(t));
+  steps.forEach(t => chainObserver.observe(t));
   setActive(0, { force: true }); // 初始默认亮第 1 步
 }
 /* ---------------- 关节课（行星减速器）三维课堂专属配置 ----------------

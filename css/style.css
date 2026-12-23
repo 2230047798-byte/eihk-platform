@@ -585,22 +585,7 @@ body.fx-reduced .hero-eyebrow, body.fx-reduced .hero-en,
 body.fx-reduced .hero-intro, body.fx-reduced .hero-cta, body.fx-reduced .stats { animation: none !important; }
 body.fx-reduced #hero-fx { display: none; }
 
-/* ---------------- 电路运行可视化（新增，不改现有样式） ---------------- */
-.circuit-badge { position: absolute; right: 10px; top: 10px; z-index: 4; background: rgba(11, 124, 156, .92); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; padding: 6px 10px; border-radius: 999px; pointer-events: none; }
-.circuit-panel { padding: 12px; background: var(--stage-2); border-top: 1px solid #2A333E; }
-.circuit-step-label { font-size: 14px; font-weight: 700; color: #EAF6F1; margin-bottom: 6px; }
-.circuit-step-text { font-size: 14px; line-height: 1.65; color: #C7D2CE; margin: 0 0 10px; }
-.circuit-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.circuit-btn-row .vc-btn:disabled { opacity: .4; cursor: default; }
-.circuit-note { font-size: 12px; color: rgba(255, 255, 255, .55); margin: 10px 0 0; }
-.circuit-card { position: absolute; right: 10px; top: 44px; z-index: 4; width: min(280px, 82%); background: rgba(16, 20, 24, .94); border: 1px solid rgba(47, 212, 167, .55); border-radius: 10px; padding: 12px 14px; color: #EAF6F1; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
-.circuit-card h4 { margin: 0 22px 6px 0; font-size: 14.5px; }
-.circuit-card p { margin: 0; font-size: 13px; line-height: 1.65; color: #C7D2CE; }
-.circuit-card-x { position: absolute; right: 8px; top: 8px; background: none; border: none; color: #C7D2CE; font-size: 13px; cursor: pointer; padding: 2px 6px; }
 .vc-btn:disabled { opacity: .45; cursor: default; }
-@media (max-width: 720px) {
-  .circuit-card { width: calc(100% - 20px); right: 10px; left: 10px; }
-}
 
 /* 高亮自由取色器：放在 5 个色块旁边 */
 .hl-swatches { align-items: center; }

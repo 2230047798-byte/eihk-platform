@@ -2,7 +2,6 @@
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
 import { Viewer } from './viewer.js';
-import { CIRCUIT_CONFIG } from './circuit-data.js';
 import { cloud } from './cloud.js';
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
@@ -92,9 +91,7 @@ const I18N = {
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
-    circuitRun: '电路运行', circuitPrev: '上一步', circuitNext: '下一步', circuitPlay: '自动播放', circuitStopPlay: '停止播放', circuitExit: '退出', spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转',
-    circuitStepOf: '第 {n} / {total} 步', circuitGenericBadge: '通用示意模型',
-    circuitNote: '电路运行可视化：按真实信号路径分步点亮，展示电流与信号的流动方向。',
+    spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
     seeInModel: '模型里看：', viewPart: '看{look} ↗', explodedAlt: '爆炸拆解图',
@@ -240,9 +237,7 @@ const I18N = {
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
-    circuitRun: 'Circuit run', circuitPrev: 'Previous', circuitNext: 'Next', circuitPlay: 'Auto play', circuitStopPlay: 'Stop', circuitExit: 'Exit', spinRun: '▶ Run motor', spinStop: '⏸ Stop',
-    circuitStepOf: 'Step {n} / {total}', circuitGenericBadge: 'Generic schematic model',
-    circuitNote: 'Circuit-run visualization: lights up step by step along the real signal path, showing how current and signals flow.',
+    spinRun: '▶ Run motor', spinStop: '⏸ Stop',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
     seeInModel: 'See in the model: ', viewPart: 'View {look} ↗', explodedAlt: 'Exploded view',
@@ -806,129 +801,6 @@ function viewCourse(id, tab) {
   }));
   viewCourseTab(c, tab);
 }
-/* ---------------- 电路运行可视化 ----------------
-   数据驱动：配置在 js/circuit-data.js（CIRCUIT_CONFIG），按课程 id 取。
-   只在有配置的课程上显示“电路运行”按钮与徽章；不改 data.js、不改 GLB。
-   元件卡 key 匹配：先精确匹配节点名，再去掉末尾“ N”数字后匹配（如 “MOSFET 3”→“MOSFET”）。 */
-function findCircuitComponent(cfg, name) {
-  const comps = (cfg && cfg.components) || {};
-  if (comps[name]) return comps[name];
-  const base = name.replace(/\s+\d+$/, '');
-  if (base !== name && comps[base]) return comps[base];
-  return null;
-}
-function bindCircuit(box, viewer, courseId) {
-  const cfg = CIRCUIT_CONFIG[courseId];
-  if (!cfg || !(cfg.steps || []).length) return null;
-  const stage = box.querySelector('.viewer-stage');
-  const controls = box.querySelector('.viewer-controls');
-  if (!stage || !controls) return null;
-  const total = cfg.steps.length;
-  // 徽章：课堂区常驻
-  const badge = document.createElement('div');
-  badge.className = 'circuit-badge';
-  badge.textContent = cfg.badge || t('circuitGenericBadge');
-  stage.appendChild(badge);
-  // 按钮：模型加载完成前禁用
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'vc-btn';
-  btn.id = 'vc-circuit';
-  btn.textContent = '⚡ ' + t('circuitRun');
-  btn.disabled = true;
-  controls.appendChild(btn);
-  // 步骤面板
-  const panel = document.createElement('div');
-  panel.className = 'circuit-panel';
-  panel.hidden = true;
-  panel.innerHTML = `<div class="circuit-step-label" id="circuit-step-label"></div>
-    <p class="circuit-step-text" id="circuit-step-text"></p>
-    <div class="circuit-btn-row">
-      <button type="button" class="vc-btn" id="circuit-prev">${t('circuitPrev')}</button>
-      <button type="button" class="vc-btn" id="circuit-next">${t('circuitNext')}</button>
-      <button type="button" class="vc-btn" id="circuit-play">${t('circuitPlay')}</button>
-      <button type="button" class="vc-btn" id="circuit-exit">${t('circuitExit')}</button>
-    </div>
-    <p class="circuit-note">${t('circuitNote')}</p>`;
-  box.appendChild(panel);
-  // 元件作用卡：挂在 stage 右上角，电路模式下点元件弹出
-  const card = document.createElement('div');
-  card.className = 'circuit-card';
-  card.hidden = true;
-  card.innerHTML = `<button type="button" class="circuit-card-x" id="circuit-card-x" aria-label="关闭">✕</button>
-    <h4 id="circuit-card-title"></h4><p id="circuit-card-text"></p>`;
-  stage.appendChild(card);
-  const label = panel.querySelector('#circuit-step-label');
-  const text = panel.querySelector('#circuit-step-text');
-  const prevBtn = panel.querySelector('#circuit-prev');
-  const nextBtn = panel.querySelector('#circuit-next');
-  const playBtn = panel.querySelector('#circuit-play');
-  const exitBtn = panel.querySelector('#circuit-exit');
-  let step = 0;
-  let playing = false;
-  const showStep = (i) => {
-    step = Math.max(0, Math.min(total - 1, i));
-    viewer.circuitStep(step);
-    const s = cfg.steps[step];
-    label.textContent = tf('circuitStepOf', { n: step + 1, total }) + ' · ' + s.title;
-    text.textContent = s.text;
-    prevBtn.disabled = step <= 0;
-    nextBtn.disabled = step >= total - 1;
-  };
-  const stopPlay = () => {
-    if (!playing) return;
-    viewer.circuitStop();
-    playing = false;
-    playBtn.textContent = t('circuitPlay');
-  };
-  const enter = () => {
-    if (!viewer.units.length) return;
-    viewer.setCircuitMode(cfg);
-    panel.hidden = false;
-    btn.classList.add('on');
-    showStep(0);
-  };
-  const exit = () => {
-    stopPlay();
-    viewer.setCircuitMode(null);
-    panel.hidden = true;
-    card.hidden = true;
-    btn.classList.remove('on');
-  };
-  btn.addEventListener('click', () => { if (panel.hidden) enter(); else exit(); });
-  prevBtn.addEventListener('click', () => { stopPlay(); showStep(step - 1); });
-  nextBtn.addEventListener('click', () => { stopPlay(); showStep(step + 1); });
-  playBtn.addEventListener('click', () => {
-    if (playing) { stopPlay(); return; }
-    if (step >= total - 1) showStep(0);
-    playing = true;
-    playBtn.textContent = t('circuitStopPlay');
-    viewer.circuitPlay((i) => {
-      showStep(i);
-      if (i >= total - 1) { playing = false; playBtn.textContent = t('circuitPlay'); }
-    });
-  });
-  exitBtn.addEventListener('click', exit);
-  card.querySelector('#circuit-card-x').addEventListener('click', () => { card.hidden = true; });
-  // 电路模式下点元件：有作用卡就弹出，没有卡片只显示节点名（原有 #viewer-part 行为不动）
-  const prevOnPart = viewer.onPart;
-  viewer.onPart = (name) => {
-    prevOnPart(name);
-    if (!viewer.circuit || !name) { card.hidden = true; return; }
-    const comp = findCircuitComponent(cfg, name);
-    if (!comp) { card.hidden = true; return; }
-    card.querySelector('#circuit-card-title').textContent = comp.title;
-    card.querySelector('#circuit-card-text').textContent = comp.text;
-    card.hidden = false;
-  };
-  // 模型加载完成（onParts 触发）后再启用按钮
-  const prevOnParts = viewer.opts.onParts;
-  viewer.opts.onParts = (names) => {
-    if (prevOnParts) prevOnParts(names);
-    btn.disabled = false;
-  };
-  return { exit };
-}
 /* 零件清单点选隔离：点芯片只显示该零件并高亮，再点同一芯片恢复全部。
    3D 视图内直接点零件、分组芯片、“按图找零件”保持只高亮、不隔离。 */
 function bindPartIsolation(listEl, viewer, showAllBtn) {
@@ -1057,8 +929,8 @@ function bindChainHighlight() {
 }
 /* ---------------- 关节课（行星减速器）三维课堂专属配置 ----------------
    爆炸加成：后盖组件多推 50mm、驱动板多推 12mm（原逻辑只按离中心距离散开，
-   后盖与板子只差 6mm，100% 爆炸时仍贴在一起）；板子翻面 150°（绕 Y 轴，
-   元件面朝 -X、被后盖挡住，翻过来背面朝向默认视角），f 过 0.65 才开始翻，
+   后盖与板子只差 6mm，100% 爆炸时仍贴在一起）；板子翻面 180°（绕 Y 轴翻到底平放，
+   100% 爆炸时板子平整不斜；元件面朝 -X、被后盖挡住，翻过来背面朝向默认视角），f 过 0.65 才开始翻，
    避免翻面中途板边撞上后盖。电机运转：减速比 4:1（课内数据：内齿圈 54 齿、
    太阳轮 18 齿，1+54/18=4；电机 400rpm → 法兰 100rpm），转子 120°/s。 */
 const JOINT_VIEWER_OPTS = {
@@ -1066,7 +938,7 @@ const JOINT_VIEWER_OPTS = {
   // 它们的 group 是“印制电路板”而不是“驱动功率板”——翻面/加成必须用“印制电路板”这个 key
   // 才能匹配到（2026-12-22 探针实测：只写“驱动功率板”时板子 flip=0、boost=0，翻面根本没生效）。
   explodeBoost: { '后盖紧固螺钉': 0.05, '驱动端后盖': 0.05, '驱动功率板': 0.012, '印制电路板': 0.012 },
-  explodeFlip: { '印制电路板': 2.618 },
+  explodeFlip: { '印制电路板': Math.PI }, // 180° 翻到底：100% 爆炸时板子平整（150° 时离平整差 30°，看着就是斜的）
   explodeFlipStart: 0.65,
   spin: {
     speed: 2.094, // 转子 120°/s，一眼能看出在转，又不会快成一团糊
@@ -1145,7 +1017,6 @@ function viewCourseTab(c, tab) {
     });
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
-    bindCircuit(box, viewer, c.id);
     bindSpinButton(viewer, box);
     const modelPromise = viewer.load(c.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
@@ -1343,7 +1214,6 @@ function viewReducers(type) {
     });
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
-    bindCircuit($('#viewer-box'), viewer, cur.id);
     bindSpinButton(viewer, $('#viewer-box'));
     const modelPromise = viewer.load(cur.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态

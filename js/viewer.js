@@ -6,8 +6,8 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 
 const PALM_NORMAL = new THREE.Vector3(0, 0, 1);
 
-// 电路运行可视化：节点名归一化，与 _collectUnits 里 disp() 完全一致
-// （去 G\d+ 前缀、下划线转空格），配置里的 GLB 原始节点名经此归一化后再比对 unit 名。
+// 节点名归一化，与 _collectUnits 里 disp() 完全一致
+// （去 G\d+ 前缀、下划线转空格）。
 const dispName = (n) => (n || '零件').replace(/^G\d+[_\s]+/, '').replace(/_/g, ' ').replace(/\//g, '');
 // 去重后缀（同名零件的“（N）”）后再比对
 const stripDup = (s) => (s || '').replace(/（\d+）$/, '');
@@ -41,9 +41,6 @@ export class Viewer {
     this.selected = null;
     this.hovered = null;
     this.isolated = null; // 零件清单隔离态：只显示这一个单元，其余隐藏
-    // 电路运行可视化态：{ cfg, step, stepUnits, glowUnits, timer, onStep }，null = 未开启
-    this.circuit = null;
-    this._circuitLit = new Map(); // 电路点亮的 unit -> 亮度（当前步 0.9，之前步骤 0.35）
     // 点选高亮色：默认墨绿，可在设置里切换（opts.hlColor 传入 '#RRGGBB'）
     this.hlColor = Viewer.parseHex(opts.hlColor) || 0x1a5c46;
     // 高亮样式：'outline' 轮廓（默认）/ 'glow' 整体发光，可在设置里切换（opts.hlStyle）
@@ -149,33 +146,20 @@ export class Viewer {
     delete mesh.userData._outline;
   }
 
-  // 设置页改高亮色：换色并立即重涂当前选中件与电路已点亮的步骤（悬停琥珀色不动）
+  // 设置页改高亮色：换色并立即重涂当前选中件（悬停琥珀色不动）
   setHighlightColor(hex) {
     const v = Viewer.parseHex(hex);
     if (v === null) return;
     this.hlColor = v;
     if (this.selected) this._applyHighlight(this.selected, 0.9);
-    if (this.circuit) {
-      for (const [u, inten] of this._circuitLit) {
-        if (u === this.selected) continue;
-        this._applyHighlight(u, inten);
-      }
-    }
   }
 
-  // 设置页切换高亮样式：当前已选中/已点亮的零件立即按新样式重绘
+  // 设置页切换高亮样式：当前已选中零件立即按新样式重绘
   setHighlightStyle(style) {
     const s = style === 'glow' ? 'glow' : 'outline';
     if (s === this.hlStyle) return;
     this.hlStyle = s;
     if (this.selected) { this._clearHighlight(this.selected); this._applyHighlight(this.selected, 0.9); }
-    if (this.circuit) {
-      for (const [u, inten] of this._circuitLit) {
-        if (u === this.selected) continue;
-        this._clearHighlight(u);
-        this._applyHighlight(u, inten);
-      }
-    }
   }
 
   // ---- 电机运转动画：转子真的转起来 ----
@@ -237,7 +221,6 @@ export class Viewer {
     on = !!on;
     if (on === this.spinOn) return this.spinOn;
     this.spinOn = on;
-    if (this._spinMarker) this._spinMarker.visible = on; // 运转指示标：转时显示、停时隐藏
     if (on) {
       this._spinAngle = 0;
       this._spinT0 = performance.now();
@@ -259,96 +242,6 @@ export class Viewer {
     this.isolated = null;
     for (const u of this.units) u.obj.visible = true;
     this._updateDisc();
-  }
-
-  // ---- 电路运行可视化：分步点亮 + 走线发光流动 ----
-  // 步骤高亮与点选共用 _applyHighlight/_clearHighlight（轮廓/整体发光按设置走）；
-  // 按配置名找 unit：配置写 GLB 原始节点名，先按 dispName() 归一化再比对 unit 名
-  // （unit 名里同名零件的“（N）”去重后缀也去掉再比）。
-  _findCircuitUnit(name) {
-    const want = dispName(name).replace(/（\d+）$/, '');
-    return this.units.find(u => u.name.replace(/（\d+）$/, '') === want) || null;
-  }
-
-  // 开启 / 关闭电路模式。config 为 null 时退出：停播放、恢复所有材质原态、清除选中。
-  // 与拆解滑杆可共存：高亮是改材质 emissive，与零件位置无关，拆解时步骤高亮仍跟随对应单元。
-  setCircuitMode(config) {
-    this.circuitStop();
-    if (this.circuit) this._circuitClearAll();
-    this.circuit = null;
-    if (!config) { this.selectUnit(null); this._clearHover(); return; }
-    const stepUnits = (config.steps || []).map(s => (s.nodes || []).map(n => this._findCircuitUnit(n)).filter(Boolean));
-    const glowUnits = (config.glowTraces || []).map(n => this._findCircuitUnit(n)).filter(Boolean);
-    this.circuit = { cfg: config, step: -1, stepUnits, glowUnits, timer: null, onStep: null };
-    this.selectUnit(null); // 进模式先清点选，避免两种高亮叠在一起
-  }
-
-  // 跳到第 i 步：当前步全亮（0.9），之前步骤弱亮（0.35），之后步骤不亮。
-  // 与点选共用 _applyHighlight：轮廓模式下步骤显示轮廓（当前步不透明、之前步骤半透明），
-  // 整体发光模式下按亮度区分。选中件的高亮优先，不被步骤覆盖或清除。
-  circuitStep(i) {
-    const c = this.circuit;
-    if (!c || !c.stepUnits.length) return -1;
-    const idx = Math.max(0, Math.min(c.stepUnits.length - 1, i));
-    for (const [u] of this._circuitLit) {
-      if (u === this.selected) continue; // 选中件的高亮不动，记录保留
-      this._clearHighlight(u);
-      this._circuitLit.delete(u);
-    }
-    c.stepUnits.forEach((units, si) => {
-      if (si > idx) return;
-      const inten = si === idx ? 0.9 : 0.35;
-      for (const u of units) {
-        this._circuitLit.set(u, inten);
-        if (u === this.selected) continue; // 选中态优先
-        this._applyHighlight(u, inten);
-      }
-    });
-    c.step = idx;
-    return idx;
-  }
-
-  // 自动播放：每 1.7s 前进一步，每步回调 onStep(i)；走到最后一步自动停。
-  circuitPlay(onStep) {
-    const c = this.circuit;
-    if (!c) return;
-    this.circuitStop();
-    c.onStep = onStep || null;
-    c.timer = setInterval(() => {
-      if (this.disposed || !this.circuit) { this.circuitStop(); return; }
-      const next = this.circuit.step < 0 ? 0 : this.circuit.step + 1;
-      if (next >= this.circuit.stepUnits.length) { this.circuitStop(); if (c.onStep) c.onStep(this.circuit.step); return; }
-      const idx = this.circuitStep(next);
-      if (c.onStep) c.onStep(idx);
-    }, 1700);
-  }
-
-  circuitStop() {
-    const c = this.circuit;
-    if (c && c.timer) { clearInterval(c.timer); c.timer = null; }
-  }
-
-  // 走线发光专用恢复（_cem/_cemi 槽位，只供渲染循环的 glow 脉冲用，与点选/步骤的 _em 槽位分开）
-  _circuitRestore(unit) {
-    unit.obj.traverse((o) => {
-      if (!o.isMesh || !o.material || !o.material.emissive) return;
-      if (o.userData._cem !== undefined) {
-        o.material.emissive.setHex(o.userData._cem);
-        o.material.emissiveIntensity = o.userData._cemi;
-        delete o.userData._cem;
-        delete o.userData._cemi;
-      }
-    });
-  }
-
-  // 退出电路模式时清掉全部步骤高亮与走线发光；选中件随后由 setCircuitMode(null) 里的 selectUnit(null) 清除
-  _circuitClearAll() {
-    for (const [u] of this._circuitLit) {
-      if (u !== this.selected) this._clearHighlight(u);
-    }
-    this._circuitLit.clear();
-    const c = this.circuit;
-    if (c) for (const u of c.glowUnits) this._circuitRestore(u);
   }
 
   _buildStage() {
@@ -748,46 +641,9 @@ export class Viewer {
       if (this.gripValue) this.setGrip(this.gripValue);
     }
 
-    // 运转指示标：法兰盘面上的亮色圆点，跟着法兰一起转（只在运转时显示）
-    this._buildSpinMarker();
-
     // 零件列表回调
     if (this.opts.onParts) this.opts.onParts(this.units.map(u => u.name));
     this._fitStage();
-  }
-
-  // 运转指示标：输出法兰外端面上的亮橙色小圆点，偏心 65% 半径，跟着法兰一起绕电机轴转（30°/s）。
-  // 转子/太阳轮转得快（120°/s）但装配态藏在壳里看不见；法兰是装配/爆炸都露在外面的输出面，
-  // 偏心圆点绕轴转最直观——点一下运转，圆点立刻开始绕圈，停下即消失，不动模型本身、不参与点选。
-  _buildSpinMarker() {
-    if (!this.spinCfg || this._spinMarker) return;
-    const flange = this.units.find(u => u.spinRole === 'carrier' && /输出安装法兰/.test(u.name))
-      || this.units.find(u => u.spinRole === 'carrier' && /法兰/.test(u.name));
-    if (!flange || !flange.obj) return;
-    flange.obj.updateWorldMatrix(true, false);
-    const box = new THREE.Box3().setFromObject(flange.obj);
-    if (!box || box.isEmpty()) return;
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const radius = Math.max(size.y, size.z) / 2; // 法兰面在 Y-Z 平面
-    if (!radius || radius <= 0) return;
-    // 外端面：离整机中心更远的那一面（输出侧）
-    const sceneBox = new THREE.Box3().setFromObject(this.modelRoot);
-    const sceneCenter = sceneBox.isEmpty() ? center : sceneBox.getCenter(new THREE.Vector3());
-    const faceX = (box.max.x - sceneCenter.x) >= (sceneCenter.x - box.min.x) ? box.max.x : box.min.x;
-    const worldPos = new THREE.Vector3(faceX + (faceX >= sceneCenter.x ? 0.0012 : -0.0012), center.y + radius * 0.65, center.z);
-    const localPos = flange.obj.worldToLocal(worldPos);
-    const marker = new THREE.Mesh(
-      new THREE.SphereGeometry(Math.max(0.0035, radius * 0.09), 20, 14),
-      new THREE.MeshStandardMaterial({ color: 0xff5a1f, emissive: 0xff3d00, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.1 })
-    );
-    marker.position.copy(localPos);
-    marker.raycast = () => {}; // 不参与零件点选
-    marker.visible = false;
-    marker.name = '__spinMarker';
-    flange.obj.add(marker);
-    this._spinMarker = marker;
-    this._spinMarkerUnit = flange;
   }
 
   _collectUnits(scene) {
@@ -889,11 +745,10 @@ export class Viewer {
         });
       }
     }
-    // 取消旧高亮：若旧选中件同时是电路已点亮的步骤，恢复后按电路亮度重涂（不丢步骤高亮）
+    // 取消旧高亮
     if (this.selected) {
       const old = this.selected;
       this._clearHighlight(old);
-      if (this.circuit && this._circuitLit.has(old)) this._applyHighlight(old, this._circuitLit.get(old));
     }
     this.selected = unit;
     if (unit) this._applyHighlight(unit, 0.9);
@@ -1095,6 +950,14 @@ export class Viewer {
         parent = pivot;
         parentBase = base;
       });
+      if (f.name === '拇指' && pivots.length) {
+        // 拇指根部对掌摆动：握拳时拇指先横过掌心、再卷曲压住四指。
+        // 之前只有两节卷曲、根部不动，拇指原地卷曲会穿进掌心/四指。
+        // 摆动轴 = 掌面法向（绕 Z 把拇指从 45° 外展位摆到与四指平行）；
+        // 与近节卷曲合成一条记录（setGrasp 里先卷曲、再摆动），不新增场景节点，
+        // 所以零件清单的单元数不受影响。
+        this.graspPivots.push({ pivot: pivots[0].pivot, axis: PALM_NORMAL.clone(), angle: -0.8 });
+      }
       // 手指上的附件也要跟着卷，不然骨头卷了、外壳和腱绳还直挺挺留在原地，
       // 从正面看手指就像没动（之前“握不成拳”就是这个原因）：
       // 外壳挂近节枢轴（跟掌指关节走），触觉传感器挂中节，指尖盖和腱绳固定座挂远节。
@@ -1120,9 +983,16 @@ export class Viewer {
   }
 
   setGrasp(v) {
+    // 同一 pivot 可能有多条记录（如拇指近节：卷曲 + 根部对掌摆动），
+    // 按压入顺序 premultiply 合成：后压入的摆动在外层，先卷曲、再整体摆动。
+    const composed = new Map();
     for (const g of this.graspPivots) {
-      g.pivot.quaternion.setFromAxisAngle(g.axis, g.angle * v);
+      const eq = new THREE.Quaternion().setFromAxisAngle(g.axis, g.angle * v);
+      const cur = composed.get(g.pivot);
+      if (cur) cur.premultiply(eq);
+      else composed.set(g.pivot, eq);
     }
+    for (const [pivot, q] of composed) pivot.quaternion.copy(q);
     // 腱绳是通长细杆，卷起来没法跟着弯，抓握一开始就藏起来（它在真手里藏在指肚内侧）
     for (const t of this.graspTendons) t.visible = v < 0.02;
     // 卷曲会改变零件包围盒下沿，圆盘跟随（拆解态下尤其要跟住）
@@ -1147,29 +1017,12 @@ export class Viewer {
         if (u.spinRole === 'planet') this._applyPlanetPos(u);
       }
     }
-    // 电路模式：走线发光流动——给 glowTraces 里的 mesh 做 emissiveIntensity 脉冲，
-    // 每条走线相位不同，形成“亮度波”沿走线方向流动的近似效果（不要求逐点动画）。
-    if (this.circuit && this.circuit.glowUnits.length) {
-      const tsec = performance.now() / 1000;
-      this.circuit.glowUnits.forEach((u, ui) => {
-        u.obj.traverse((o) => {
-          if (!o.isMesh || !o.material || !o.material.emissive) return;
-          if (o.userData._cem === undefined) {
-            o.userData._cem = o.material.emissive.getHex();
-            o.userData._cemi = o.material.emissiveIntensity;
-          }
-          o.material.emissive.setHex(0x2fd4a7);
-          o.material.emissiveIntensity = 0.5 + 0.45 * Math.sin(tsec * 3 + ui * 1.7);
-        });
-      });
-    }
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
     this.disposed = true;
     this.spinOn = false; // 停掉电机运转动画（渲染循环随 disposed 一起停）
-    this.circuitStop(); // 停掉电路自动播放的定时器
     // 清掉所有轮廓线对象（几何与材质随之释放），不许泄漏
     if (this.modelRoot) this.modelRoot.traverse((o) => { if (o.isMesh) this._removeOutline(o); });
     if (this._ro) this._ro.disconnect();

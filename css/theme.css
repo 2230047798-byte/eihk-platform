@@ -104,5 +104,7 @@ html[data-theme="dark"] .chain-node-1 { background: #1A2B22; border-color: #D6B2
 html[data-theme="dark"] .chain-node-3 { background: #2A2113; border-color: #D6B25E; color: #F5D9A0; }
 html[data-theme="dark"] .chain-node-5 { background: #16222E; border-color: #22374A; color: #D8EAF7; }
 html[data-theme="dark"] .chain-feedback { background: #1A2B22; color: var(--ink-soft); }
+html[data-theme="dark"] .chain-step.is-active { background: #2A2113; }
+html[data-theme="dark"] .chain-feedback.is-active { background: #2A2113; }
 html[data-theme="dark"] .chain-fb-label { color: #E8C97A; }
 html[data-theme="dark"] .chain-summary { color: #A8E6CF; }

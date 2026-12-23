@@ -632,11 +632,11 @@ body.fx-reduced #hero-fx { display: none; }
 .chain-arrow { transition: color .18s ease, transform .18s ease; }
 .chain-arrow.is-active { color: #B45309; }
 .chain-step { cursor: pointer; scroll-margin-top: 76px; transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
-.chain-step.is-active { border-color: #B45309; background: #FFFDF6; box-shadow: 0 0 0 3px rgba(214, 178, 94, .35); }
+.chain-step.is-active { border-color: #B45309; background: rgba(214, 178, 94, .16); box-shadow: 0 0 0 3px rgba(214, 178, 94, .35); }
 .chain-step.is-active .num { background: #B45309; }
 .chain-step.is-read .num { background: #D6B25E; }
 .chain-feedback { transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
-.chain-feedback.is-active { border-style: solid; border-color: #B45309; background: #FFF8E1; box-shadow: 0 0 0 3px rgba(214, 178, 94, .35); }
+.chain-feedback.is-active { border-style: solid; border-color: #B45309; background: rgba(214, 178, 94, .16); box-shadow: 0 0 0 3px rgba(214, 178, 94, .35); }
 /* 结构总图（参考）：只在六步讲解下方出现一次，不再冒充每步配图 */
 .chain-ref { margin: 18px 0 0; }
 .chain-ref img { width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--line); }

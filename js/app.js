@@ -66,15 +66,15 @@ const I18N = {
     enterModule: '进入模块 →', noQuiz: '本课暂无练习题。', qNum: '第 {n} 题', explain: '解析：', quizSubmit: '提交判分', quizRetry: '重新作答',
     quizScore: '答对 {score} / {total} 题。', quizScoreAll: '全部答对，本节已掌握。', quizScoreRetry: '可以修改答案后再次提交，或点“重新作答”。',
     bestScore: '最佳成绩：{score} / {total} 题', videoHint: '点播播放 · 章节可跳转 · 视频较大时请耐心等待加载',
-    heroL1: '了解具身智能，', heroL2: '从这里开始', seeRobots: '看看机器人档案', modulesTitle: '五大模块', todayQuiz: '今日一题', goCourses: '去课程库 →',
+    heroL1: '了解具身智能，', heroL2: '从这里开始', seeRobots: '看看机器人档案', modulesTitle: '六大模块', todayQuiz: '今日一题', goCourses: '去课程库 →',
     dailyQuiz: '每天一题 · {from}', dailyQuizFrom: '出自「{from}」课后练习 · 每天换一题',
     teardownTitle: '拆解课程', jointModuleTitle: '关节模组',
     jointModuleDesc: '行星、谐波、RV 三种减速器：课程拆解加统一对比，速比、齿数、输出方向一次看懂。',
     hostLowerTitle: '上位机与下位机',
     hostLowerDesc: '一个想，一个动：上位机做感知、决策与规划，下位机做电机驱动与实时控制，中间靠通信连成一条线。',
     otherTeardownTitle: '其他拆解课程', publicNote: '本站说明：',
-    coursesSub: '五大模块：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，机器人档案、AI 大模型和术语词典帮你把行业拼完整。',
-    teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集', dcSequel: '续集课程', dcNextQc: '下一课：数据质检 →',
+    coursesSub: '六大模块：拆解课程把机器人拆开讲，数据采集讲清机器人怎么学干活，数据质检把住数据质量关，机器人档案、AI 大模型和术语词典帮你把行业拼完整。',
+    teardownCount: '拆解课程 · {n} 门', dcTitle: '数据采集',
     dcArticleTitle: '数据采集方法总览', dcArticleDesc: '有本体采集与无本体采集，五种方法、一张总表、常见误区。',
     dcVideoTitle: '数据采集解说视频', dcVideoDesc: '机器人是怎么学会干活的 · 9 章 · 05:09',
     dcVideoDesc2: '机器人是怎么学会干活的 · 普通话解说 · 9 章 · 05:09',
@@ -212,15 +212,15 @@ const I18N = {
     enterModule: 'Enter module →', noQuiz: 'No practice questions for this lesson yet.', qNum: 'Question {n}', explain: 'Explanation: ', quizSubmit: 'Check answers', quizRetry: 'Try again',
     quizScore: 'You got {score} of {total} right. ', quizScoreAll: 'All correct — you have mastered this lesson.', quizScoreRetry: 'You can change your answers and submit again, or start over.',
     bestScore: 'Best score: {score} / {total}', videoHint: 'Tap to play · Jump between chapters · Large videos may take a moment to load',
-    heroL1: 'Understand Embodied Intelligence,', heroL2: 'Start Here.', seeRobots: 'Browse robot profiles', modulesTitle: 'Five modules', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
+    heroL1: 'Understand Embodied Intelligence,', heroL2: 'Start Here.', seeRobots: 'Browse robot profiles', modulesTitle: 'Six modules', todayQuiz: 'Question of the day', goCourses: 'Go to courses →',
     dailyQuiz: 'Daily question · {from}', dailyQuizFrom: 'From the “{from}” practice set · A new question every day',
     teardownTitle: 'Teardown courses', jointModuleTitle: 'Joint Module',
     jointModuleDesc: 'Planetary, harmonic and RV reducers: teardown courses plus a unified comparison — ratios, tooth counts and output direction, all in one place.',
     hostLowerTitle: 'Host & Lower Computers',
     hostLowerDesc: 'One thinks, one moves: the host computer handles perception, decisions and planning, the lower computer drives motors and real-time control — linked by communication.',
     otherTeardownTitle: 'More Teardowns', publicNote: 'About this site: ',
-    coursesSub: 'Five modules: teardowns take robots apart piece by piece, data collection shows how robots learn from people, and robot profiles, AI models and the glossary complete the picture.',
-    teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection', dcSequel: 'Sequel course', dcNextQc: 'Next: Data Quality Check →',
+    coursesSub: 'Six modules: teardowns take robots apart piece by piece, data collection shows how robots learn from people, data quality check keeps bad data out, and robot profiles, AI models and the glossary complete the picture.',
+    teardownCount: 'Teardown courses · {n}', dcTitle: 'Data collection',
     dcArticleTitle: 'Data collection methods at a glance', dcArticleDesc: 'Embodied and non-embodied collection: five methods, one comparison table, common pitfalls.',
     dcVideoTitle: 'Data collection, explained on video', dcVideoDesc: 'How robots learn to work · 9 chapters · 05:09',
     dcVideoDesc2: 'How robots learn to work · Mandarin narration · 9 chapters · 05:09',
@@ -360,7 +360,7 @@ const tf = (k, vars) => {
 };
 const isEn = () => store.lang === 'en';
 /* 内容字段的英文对照：界面标签按语言切换，深层内容（详情正文、参数值）保持中文 */
-const CATEGORY_EN = { '传动': 'Transmission', '末端执行器': 'End Effector', '感知系统': 'Perception', '驱动系统': 'Drive System', '控制系统': 'Control System', '数据采集': 'Data Collection' };
+const CATEGORY_EN = { '传动': 'Transmission', '末端执行器': 'End Effector', '感知系统': 'Perception', '驱动系统': 'Drive System', '控制系统': 'Control System', '数据采集': 'Data Collection', '数据质检': 'Data Quality Check' };
 const catLabel = (c) => isEn() ? (CATEGORY_EN[c.category] || c.category) : c.category;
 const DIFF_EN = { '入门': 'Beginner', '进阶': 'Intermediate' };
 const diffLabel = (c) => isEn() ? (DIFF_EN[c.difficulty] || c.difficulty) : c.difficulty;
@@ -433,6 +433,7 @@ function route() {
   else if (seg[0] === 'dc' && seg[1] === 'video') view = viewDcVideo;
   else if (seg[0] === 'dc' && seg[1] === 'quiz') view = viewDcQuiz;
   else if (seg[0] === 'dc') view = viewDc;
+  else if (seg[0] === 'qc') view = viewQc;
   else if (seg[0] === 'robots' && seg[1]) view = () => viewRobot(seg[1]);
   else if (seg[0] === 'robots') view = viewRobots;
   else if (seg[0] === 'ai' && seg[1]) view = () => viewAiDetail(seg[1]);
@@ -483,7 +484,7 @@ function courseCard(c) {
   </article>`;
 }
 function moduleCard(m) {
-  const href = m.id === 'disassembly' ? '#/courses/teardown' : m.id === 'data' ? '#/dc' : m.id === 'robots' ? '#/robots' : m.id === 'glossary' ? '#/glossary' : '#/ai';
+  const href = m.id === 'disassembly' ? '#/courses/teardown' : m.id === 'data' ? '#/dc' : m.id === 'qc' ? '#/qc' : m.id === 'robots' ? '#/robots' : m.id === 'glossary' ? '#/glossary' : '#/ai';
   const mainTitle = isEn() ? m.en : m.title;
   const subTitle = isEn() ? m.title : m.en;
   const desc = isEn() && m.descEn ? m.descEn : m.desc;
@@ -685,7 +686,7 @@ function viewHome() {
     </section>
     <section class="section reveal" data-d="2">
       <h2>${t('teardownTitle')} <a class="more" href="#/courses">${t('allCourses')} →</a></h2>
-      <div class="grid">${D.courses.filter(c => c.module !== 'dc').map(courseCard).join('')}</div>
+      <div class="grid">${D.courses.filter(c => c.module !== 'dc' && c.module !== 'qc').map(courseCard).join('')}</div>
       <div style="margin-top:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a></div>
@@ -731,11 +732,11 @@ function viewTeardown() {
   const mod = D.modules.find(m => m.id === 'disassembly');
   const title = isEn() ? mod.en : mod.title;
   const desc = isEn() && mod.descEn ? mod.descEn : mod.desc;
-  const others = D.courses.filter(c => c.category !== '传动' && c.id !== 'upper-lower' && c.module !== 'dc');
+  const others = D.courses.filter(c => c.category !== '传动' && c.id !== 'upper-lower' && c.module !== 'dc' && c.module !== 'qc');
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/courses">${t('courses')}</a> / ${esc(title)}</div>
       <h1>${esc(title)}</h1><p class="sub">${esc(desc)}</p></div>
-    <section class="section"><h2>${tf('teardownCount', { n: D.courses.filter(c => c.module !== 'dc').length })}</h2>
+    <section class="section"><h2>${tf('teardownCount', { n: D.courses.filter(c => c.module !== 'dc' && c.module !== 'qc').length })}</h2>
       <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px"><a class="module-card" href="#/reducers">
         <div class="mc-body"><h3>${t('jointModuleTitle')}<span class="en">JOINT MODULE</span></h3><p>${t('jointModuleDesc')}</p><span class="go">${t('enterModule')}</span></div>
       </a><a class="module-card" href="#/course/upper-lower">
@@ -1107,9 +1108,10 @@ function viewCourseTab(c, tab) {
       <div class="num">${String(s.n).padStart(2, '0')}</div>
       <div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>
       ${s.look ? `<div class="look">${t('seeInModel')}<button type="button" data-look="${esc(s.look)}">${tf('viewPart', { look: esc(s.look) })}</button></div>` : ''}
-      ${c.exploded && c.id !== 'upper-lower' ? `<img class="step-img" src="${esc(c.exploded)}" alt="${t('explodedAlt')}" loading="lazy">` : ''}</div>
+      ${c.exploded && c.id !== 'upper-lower' && c.id !== 'data-qc' ? `<img class="step-img" src="${esc(c.exploded)}" alt="${t('explodedAlt')}" loading="lazy">` : ''}</div>
     </div>`).join('')}</div>
     ${c.id === 'upper-lower' && c.exploded ? `<figure class="chain-ref"><img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} 结构总图" loading="lazy"><figcaption>结构总图（参考）——整条链路的总览图，不是某一步的配图；每一步讲什么，看上面链路图里亮起的节点</figcaption></figure>` : ''}
+    ${c.id === 'data-qc' && c.exploded ? `<figure class="chain-ref"><img class="exploded-img" src="${esc(c.exploded)}" alt="${esc(c.title)} 流程总图" loading="lazy"><figcaption>流程总图（参考）——数据质检六步流程的总览，不是某一步的配图</figcaption></figure>` : ''}
     ${(c.whys || []).map(w => `<div class="why-box"><h3>💡 ${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join('')}
     ${c.hold ? `<div class="why-box" style="background:#FFF7E6;border-left-color:#B45309"><h3>🤔 ${esc(c.hold.q)}</h3><p>${esc(c.hold.text)}</p></div>` : ''}`;
     bindChainHighlight();
@@ -1304,7 +1306,6 @@ function viewDc() {
       <a class="card" href="#/dc/video"><img class="cover" src="assets/covers/data-collection-cover.png" alt="${t('dcVideoTitle')}" loading="lazy"><div class="c-body"><h3>${t('dcVideoTitle')}</h3><p class="c-desc">${t('dcVideoDesc2')}</p><div class="c-meta"><span class="tag">${t('tagVideo')}</span><span class="tag gray">05:09</span></div></div></a>
       <a class="card" href="#/dc/quiz"><div class="c-body"><h3>${t('dcQuizTitle')}</h3><p class="c-desc">${t('dcQuizDesc')}</p><div class="c-meta"><span class="tag">${t('tagQuiz')}</span><span class="tag gray">${t('tagQuizCount')}</span></div></div></a>
     </div>
-        ${(() => { const qc = D.courses.find(c => c.id === 'data-qc'); return qc ? `<section class="section"><h2>${t('dcSequel')}</h2><div class="grid">${courseCard(qc)}</div></section>` : ''; })()}
 <section class="section"><h2>${t('dcDiagrams')}</h2>
       <div class="dc-diagrams">${DC_DIAGRAMS.map(([src, key]) => { const cap = t(key); return `<figure><img src="${esc(src)}" alt="${esc(cap)}" loading="lazy" onerror="this.closest('figure').style.display='none'"><figcaption>${esc(cap)}</figcaption></figure>`; }).join('')}</div>
     </section>
@@ -1315,7 +1316,7 @@ function viewDcArticle() {
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/dc">${t('dcTitle')}</a> / ${t('tagArticle')}</div>
       <h1>${t('dcArticleTitle')}</h1><p class="sub">${t('dcArticleSub')}</p></div>
     <div class="dc-article">${D.dataCollection.articleHtml}</div>
-    <div class="detail-actions"><a class="btn" href="#/dc/video">${t('watchVideo')}</a><a class="btn ghost" href="#/dc/quiz">${t('doQuiz')}</a><a class="btn ghost" href="#/course/data-qc">${t('dcNextQc')}</a></div>
+    <div class="detail-actions"><a class="btn" href="#/dc/video">${t('watchVideo')}</a><a class="btn ghost" href="#/dc/quiz">${t('doQuiz')}</a></div>
   </div>`;
 }
 function viewDcVideo() {
@@ -1335,6 +1336,19 @@ function viewDcQuiz() {
     <div class="detail-actions"><a class="btn ghost" href="#/dc/article">${t('readArticle')}</a><a class="btn ghost" href="#/dc/video">${t('watchVideo')}</a></div>
   </div>`;
   bindQuiz($('#dc-quiz'), D.dataCollection.quiz, 'dc');
+}
+
+function viewQc() {
+  const mod = D.modules.find(m => m.id === 'qc');
+  const title = isEn() ? mod.en : mod.title;
+  const desc = isEn() && mod.descEn ? mod.descEn : mod.desc;
+  const list = D.courses.filter(c => c.module === 'qc');
+  app.innerHTML = `<div class="page">
+    <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/courses">${t('courses')}</a> / ${esc(title)}</div>
+      <h1>${esc(title)}</h1><p class="sub">${esc(desc)}</p></div>
+    <section class="section"><div class="grid">${list.map(courseCard).join('')}</div></section>
+  </div>`;
+  bindFavButtons(app);
 }
 
 /* ---------------- 认识人形机器人 ---------------- */

@@ -1,7 +1,7 @@
 // 具身智能人形机器人知识平台 · 公开版 SPA
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
-import { Viewer } from './viewer.js';
+import { Viewer } from './viewer.js?v=20261223r5'; // 拇指修复第 5 轮：加版本参数强制各端取新版 viewer.js（云端浏览器硬刷新仍命中旧缓存）
 import { cloud } from './cloud.js';
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 

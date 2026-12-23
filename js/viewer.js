@@ -38,6 +38,7 @@ export class Viewer {
     this.units = [];       // {obj, base, dir}
     this.graspPivots = []; // {pivot, axis, angle}
     this.graspTendons = []; // 通长腱绳：抓握时藏起来（刚性转不动，会变成斜插的棍子）
+    this.graspHidden = []; // 抓握时藏起来的刚性件：拇指对掌座（根部波纹管罩，固定在掌上不会跟拇指摆动）
     this.selected = null;
     this.hovered = null;
     this.isolated = null; // 零件清单隔离态：只显示这一个单元，其余隐藏
@@ -914,10 +915,10 @@ export class Viewer {
     const byName = {};
     scene.traverse((o) => { if (o.name) byName[o.name] = o; });
     const maxAngles = [1.5, 1.8, 1.2]; // 近 / 中 / 远节最大卷曲角（弧度）——要握成拳，指尖得扣到掌心：真人握拳三节合计约 260°，之前 [0.55, 0.75, 0.9] 只卷一半，成不了拳
-    const thumbAngles = [0.6, 0.8]; // 拇指两节卷曲角：之前 [1.1, 1.4] 合计 143° 把指尖钩回腕侧，
-    // 100% 时指尖 x=-0.037、落在掌面上够不着四指（线上核查）；减到 [0.6, 0.8] 后
-    // 指尖 x=-0.014、y 盖住食指，正好搭在卷曲的四指正面（食指/中指前方），
-    // 与根部对掌 -0.8 rad 合成握拳姿态。卷曲再大指尖又钩回腕侧，再小拇指压不到四指正面。
+    const thumbAngles = [0.25, 0.3]; // 拇指两节卷曲角（第 5 轮）：卷曲是把指尖往掌面法向（+Z）抬，
+    // 总卷曲 0.55 rad 时指尖刚好贴住四指前表面（球心 z≈0.038，四指前表面 0.030 + 球半径 0.008）；
+    // 之前 [0.6, 0.8] 合计 1.4 rad 把指尖顶到 z≈0.053、悬在四指前方 20mm，侧面看是浮着的。
+    // 卷曲只负责"贴上四指"，横过四指靠下面的对掌摆动，别用卷曲去够位置。
     for (const f of fingers) {
       const meshes = f.segs.map(n => byName[n]).filter(Boolean);
       if (meshes.length < 2) continue;
@@ -959,7 +960,10 @@ export class Viewer {
         // 摆动轴 = 掌面法向（绕 Z 把拇指从 45° 外展位摆到与四指平行）；
         // 与近节卷曲合成一条记录（setGrasp 里先卷曲、再摆动），不新增场景节点，
         // 所以零件清单的单元数不受影响。
-        this.graspPivots.push({ pivot: pivots[0].pivot, axis: PALM_NORMAL.clone(), angle: -0.8 });
+        // 第 5 轮：-0.8 rad 只把拇指从 45° 摆到约 0°（指向四指根部），指尖还停在掌面右上角；
+        // -1.2 rad（约 -69°）摆到约 -24°，指尖落在食指/中指分界、x 盖住四指中段，
+        // 与卷曲 [0.25, 0.3] 合成：球心 (-0.0008, -0.0044, 0.0384)，贴住四指正面。
+        this.graspPivots.push({ pivot: pivots[0].pivot, axis: PALM_NORMAL.clone(), angle: -1.2 });
       }
       // 手指上的附件也要跟着卷，不然骨头卷了、外壳和腱绳还直挺挺留在原地，
       // 从正面看手指就像没动（之前“握不成拳”就是这个原因）：
@@ -983,6 +987,13 @@ export class Viewer {
       const tendon = byName[`屈肌腱绳（${f.name}）`];
       if (tendon) this.graspTendons.push(tendon);
     }
+    // 对掌座（拇指根部的波纹管罩）是固定在掌上的刚性件，不跟拇指摆动；
+    // 抓握时它还竖在原地（45° 朝外上方），从正面看像一根没动的拇指——
+    // 第 5 轮查实线上"拇指竖在掌顶、球在最上方手指上方"就是它，不是拇指本身
+    // （拇指两节在旧参数下其实已经下来了，只是被它挡住了）。
+    // 所以抓握时和腱绳一样藏起来，松开再显示；GLB 不动，零件数不受影响。
+    const oppBase = byName['拇指对掌座'];
+    if (oppBase) this.graspHidden.push(oppBase);
   }
 
   setGrasp(v) {
@@ -998,6 +1009,8 @@ export class Viewer {
     for (const [pivot, q] of composed) pivot.quaternion.copy(q);
     // 腱绳是通长细杆，卷起来没法跟着弯，抓握一开始就藏起来（它在真手里藏在指肚内侧）
     for (const t of this.graspTendons) t.visible = v < 0.02;
+    // 对掌座波纹管罩同理：它是固定在掌上的，抓握时藏起来，松开再显示
+    for (const o of this.graspHidden) o.visible = v < 0.02;
     // 卷曲会改变零件包围盒下沿，圆盘跟随（拆解态下尤其要跟住）
     this._updateDisc();
   }

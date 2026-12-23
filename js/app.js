@@ -91,7 +91,7 @@ const I18N = {
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
-    spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转', spinRotor: '转子', spinStopped: '已停止',
+    spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转', spinRotor: '转子', spinStopped: '已停止', spinRunReducer: '▶ 减速器运转', spinLabelWave: '波发生器', spinLabelInput: '输入轴', spinLabelSun: '太阳轮',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
     seeInModel: '模型里看：', viewPart: '看{look} ↗', explodedAlt: '爆炸拆解图',
@@ -237,7 +237,7 @@ const I18N = {
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
-    spinRun: '▶ Run motor', spinStop: '⏸ Stop', spinRotor: 'Rotor', spinStopped: 'Stopped',
+    spinRun: '▶ Run motor', spinStop: '⏸ Stop', spinRotor: 'Rotor', spinStopped: 'Stopped', spinRunReducer: '▶ Run reducer', spinLabelWave: 'Wave generator', spinLabelInput: 'Input shaft', spinLabelSun: 'Sun gear',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
     seeInModel: 'See in the model: ', viewPart: 'View {look} ↗', explodedAlt: 'Exploded view',
@@ -948,6 +948,61 @@ const JOINT_VIEWER_OPTS = {
     carrier: ['行星架与销轴', '输出安装法兰'],
   },
 };
+/* ---------------- 谐波减速器三维课堂专属配置 ----------------
+   减速比 50:1（课文案：波发生器转一周，柔轮相对刚轮转过 2 个齿；2 齿差 + 50:1
+   反推柔轮 100 齿、刚轮 102 齿）。刚轮固定，柔轮输出反向：输出 = -输入/50。
+   模型轴向是 Y（电机课是 X）。柔轮真实椭圆变形未模拟（刚性网格无法逐帧变形），
+   以"波发生器快转 + 柔轮慢速反向转"的转速差表达啮合关系。 */
+const HARMONIC_VIEWER_OPTS = {
+  spin: {
+    speed: 2.094, // 输入轴 120°/s，与电机课一致
+    axis: 'y',
+    label: 'spinLabelWave', // 读数标签：波发生器
+    roles: [
+      { name: 'input', list: ['输入轴', '椭圆凸轮', '柔性轴承内圈', '柔性轴承外圈', '滚珠组', '保持架'], ratio: 1, dir: 1 },
+      { name: 'output', list: ['杯形柔轮', '柔轮外齿', '膜片过渡区', '输出法兰盘', '输出轴'], ratio: 1 / 50, dir: -1 },
+    ],
+  },
+};
+/* ---------------- RV 减速器三维课堂专属配置 ----------------
+   减速比 33:1（课文案：速比 = 1 + (24/18)×24 = 33；输入和输出是同一个方向转）。
+   输出 = +输入/33；曲柄轴绝对转速 = -23/33 × 输入（自转），中心随输出架 +1/33 公转；
+   摆线轮自转 +1/33，中心随曲柄偏心 -23/33 公转。模型轴向是 Y。
+   摆线轮偏心距实测仅约 0.2mm（课文案 2mm 未在模型里体现），公转肉眼不可见，
+   可见的是摆线轮 +1/33 的慢速自转与输出架同速。 */
+const RV_VIEWER_OPTS = {
+  spin: {
+    speed: 2.094, // 输入轴 120°/s，与电机课一致
+    axis: 'y',
+    label: 'spinLabelInput', // 读数标签：输入轴
+    roles: [
+      { name: 'input', list: ['输入轴', '18齿输入正齿轮'], ratio: 1, dir: 1 },
+      { name: 'crank', list: ['曲柄轴 A', '曲柄轴 B', '24齿正齿轮 A', '24齿正齿轮 B'], ratio: 23 / 33, dir: -1, orbit: 1 / 33 },
+      { name: 'cycloid', list: ['摆线轮 A', '摆线轮 B'], ratio: 1 / 33, dir: 1, orbit: -23 / 33 },
+      { name: 'output', list: ['输出架', '输出轴'], ratio: 1 / 33, dir: 1 },
+    ],
+  },
+};
+/* ---------------- 行星减速器（对比页 planetary 模型）三维课堂专属配置 ----------------
+   减速比 4:1（与关节课同一套行星轮系：太阳轮输入、内齿圈固定，行星架输出 = 输入/4）。
+   模型是独立的行星减速器（planetary-reducer.glb，16 件），节点名与电机课的关节模型不同，
+   故单独配一份。轴向是 X（包围盒 32.4×74×74mm，薄边在 X）。 */
+const PLANETARY_VIEWER_OPTS = {
+  spin: {
+    speed: 2.094, // 太阳轮 120°/s，与电机课一致
+    axis: 'x',
+    label: 'spinLabelSun', // 读数标签：太阳轮
+    roles: [
+      // 输入：太阳轮（齿圈 + 轴孔倒角，随太阳轮转）
+      { name: 'input', list: ['太阳轮齿圈', '太阳轮轴孔倒角'], ratio: 1, dir: 1 },
+      // 行星轮：自转 -1/2，中心随行星架 +1/4 公转
+      { name: 'planet', list: ['行星轮 1', '行星轮 2', '行星轮 3'], ratio: 1 / 2, dir: -1, orbit: 1 / 4 },
+      // 输出：行星架 + 销轴/挡圈/衬套（随行星架走）+ 输出法兰组件，= 输入/4
+      { name: 'output', list: ['行星架', '淬硬销轴', '销轴挡圈', '行星轮衬套', '法兰盘', '轴颈与定位凸台', '端面车削纹', '法兰孔口与轴肩圆角'], ratio: 1 / 4, dir: 1 },
+      // 不动：内齿圈（固定）、外缘安装圈、齿圈定位端面
+    ],
+  },
+};
 // 电机运转读数：轮询 viewer._spinAngle（挂钟运转，速率 2.094 rad/s = 120°/s = 20 rpm）。
 // 只读数字、不动三维场景；角度取 0–359°，转速由 spinCfg.speed 换算。
 function spinReadoutText(viewer, angle, stopped) {
@@ -955,13 +1010,15 @@ function spinReadoutText(viewer, angle, stopped) {
   const deg = Math.round((((angle % twoPi) + twoPi) % twoPi) * 180 / Math.PI);
   const speed = (viewer.spinCfg && viewer.spinCfg.speed) || 2.094;
   const rpm = Math.round(speed * 60 / twoPi);
-  return stopped ? `${t('spinRotor')} ${deg}° · ${t('spinStopped')}` : `${t('spinRotor')} ${deg}° · ${rpm} rpm`;
+  const label = viewer.spinCfg && viewer.spinCfg.label ? t(viewer.spinCfg.label) : t('spinRotor');
+  return stopped ? `${label} ${deg}° · ${t('spinStopped')}` : `${label} ${deg}° · ${rpm} rpm`;
 }
 // 电机运转按钮接线（课程页与关节模组页共用）：点一下转、再点停；复位视角时一并停下
 function bindSpinButton(viewer, box) {
   const btn = box.querySelector('#vc-spin');
   if (!btn || typeof viewer.setSpin !== 'function') return null;
   const readout = box.querySelector('#vc-spin-readout');
+  const runText = viewer.spinCfg && viewer.spinCfg.label ? t('spinRunReducer') : t('spinRun');
   const stopReadout = () => { if (box._spinTimer) { clearInterval(box._spinTimer); box._spinTimer = null; } };
   const startReadout = () => {
     stopReadout();
@@ -977,7 +1034,7 @@ function bindSpinButton(viewer, box) {
     const angleBefore = viewer._spinAngle; // setSpin(false) 会把角度清零，先记下来再停
     const on = viewer.setSpin(!wasOn);
     btn.classList.toggle('on', on);
-    btn.textContent = on ? t('spinStop') : t('spinRun');
+    btn.textContent = on ? t('spinStop') : runText;
     if (on) startReadout();
     else {
       stopReadout();
@@ -993,7 +1050,7 @@ function stopSpinButton(viewer, box) {
   viewer.setSpin(false);
   if (box && box._stopSpinReadout) box._stopSpinReadout();
   const btn = box ? box.querySelector('#vc-spin') : null;
-  if (btn) { btn.classList.remove('on'); btn.textContent = t('spinRun'); }
+  if (btn) { btn.classList.remove('on'); btn.textContent = viewer.spinCfg && viewer.spinCfg.label ? t('spinRunReducer') : t('spinRun'); }
   const readout = box ? box.querySelector('#vc-spin-readout') : null;
   if (readout) { readout.hidden = false; readout.textContent = spinReadoutText(viewer, angleBefore, true); }
 }
@@ -1019,7 +1076,7 @@ function viewCourseTab(c, tab) {
         <button type="button" class="vc-btn" id="vc-explode">${t('explode')}</button>
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
-        ${c.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
+        ${['joint', 'harmonic', 'rv'].includes(c.id) ? `<button type="button" class="vc-btn" id="vc-spin">${t(c.id === 'joint' ? 'spinRun' : 'spinRunReducer')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
       ${c.grasp ? `<div class="grasp-row"><span>${t('grasp')}</span><input type="range" id="vc-grasp" min="0" max="100" value="0"><span id="vc-grasp-val">${t('graspOpen')}</span></div>` : ''}
@@ -1035,7 +1092,7 @@ function viewCourseTab(c, tab) {
     const box = $('#viewer-box');
     let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer(box, {
-      ...(c.id === 'joint' ? JOINT_VIEWER_OPTS : {}),
+      ...(c.id === 'joint' ? JOINT_VIEWER_OPTS : c.id === 'harmonic' ? HARMONIC_VIEWER_OPTS : c.id === 'rv' ? RV_VIEWER_OPTS : {}),
       grasp: !!c.grasp,
       grip: !!c.grip,
       hlColor: store.hlColor || '#1A5C46',
@@ -1229,14 +1286,14 @@ function viewReducers(type) {
         <button type="button" class="vc-btn" id="vc-explode">${t('explode')}</button>
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
-        ${cur.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
+        ${['joint', 'harmonic', 'rv', 'planetary'].includes(cur.id) ? `<button type="button" class="vc-btn" id="vc-spin">${t(cur.id === 'joint' ? 'spinRun' : 'spinRunReducer')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
     </div>
     <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span><button type="button" class="btn ghost small" id="show-all-parts" hidden>${t('showAllParts')}</button></h3><div class="parts-list" id="parts-list"></div></div>`;
     let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer($('#viewer-box'), {
-      ...(cur.id === 'joint' ? JOINT_VIEWER_OPTS : {}),
+      ...(cur.id === 'joint' ? JOINT_VIEWER_OPTS : cur.id === 'harmonic' ? HARMONIC_VIEWER_OPTS : cur.id === 'rv' ? RV_VIEWER_OPTS : cur.id === 'planetary' ? PLANETARY_VIEWER_OPTS : {}),
       hlColor: store.hlColor || '#1A5C46',
       hlStyle: store.hlStyle || 'outline',
       onPart: (name) => { const el = $('#viewer-part'); if (el) el.textContent = name ? t('selected') + name : ''; },

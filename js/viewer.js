@@ -46,10 +46,33 @@ export class Viewer {
     this.hlColor = Viewer.parseHex(opts.hlColor) || 0x1a5c46;
     // 高亮样式：'outline' 轮廓（默认）/ 'glow' 整体发光，可在设置里切换（opts.hlStyle）
     this.hlStyle = opts.hlStyle === 'glow' ? 'glow' : 'outline';
-    // 电机运转动画（关节课）：opts.spin = { speed, rotor:[名/组], planet:[...], carrier:[...] }
-    // 减速比 4:1（课内数据：内齿圈 54 齿、太阳轮 18 齿，1+54/18=4）：转子/太阳轮 ω，
-    // 行星架/法兰 ω/4；行星轮公转 ω/4、自转 -ω/2（固定内齿圈时 ωp = 2ωc - ωs）。
+    // 运转动画：opts.spin = { speed, axis, roles:[{ name, list:[名/组], ratio, dir, orbit? }] }
+    // 每个角色自转角 = _spinAngle × ratio × dir（绕 axis 轴）；带 orbit 的角色几何中心
+    // 还按 _spinAngle × orbit 绕主轴公转（行星轮 / RV 曲柄轴与摆线轮）。
+    // 旧写法（电机课）{ speed, rotor:[...], planet:[...], carrier:[...] }仍兼容：
+    // rotor → ratio 1，carrier → 0.25，planet → 自转 -0.5、公转 +0.25，轴 X。
+    // 电机 4:1（内齿圈 54 齿、太阳轮 18 齿，1+54/18=4）：转子/太阳轮 ω，行星架/法兰 ω/4；
+    // 行星轮公转 ω/4、自转 -ω/2（固定内齿圈时 ωp = 2ωc - ωs）。
     this.spinCfg = opts.spin || null;
+    if (this.spinCfg && !this.spinCfg.roles) {
+      const c = this.spinCfg;
+      this.spinCfg = {
+        speed: c.speed,
+        axis: 'x',
+        roles: [
+          { name: 'rotor', list: c.rotor || [], ratio: 1, dir: 1 },
+          { name: 'carrier', list: c.carrier || [], ratio: 0.25, dir: 1 },
+          { name: 'planet', list: c.planet || [], ratio: 0.5, dir: -1, orbit: 0.25 },
+        ].filter(r => r.list.length),
+      };
+    }
+    // 运转旋转轴（世界轴）：电机课 X；谐波/RV 模型轴向是 Y。默认 X。
+    this._spinAxis = new THREE.Vector3(1, 0, 0);
+    if (this.spinCfg) {
+      const ax = String(this.spinCfg.axis || 'x').toLowerCase();
+      if (ax === 'y') this._spinAxis.set(0, 1, 0);
+      else if (ax === 'z') this._spinAxis.set(0, 0, 1);
+    }
     this.spinOn = false;
     this._spinAngle = 0;
     this._spinT0 = 0; // 运转起始挂钟（转角按挂钟算，与帧率无关）
@@ -172,7 +195,7 @@ export class Viewer {
     return out;
   }
 
-  // 组合朝向：爆炸翻面（绕世界 Y，角度 = flip × 翻面进度）× 运转自转（绕电机轴 X）× 原始朝向。
+  // 组合朝向：爆炸翻面（绕世界 Y，角度 = flip × 翻面进度）× 运转自转（绕 spin 轴，角度 = _spinAngle × ratio × dir）× 原始朝向。
   // 翻面进度：f 小于 explodeFlipStart 时为 0，之后线性到 1（板子先散开、再翻面，不撞后盖）。
   _applyUnitQuat(u) {
     if (!u.baseQuat) return;
@@ -188,14 +211,15 @@ export class Viewer {
     }
     if (this.spinOn && u.spinRole) {
       const a = this._spinAngle;
-      const sa = u.spinRole === 'rotor' ? a : u.spinRole === 'carrier' ? a / 4 : -a / 2;
-      this._tmpQ2.setFromAxisAngle(this._tmpX, sa);
+      const sa = a * u.spinRatio * u.spinDir;
+      this._tmpQ2.setFromAxisAngle(this._spinAxis, sa);
       q.multiply(this._toLocalQuat(u, this._tmpQ2, this._tmpQ3));
     }
     u.obj.quaternion.copy(q).multiply(u.baseQuat);
   }
 
-  // 行星轮公转：几何中心绕电机轴（世界 X 轴）转 angle/4，自转绝对角 -angle/2。
+  // 带 orbit 的角色：几何中心绕 spin 轴按 angle × orbit 公转，自转角 angle × ratio × dir。
+  // （电机行星轮：公转 +a/4、自转 -a/2；RV 曲柄轴：公转 +a/33、自转 -23a/33；摆线轮：公转 -23a/33、自转 +a/33。）
   // 中心按 +a/4 公转，mesh 原点 = 公转后中心 − 当前总朝向 × 中心偏移；
   // 位置在世界坐标下算完再换回局部坐标。朝向见 _applyUnitQuat。
   _applyPlanetPos(u) {
@@ -204,10 +228,10 @@ export class Viewer {
     const wp = this._tmpV1.copy(u.parentPos).add(this._tmpV2.copy(u._pos0).applyQuaternion(u.parentQuat));
     // 未公转的几何中心世界坐标（只用原始朝向，不含自转）
     const cw = this._tmpV3.copy(wp).add(this._tmpV4.copy(u.orbitC).applyQuaternion(this._tmpQ1.copy(u.parentQuat).multiply(u.baseQuat)));
-    // 中心按 +a/4 公转
-    cw.applyAxisAngle(this._tmpX, a / 4);
-    // 当前总朝向 = RotX(-a/2) × parentQuat × baseQuat（与 _applyUnitQuat 一致）
-    this._tmpQ2.setFromAxisAngle(this._tmpX, -a / 2);
+    // 中心按 a × orbit 公转
+    cw.applyAxisAngle(this._spinAxis, a * u.spinOrbit);
+    // 当前总朝向 = RotAxis(a × ratio × dir) × parentQuat × baseQuat（与 _applyUnitQuat 一致）
+    this._tmpQ2.setFromAxisAngle(this._spinAxis, a * u.spinRatio * u.spinDir);
     this._tmpQ3.copy(u.parentQuat).multiply(u.baseQuat);
     this._tmpQ2.multiply(this._tmpQ3);
     const off = this._tmpV4.copy(u.orbitC).applyQuaternion(this._tmpQ2);
@@ -215,8 +239,8 @@ export class Viewer {
     u.obj.position.copy(pw.sub(u.parentPos)).applyQuaternion(this._tmpQ1.copy(u.parentQuat).invert());
   }
 
-  // 电机运转开关：点一下转起来，再点停下并恢复原位（位置与朝向都回装配态）。
-  // 没有 spin 配置的课程返回 false（按钮只在有关节课的课堂上显示）。
+  // 运转开关：点一下转起来，再点停下并恢复原位（位置与朝向都回装配态）。
+  // 没有 spin 配置的课程返回 false（按钮只在配了 spin 的课堂上显示）。
   setSpin(on) {
     if (!this.spinCfg) return false;
     on = !!on;
@@ -686,7 +710,7 @@ export class Viewer {
       u.base = u.obj.position.clone();
       u.baseQuat = u.obj.quaternion.clone();
       u.gripOffset = new THREE.Vector3(); // 夹爪开合偏移，默认零，与拆解位移叠加
-      u._pos0 = new THREE.Vector3(); // 未公转的基准位置（base + 拆解位移 + 夹爪偏移），行星轮公转以此为基准
+      u._pos0 = u.base.clone(); // 未公转的基准位置（base + 拆解位移 + 夹爪偏移），行星轮公转以此为基准；加载时即 base（旧写法是零向量，base 非零的模型首次运转会整体偏移——行星对比模型）
       const b = new THREE.Box3().setFromObject(u.obj);
       const c = b.getCenter(new THREE.Vector3());
       const dir = c.clone().sub(center);
@@ -712,10 +736,21 @@ export class Viewer {
       u.boost = matchMap(this.explodeBoost, u.name, u.group) || 0;
       u.flip = matchMap(this.explodeFlip, u.name, u.group) || 0;
       u.spinRole = null;
+      u.spinRatio = 1;
+      u.spinDir = 1;
+      u.spinOrbit = null;
       if (this.spinCfg) {
-        if (matchList(this.spinCfg.rotor, u.name, u.group)) u.spinRole = 'rotor';
-        else if (matchList(this.spinCfg.planet, u.name, u.group)) u.spinRole = 'planet';
-        else if (matchList(this.spinCfg.carrier, u.name, u.group)) u.spinRole = 'carrier';
+        const roles = this.spinCfg.roles || [];
+        for (let i = 0; i < roles.length; i++) {
+          const r = roles[i];
+          if (r && r.list && matchList(r.list, u.name, u.group)) {
+            u.spinRole = r.name || ('role' + i);
+            u.spinRatio = (r.ratio === undefined ? 1 : r.ratio);
+            u.spinDir = (r.dir === undefined ? 1 : r.dir);
+            u.spinOrbit = (r.orbit === undefined || r.orbit === null) ? null : r.orbit;
+            break;
+          }
+        }
       }
     }
   }
@@ -766,7 +801,7 @@ export class Viewer {
       if (u.gripOffset) u.obj.position.add(u.gripOffset);
       u._pos0.copy(u.obj.position);
       this._applyUnitQuat(u);
-      if (this.spinOn && u.spinRole === 'planet') this._applyPlanetPos(u);
+      if (this.spinOn && u.spinOrbit != null) this._applyPlanetPos(u);
     }
   }
 
@@ -1030,7 +1065,7 @@ export class Viewer {
       for (const u of this.units) {
         if (!u.spinRole) continue;
         this._applyUnitQuat(u);
-        if (u.spinRole === 'planet') this._applyPlanetPos(u);
+        if (u.spinOrbit != null) this._applyPlanetPos(u);
       }
     }
     this.renderer.render(this.scene, this.camera);

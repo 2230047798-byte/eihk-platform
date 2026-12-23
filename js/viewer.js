@@ -914,7 +914,10 @@ export class Viewer {
     const byName = {};
     scene.traverse((o) => { if (o.name) byName[o.name] = o; });
     const maxAngles = [1.5, 1.8, 1.2]; // 近 / 中 / 远节最大卷曲角（弧度）——要握成拳，指尖得扣到掌心：真人握拳三节合计约 260°，之前 [0.55, 0.75, 0.9] 只卷一半，成不了拳
-    const thumbAngles = [1.1, 1.4]; // 拇指两节：横过掌心压住四指即可，太大反而穿进手指
+    const thumbAngles = [0.6, 0.8]; // 拇指两节卷曲角：之前 [1.1, 1.4] 合计 143° 把指尖钩回腕侧，
+    // 100% 时指尖 x=-0.037、落在掌面上够不着四指（线上核查）；减到 [0.6, 0.8] 后
+    // 指尖 x=-0.014、y 盖住食指，正好搭在卷曲的四指正面（食指/中指前方），
+    // 与根部对掌 -0.8 rad 合成握拳姿态。卷曲再大指尖又钩回腕侧，再小拇指压不到四指正面。
     for (const f of fingers) {
       const meshes = f.segs.map(n => byName[n]).filter(Boolean);
       if (meshes.length < 2) continue;

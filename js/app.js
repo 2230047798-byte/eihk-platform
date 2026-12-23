@@ -91,7 +91,7 @@ const I18N = {
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
-    spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转',
+    spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转', spinRotor: '转子', spinStopped: '已停止',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
     seeInModel: '模型里看：', viewPart: '看{look} ↗', explodedAlt: '爆炸拆解图',
@@ -237,7 +237,7 @@ const I18N = {
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
-    spinRun: '▶ Run motor', spinStop: '⏸ Stop',
+    spinRun: '▶ Run motor', spinStop: '⏸ Stop', spinRotor: 'Rotor', spinStopped: 'Stopped',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
     seeInModel: 'See in the model: ', viewPart: 'View {look} ↗', explodedAlt: 'Exploded view',
@@ -947,22 +947,54 @@ const JOINT_VIEWER_OPTS = {
     carrier: ['行星架与销轴', '输出安装法兰'],
   },
 };
+// 电机运转读数：轮询 viewer._spinAngle（挂钟运转，速率 2.094 rad/s = 120°/s = 20 rpm）。
+// 只读数字、不动三维场景；角度取 0–359°，转速由 spinCfg.speed 换算。
+function spinReadoutText(viewer, angle, stopped) {
+  const twoPi = Math.PI * 2;
+  const deg = Math.round((((angle % twoPi) + twoPi) % twoPi) * 180 / Math.PI);
+  const speed = (viewer.spinCfg && viewer.spinCfg.speed) || 2.094;
+  const rpm = Math.round(speed * 60 / twoPi);
+  return stopped ? `${t('spinRotor')} ${deg}° · ${t('spinStopped')}` : `${t('spinRotor')} ${deg}° · ${rpm} rpm`;
+}
 // 电机运转按钮接线（课程页与关节模组页共用）：点一下转、再点停；复位视角时一并停下
 function bindSpinButton(viewer, box) {
   const btn = box.querySelector('#vc-spin');
   if (!btn || typeof viewer.setSpin !== 'function') return null;
+  const readout = box.querySelector('#vc-spin-readout');
+  const stopReadout = () => { if (box._spinTimer) { clearInterval(box._spinTimer); box._spinTimer = null; } };
+  const startReadout = () => {
+    stopReadout();
+    if (readout) { readout.hidden = false; readout.textContent = spinReadoutText(viewer, viewer._spinAngle, false); }
+    box._spinTimer = setInterval(() => {
+      // 停转、读数已离页或课堂已销毁时自停，不留泄漏的定时器
+      if (!viewer.spinOn || !readout || !document.contains(readout)) { stopReadout(); return; }
+      readout.textContent = spinReadoutText(viewer, viewer._spinAngle, false);
+    }, 100);
+  };
   btn.addEventListener('click', () => {
-    const on = viewer.setSpin(!viewer.spinOn);
+    const wasOn = viewer.spinOn;
+    const angleBefore = viewer._spinAngle; // setSpin(false) 会把角度清零，先记下来再停
+    const on = viewer.setSpin(!wasOn);
     btn.classList.toggle('on', on);
     btn.textContent = on ? t('spinStop') : t('spinRun');
+    if (on) startReadout();
+    else {
+      stopReadout();
+      if (readout) { readout.hidden = false; readout.textContent = spinReadoutText(viewer, angleBefore, true); }
+    }
   });
+  box._stopSpinReadout = stopReadout; // 供 stopSpinButton（复位视角）调用
   return btn;
 }
 function stopSpinButton(viewer, box) {
   if (!viewer || !viewer.spinOn) return;
+  const angleBefore = viewer._spinAngle; // setSpin(false) 会把角度清零，先记下来
   viewer.setSpin(false);
+  if (box && box._stopSpinReadout) box._stopSpinReadout();
   const btn = box ? box.querySelector('#vc-spin') : null;
   if (btn) { btn.classList.remove('on'); btn.textContent = t('spinRun'); }
+  const readout = box ? box.querySelector('#vc-spin-readout') : null;
+  if (readout) { readout.hidden = false; readout.textContent = spinReadoutText(viewer, angleBefore, true); }
 }
 function viewCourseTab(c, tab) {
   const body = $('#tab-body');
@@ -986,7 +1018,7 @@ function viewCourseTab(c, tab) {
         <button type="button" class="vc-btn" id="vc-explode">${t('explode')}</button>
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
-        ${c.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button>` : ''}
+        ${c.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
       ${c.grasp ? `<div class="grasp-row"><span>${t('grasp')}</span><input type="range" id="vc-grasp" min="0" max="100" value="0"><span id="vc-grasp-val">${t('graspOpen')}</span></div>` : ''}
@@ -1195,7 +1227,7 @@ function viewReducers(type) {
         <button type="button" class="vc-btn" id="vc-explode">${t('explode')}</button>
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
-        ${cur.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button>` : ''}
+        ${cur.id === 'joint' ? `<button type="button" class="vc-btn" id="vc-spin">${t('spinRun')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
     </div>

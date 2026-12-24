@@ -76,6 +76,17 @@ export class Viewer {
     this.spinOn = false;
     this._spinAngle = 0;
     this._spinT0 = 0; // 运转起始挂钟（转角按挂钟算，与帧率无关）
+    // 深度扫描：opts.scan = { projector: '红外投射窗口', irLeft: '左红外摄像头镜片', irRight: '红外摄像头镜片' }
+    // 只对深度相机课生效；850nm 红外人眼不可见，演示里用暗红/品红可见光表达。
+    // 光束组挂在 scene 上（不进 modelRoot，不参与拆解位移与圆盘跟随），每帧按投射窗口的
+    // 世界位置重新锚定，爆炸滑杆拉开后光束跟着窗口走；关掉时整组销毁，不留残影与定时器
+    // （动画由 _loop 驱动，不另起 setInterval）。
+    this.scanCfg = opts.scan || null;
+    this.scanOn = false;
+    this._scanT0 = 0; // 扫描起始挂钟（扫动角度按挂钟算，与帧率无关）
+    this._scanGroup = null;
+    this._scanParts = null; // { sweep, cone, cone2, glow, dots, dotGeo, dotBase, light, anchors }
+    this._scanAnchor = null; // 投射窗口 mesh（每帧取其世界位置当锚点）
     // 爆炸位移加成 / 爆炸翻面：opts.explodeBoost（米）/ opts.explodeFlip（弧度），
     // key 为零件名或父组名（去 G\d+ 前缀后，如“驱动功率板”）；flip 默认从 f=0 开始，
     // opts.explodeFlipStart 可推迟翻面起始（0~1），避免翻面中途板边撞上后盖。
@@ -257,7 +268,219 @@ export class Viewer {
     return this.spinOn;
   }
 
-  // 零件清单隔离：只显示这一个单元，其余全部隐藏；传 null 恢复全部
+  // ---- 深度扫描：红外投射器向前打出激光扇面 + 光点阵列 ----
+  // 锚点按名在模型里找（名字归一化比对，兼容 GLTFLoader 的下划线化）；
+  // 找不到投射窗口时返回 false（按钮不生效），不在场景里凭空猜位置。
+  _findScanMesh(name) {
+    if (!this.modelRoot || !name) return null;
+    const norm = (s) => (s || '').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '');
+    const want = norm(name);
+    let hit = null;
+    this.modelRoot.traverse((o) => { if (!hit && o.isMesh && norm(o.name) === want) hit = o; });
+    return hit;
+  }
+
+  // 扫描开关：点一下开、再点停；模型还没加载完时先记态，_setModel 里补建光束组。
+  // 没有 scan 配置的课程返回 false（按钮只在配了 scan 的课堂上显示）。
+  setScan(on) {
+    if (!this.scanCfg) return false;
+    on = !!on;
+    if (on === this.scanOn) return this.scanOn;
+    this.scanOn = on;
+    if (on) {
+      this._scanT0 = performance.now();
+      if (this.modelRoot && !this._buildScanGroup()) {
+        this.scanOn = false;
+        this._scanT0 = 0;
+        return false;
+      }
+    } else {
+      this._scanT0 = 0;
+      this._destroyScanGroup();
+    }
+    return this.scanOn;
+  }
+
+  // 建光束组（只在开启时建）：投射窗口发出的主扇面 + 左右红外窗口的细光束 +
+  // 前方光点阵列 + 扫动亮面 + 窗口辉光。全部用 MeshBasicMaterial/PointsMaterial
+  //（加色混合、不写深度），不打实时阴影，帧成本可忽略；raycast 置空，不拦截点选。
+  _buildScanGroup() {
+    this._destroyScanGroup();
+    const anchor = this._findScanMesh(this.scanCfg.projector);
+    if (!anchor) {
+      window.__viewerError = 'scan: projector window not found: ' + this.scanCfg.projector;
+      return false;
+    }
+    this._scanAnchor = anchor;
+    const grp = new THREE.Group();
+    grp.name = '__scan_group';
+    const noRay = (o) => { o.raycast = () => {}; };
+    const beamMat = (color, opacity) => new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    // 主扇面：从窗口向前张开的锥（850nm 红外演示色：深品红），长 0.16m，
+    // 张角约 ±19°，盖住前方扫描面；内层再套一个更亮的小锥，中心亮、边缘淡。
+    const coneGeo = new THREE.CylinderGeometry(0.004, 0.055, 0.16, 32, 1, true);
+    const cone = new THREE.Mesh(coneGeo, beamMat(0xe0104f, 0.10));
+    cone.rotation.x = -Math.PI / 2; // 圆柱轴 Y → -Z：顶端（细，r=0.004）落到窗口 z=0，底端（粗）到远端 z=0.16
+    cone.position.z = 0.08;
+    cone.renderOrder = 5; noRay(cone);
+    const cone2Geo = new THREE.CylinderGeometry(0.003, 0.028, 0.16, 24, 1, true);
+    const cone2 = new THREE.Mesh(cone2Geo, beamMat(0xff2a6d, 0.16));
+    cone2.rotation.x = -Math.PI / 2;
+    cone2.position.z = 0.08;
+    cone2.renderOrder = 6; noRay(cone2);
+    // 扫动亮面：竖直亮面绕窗口处的垂直轴左右摆动（±28°），扫过扇面，
+    // 像一束激光在来回扫；亮面本身半透明，扫到哪里哪里亮。
+    const sweepPivot = new THREE.Group();
+    // 窄缝亮面（0.018m 宽）：扫过扇面时像一道激光线；之前 0.10m 宽的整面
+    // 正对相机时像一块粉色大板子，不像扫描线。
+    const sweepGeo = new THREE.PlaneGeometry(0.018, 0.10);
+    const sweep = new THREE.Mesh(sweepGeo, beamMat(0xff5c8a, 0.45));
+    sweep.position.set(0, 0, 0.10);
+    sweep.renderOrder = 7; noRay(sweep);
+    sweepPivot.add(sweep);
+    // 光点阵列：前方 0.13m 处 16×11 的点阵（结构光投射的光斑），
+    // 每个点的亮度由它到扫动亮面的距离决定——亮面扫过，点阵跟着亮起来。
+    const cols = 16, rows = 11, dotZ = 0.13;
+    const dotPos = new Float32Array(cols * rows * 3);
+    const dotCol = new Float32Array(cols * rows * 3);
+    const dotBase = new Float32Array(cols * rows); // 每点 x 坐标（算到扫面的距离用）
+    let k = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = (c / (cols - 1) - 0.5) * 0.10;
+        const y = (r / (rows - 1) - 0.5) * 0.07;
+        dotPos[k * 3] = x; dotPos[k * 3 + 1] = y; dotPos[k * 3 + 2] = dotZ;
+        dotBase[k] = x;
+        k++;
+      }
+    }
+    const dotGeo = new THREE.BufferGeometry();
+    dotGeo.setAttribute('position', new THREE.BufferAttribute(dotPos, 3));
+    dotGeo.setAttribute('color', new THREE.BufferAttribute(dotCol, 3));
+    // 圆点贴图：PointsMaterial 默认是方点，用 Canvas 画一张径向渐变的圆点，
+    // 光斑看起来才是圆的激光点（不贴图时是一片方形像素）。
+    const dotTex = (() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      const ctx = cv.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.4, 'rgba(255,255,255,0.9)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(cv);
+      return tex;
+    })();
+    const dotMat = new THREE.PointsMaterial({
+      size: 0.0032, map: dotTex, vertexColors: true, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+    });
+    const dots = new THREE.Points(dotGeo, dotMat);
+    dots.renderOrder = 8; noRay(dots);
+    // 窗口辉光：贴在投射窗口前 0.5mm 的亮盘，窗口本身"亮起来"，带呼吸脉动。
+    const glowGeo = new THREE.CircleGeometry(0.0036, 24);
+    const glow = new THREE.Mesh(glowGeo, beamMat(0xff4d7e, 0.7));
+    glow.position.z = 0.0006;
+    glow.renderOrder = 6; noRay(glow);
+    // 左右红外窗口的细光束（比主扇面暗得多）：用户要"每个摄像头的深度探测仪"
+    // 都有激光感；物理上只有投射器发光，两侧只是淡淡的示意束，略向中心收拢。
+    const sideBeams = [];
+    const q = new THREE.Quaternion();
+    this.modelRoot.getWorldQuaternion(q);
+    const qInv = q.clone().invert();
+    const projW = new THREE.Vector3();
+    anchor.getWorldPosition(projW);
+    for (const key of ['irLeft', 'irRight']) {
+      const m = this._findScanMesh(this.scanCfg[key]);
+      if (!m) continue;
+      const w = new THREE.Vector3();
+      m.getWorldPosition(w);
+      // 窗口相对投射器的偏移（换到模型局部帧，组坐标用它）
+      const off = w.clone().sub(projW).applyQuaternion(qInv);
+      const beamGeo = new THREE.CylinderGeometry(0.0011, 0.0016, 0.16, 10, 1, true);
+      const beam = new THREE.Mesh(beamGeo, beamMat(0xd81b60, 0.22));
+      beam.rotation.x = -Math.PI / 2; // 细端在窗口、粗端在远端（同主扇面）
+      beam.position.z = 0.08;
+      beam.renderOrder = 5; noRay(beam);
+      // 细束从窗口出发、略向中心收拢：绕 Y 转小角（左窗向右偏、右窗向左偏）。
+      // 注意 rotation.y 直接写在圆柱上无效（圆柱轴就是 Y，等于绕自身轴转），
+      // 必须包一层 pivot 再转 Y。
+      const pivot = new THREE.Group();
+      pivot.position.set(off.x, off.y, off.z);
+      pivot.rotation.y = off.x < 0 ? 0.06 : -0.06;
+      pivot.add(beam);
+      sideBeams.push(beam);
+      grp.add(pivot);
+    }
+    // 红外辉光灯：窗口前一点品红点光源，照亮前壳一圈（强度低、距离短，不影响性能）。
+    const light = new THREE.PointLight(0xff2a55, 0.35, 0.35, 2);
+    light.position.set(0, 0, 0.02);
+    grp.add(cone, cone2, sweepPivot, dots, glow, light);
+    grp.traverse(noRay);
+    this.scene.add(grp);
+    this._scanGroup = grp;
+    this._scanParts = { sweepPivot, sweep, cone, cone2, glow, dots, dotGeo, dotBase, light, sideBeams };
+    this._updateScan(performance.now());
+    return true;
+  }
+
+  // 每帧：锚点跟投射窗口的世界位置走（爆炸也跟得上），扫面按挂钟摆动，
+  // 点阵亮度跟着扫面位置走，扇面与辉光轻微呼吸。
+  _updateScan(now) {
+    const grp = this._scanGroup, p = this._scanParts;
+    if (!grp || !p || !this._scanAnchor) return;
+    // 锚点零件被隔离隐藏时，光束也藏起来（不悬空）
+    let vis = this._scanAnchor.visible;
+    let o = this._scanAnchor.parent;
+    while (vis && o && o !== this.scene) { vis = o.visible !== false; o = o.parent; }
+    grp.visible = vis;
+    if (!vis) return;
+    const anchorW = this._tmpV1;
+    this._scanAnchor.getWorldPosition(anchorW);
+    grp.position.copy(anchorW);
+    // 朝向：模型根节点的世界朝向（本模型无旋转，即 +Z 朝前）；窗口法线即 +Z。
+    if (this.modelRoot) this.modelRoot.getWorldQuaternion(grp.quaternion);
+    // 锚点贴在窗口表面外 0.5mm，免得锥底扎进壳里
+    grp.translateZ(0.0005);
+    const t = (now - (this._scanT0 || now)) / 1000;
+    const sweepX = Math.sin(t * 1.4) * 0.042; // 扫面中心 x（米），±42mm
+    p.sweepPivot.rotation.y = Math.asin(Math.max(-1, Math.min(1, sweepX / 0.10)));
+    const breathe = 0.5 + 0.5 * Math.sin(t * 3.0);
+    p.cone.material.opacity = 0.08 + 0.04 * breathe;
+    p.cone2.material.opacity = 0.13 + 0.06 * breathe;
+    p.sweep.material.opacity = 0.35 + 0.20 * breathe;
+    p.glow.material.opacity = 0.55 + 0.35 * breathe;
+    // 点阵：离扫面越近越亮（高斯 falloff，σ≈12mm），扫面扫过就亮起一排
+    const col = p.dotGeo.attributes.color;
+    const arr = col.array;
+    const base = p.dotBase;
+    for (let i = 0; i < base.length; i++) {
+      const d = (base[i] - sweepX) / 0.012;
+      const b = 0.18 + 0.82 * Math.exp(-d * d);
+      arr[i * 3] = b; arr[i * 3 + 1] = b * 0.25; arr[i * 3 + 2] = b * 0.45;
+    }
+    col.needsUpdate = true;
+  }
+
+  // 关掉：整组从场景移除、几何与材质全部释放，不留残影与定时器。
+  _destroyScanGroup() {
+    if (!this._scanGroup) { this._scanParts = null; this._scanAnchor = null; return; }
+    this._scanGroup.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        const ms = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of ms) { if (m.map) m.map.dispose(); m.dispose(); }
+      }
+    });
+    if (this._scanGroup.parent) this._scanGroup.parent.remove(this._scanGroup);
+    this._scanGroup = null;
+    this._scanParts = null;
+    this._scanAnchor = null;
+  }
   isolateUnit(unit) {
     this.isolated = unit || null;
     for (const u of this.units) u.obj.visible = !unit || u === unit;
@@ -668,6 +891,8 @@ export class Viewer {
 
     // 零件列表回调
     if (this.opts.onParts) this.opts.onParts(this.units.map(u => u.name));
+    // 扫描开着时点了"重新加载"（或加载前就点了扫描）：模型换了，锚点重建
+    if (this.scanOn) this._buildScanGroup();
     this._fitStage();
   }
 
@@ -1068,12 +1293,16 @@ export class Viewer {
         if (u.spinOrbit != null) this._applyPlanetPos(u);
       }
     }
+    // 深度扫描：扫面/点阵/呼吸按挂钟走，与帧率无关
+    if (this.scanOn && this._scanGroup) this._updateScan(performance.now());
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
     this.disposed = true;
     this.spinOn = false; // 停掉电机运转动画（渲染循环随 disposed 一起停）
+    this.scanOn = false; // 停掉深度扫描并销毁光束组
+    this._destroyScanGroup();
     // 清掉所有轮廓线对象（几何与材质随之释放），不许泄漏
     if (this.modelRoot) this.modelRoot.traverse((o) => { if (o.isMesh) this._removeOutline(o); });
     if (this._ro) this._ro.disconnect();

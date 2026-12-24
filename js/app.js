@@ -1,7 +1,7 @@
 // 具身智能人形机器人知识平台 · 公开版 SPA
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
-import { Viewer } from './viewer.js?v=20261223r5'; // 拇指修复第 5 轮：加版本参数强制各端取新版 viewer.js（云端浏览器硬刷新仍命中旧缓存）
+import { Viewer } from './viewer.js?v=20261224scan2'; // 深度扫描：加版本参数强制各端取新版 viewer.js（云端浏览器硬刷新仍命中旧缓存）
 import { cloud } from './cloud.js';
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
@@ -92,6 +92,7 @@ const I18N = {
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
     spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转', spinRotor: '转子', spinStopped: '已停止', spinRunReducer: '▶ 减速器运转', spinLabelWave: '波发生器', spinLabelInput: '输入轴', spinLabelSun: '太阳轮',
+    scanRun: '▶ 深度扫描', scanStop: '⏸ 停止扫描',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
     seeInModel: '模型里看：', viewPart: '看{look} ↗', explodedAlt: '爆炸拆解图',
@@ -238,6 +239,7 @@ const I18N = {
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
     spinRun: '▶ Run motor', spinStop: '⏸ Stop', spinRotor: 'Rotor', spinStopped: 'Stopped', spinRunReducer: '▶ Run reducer', spinLabelWave: 'Wave generator', spinLabelInput: 'Input shaft', spinLabelSun: 'Sun gear',
+    scanRun: '▶ Depth scan', scanStop: '⏸ Stop scan',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
     seeInModel: 'See in the model: ', viewPart: 'View {look} ↗', explodedAlt: 'Exploded view',
@@ -951,12 +953,12 @@ const JOINT_VIEWER_OPTS = {
 /* ---------------- 谐波减速器三维课堂专属配置 ----------------
    减速比 50:1（课文案：波发生器转一周，柔轮相对刚轮转过 2 个齿；2 齿差 + 50:1
    反推柔轮 100 齿、刚轮 102 齿）。刚轮固定，柔轮输出反向：输出 = -输入/50。
-   模型轴向是 Y（电机课是 X）。柔轮真实椭圆变形未模拟（刚性网格无法逐帧变形），
+   模型在 Blender 里轴向是 Y，导出后是 viewer 世界 Z（电机课的模型在 Blender 里轴向是 X，导出后仍是 X）。柔轮真实椭圆变形未模拟（刚性网格无法逐帧变形），
    以"波发生器快转 + 柔轮慢速反向转"的转速差表达啮合关系。 */
 const HARMONIC_VIEWER_OPTS = {
   spin: {
     speed: 2.094, // 输入轴 120°/s，与电机课一致
-    axis: 'y',
+    axis: 'z', // 注意：模型在 Blender 里轴向是 Y，经 glTF 导出（Blender (x,y,z) → glTF (x,z,−y)）转成 viewer 世界 Z；viewer.js 的 axis 是世界轴，所以填 'z'，填 'y' 会让齿轮绕径向翻跟头
     label: 'spinLabelWave', // 读数标签：波发生器
     roles: [
       { name: 'input', list: ['输入轴', '椭圆凸轮', '柔性轴承内圈', '柔性轴承外圈', '滚珠组', '保持架'], ratio: 1, dir: 1 },
@@ -967,13 +969,13 @@ const HARMONIC_VIEWER_OPTS = {
 /* ---------------- RV 减速器三维课堂专属配置 ----------------
    减速比 33:1（课文案：速比 = 1 + (24/18)×24 = 33；输入和输出是同一个方向转）。
    输出 = +输入/33；曲柄轴绝对转速 = -23/33 × 输入（自转），中心随输出架 +1/33 公转；
-   摆线轮自转 +1/33，中心随曲柄偏心 -23/33 公转。模型轴向是 Y。
+   摆线轮自转 +1/33，中心随曲柄偏心 -23/33 公转。模型在 Blender 里轴向是 Y，导出后是 viewer 世界 Z。
    摆线轮偏心距实测仅约 0.2mm（课文案 2mm 未在模型里体现），公转肉眼不可见，
    可见的是摆线轮 +1/33 的慢速自转与输出架同速。 */
 const RV_VIEWER_OPTS = {
   spin: {
     speed: 2.094, // 输入轴 120°/s，与电机课一致
-    axis: 'y',
+    axis: 'z', // 注意：模型在 Blender 里轴向是 Y，经 glTF 导出（Blender (x,y,z) → glTF (x,z,−y)）转成 viewer 世界 Z；viewer.js 的 axis 是世界轴，所以填 'z'，填 'y' 会让齿轮绕径向翻跟头
     label: 'spinLabelInput', // 读数标签：输入轴
     roles: [
       { name: 'input', list: ['输入轴', '18齿输入正齿轮'], ratio: 1, dir: 1 },
@@ -1001,6 +1003,18 @@ const PLANETARY_VIEWER_OPTS = {
       { name: 'output', list: ['行星架', '淬硬销轴', '销轴挡圈', '行星轮衬套', '法兰盘', '轴颈与定位凸台', '端面车削纹', '法兰孔口与轴肩圆角'], ratio: 1 / 4, dir: 1 },
       // 不动：内齿圈（固定）、外缘安装圈、齿圈定位端面
     ],
+  },
+};
+/* ---------------- 深度相机三维课堂专属配置 ----------------
+   深度扫描：只对深度相机课生效（viewer.setScan，独立于 spin，不走运转代码路径）。
+   锚点取自 GLB 实测节点名（2026-12-24 探针）：红外投射窗口在模型坐标
+   (-0.004, -0.0158, 0)，前壳最前沿 y=-0.0161；左右红外镜片 x=±0.025（基线 50mm），
+   RGB 镜片 x=0.009；正面朝 -Y（模型坐标），进 viewer 经 glTF Y-up 转换后朝 +Z。 */
+const DEPTH_CAMERA_VIEWER_OPTS = {
+  scan: {
+    projector: '红外投射窗口',
+    irLeft: '左红外摄像头镜片',
+    irRight: '红外摄像头镜片',
   },
 };
 // 电机运转读数：轮询 viewer._spinAngle（挂钟运转，速率 2.094 rad/s = 120°/s = 20 rpm）。
@@ -1054,6 +1068,25 @@ function stopSpinButton(viewer, box) {
   const readout = box ? box.querySelector('#vc-spin-readout') : null;
   if (readout) { readout.hidden = false; readout.textContent = spinReadoutText(viewer, angleBefore, true); }
 }
+// 深度扫描按钮接线（只给深度相机课，独立于 spin 的运转路径）：点一下开、再点停；复位视角时一并停下
+function bindScanButton(viewer, box) {
+  const btn = box.querySelector('#vc-scan');
+  if (!btn) return null;
+  // 按钮在 HTML 里只给深度相机课渲染；没配 scan 的 viewer 上出现按钮属于异常，直接摘掉，不留死按钮
+  if (typeof viewer.setScan !== 'function' || !viewer.scanCfg) { btn.remove(); return null; }
+  btn.addEventListener('click', () => {
+    const on = viewer.setScan(!viewer.scanOn);
+    btn.classList.toggle('on', on);
+    btn.textContent = on ? t('scanStop') : t('scanRun');
+  });
+  return btn;
+}
+function stopScanButton(viewer, box) {
+  if (!viewer || !viewer.scanOn) return;
+  viewer.setScan(false);
+  const btn = box ? box.querySelector('#vc-scan') : null;
+  if (btn) { btn.classList.remove('on'); btn.textContent = t('scanRun'); }
+}
 function viewCourseTab(c, tab) {
   const body = $('#tab-body');
   if (!body) return;
@@ -1077,6 +1110,7 @@ function viewCourseTab(c, tab) {
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
         ${['joint', 'harmonic', 'rv'].includes(c.id) ? `<button type="button" class="vc-btn" id="vc-spin">${t(c.id === 'joint' ? 'spinRun' : 'spinRunReducer')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
+        ${c.id === 'depth-camera' ? `<button type="button" class="vc-btn" id="vc-scan">${t('scanRun')}</button>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
       ${c.grasp ? `<div class="grasp-row"><span>${t('grasp')}</span><input type="range" id="vc-grasp" min="0" max="100" value="0"><span id="vc-grasp-val">${t('graspOpen')}</span></div>` : ''}
@@ -1092,7 +1126,7 @@ function viewCourseTab(c, tab) {
     const box = $('#viewer-box');
     let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer(box, {
-      ...(c.id === 'joint' ? JOINT_VIEWER_OPTS : c.id === 'harmonic' ? HARMONIC_VIEWER_OPTS : c.id === 'rv' ? RV_VIEWER_OPTS : {}),
+      ...(c.id === 'joint' ? JOINT_VIEWER_OPTS : c.id === 'harmonic' ? HARMONIC_VIEWER_OPTS : c.id === 'rv' ? RV_VIEWER_OPTS : c.id === 'depth-camera' ? DEPTH_CAMERA_VIEWER_OPTS : {}),
       grasp: !!c.grasp,
       grip: !!c.grip,
       hlColor: store.hlColor || '#1A5C46',
@@ -1108,6 +1142,7 @@ function viewCourseTab(c, tab) {
     currentViewer = viewer;
     window.__viewer = viewer; // 供自动化验证调用
     bindSpinButton(viewer, box);
+    bindScanButton(viewer, box);
     const modelPromise = viewer.load(c.model).catch(() => {});
     // 自动旋转默认态（设置里可改）：创建时即按设置定初始态
     if (store.autoRotate === true) {
@@ -1139,7 +1174,7 @@ function viewCourseTab(c, tab) {
       e.target.classList.toggle('on', on);
       e.target.textContent = on ? t('stopRotate') : t('autoRotate');
     });
-    $('#vc-reset').addEventListener('click', () => { stopSpinButton(viewer, box); viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
+    $('#vc-reset').addEventListener('click', () => { stopSpinButton(viewer, box); stopScanButton(viewer, box); viewer.resetView(); range.value = 0; applyExplode(0); if (partIsolation) partIsolation.clear(); });
     const grasp = $('#vc-grasp');
     if (grasp) grasp.addEventListener('input', () => {
       const v = Number(grasp.value);

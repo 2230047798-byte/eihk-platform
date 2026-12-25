@@ -90,9 +90,12 @@ export class Viewer {
     // 爆炸位移加成 / 爆炸翻面：opts.explodeBoost（米）/ opts.explodeFlip（弧度），
     // key 为零件名或父组名（去 G\d+ 前缀后，如“驱动功率板”）；flip 默认从 f=0 开始，
     // opts.explodeFlipStart 可推迟翻面起始（0~1），避免翻面中途板边撞上后盖。
+    // 爆炸锁定：opts.explodeLock（名字/组名数组）里的零件共用同一个爆炸位移，
+    // 整组刚性平移，元件不从板子上散开（见 _storeUnitBases 末尾）。
     this.explodeBoost = opts.explodeBoost || {};
     this.explodeFlip = opts.explodeFlip || {};
     this.explodeFlipStart = (opts.explodeFlipStart === undefined) ? 0 : opts.explodeFlipStart;
+    this.explodeLock = opts.explodeLock || [];
     // 临时对象：运转/翻面每帧复用，不分配
     this._tmpQ1 = new THREE.Quaternion();
     this._tmpQ2 = new THREE.Quaternion();
@@ -975,6 +978,23 @@ export class Viewer {
             u.spinOrbit = (r.orbit === undefined || r.orbit === null) ? null : r.orbit;
             break;
           }
+        }
+      }
+    }
+    // 爆炸锁定：名字/组名在 explodeLock 里的零件共用同一个爆炸位移（方向+距离），
+    // 整组刚性平移，元件不从板子上散开。参考位移取组里第一个“印制电路板”
+    // 单元（板片本身），没有就取组里第一个单元。方向按各自父级换算回局部帧
+    // （板片子 mesh 的父组与元件的父组不同，localDir 不能直接抄）。
+    if (this.explodeLock && this.explodeLock.length) {
+      const members = this.units.filter(u => matchList(this.explodeLock, u.name, u.group));
+      if (members.length >= 2) {
+        const ref = members.find(u => stripDup(u.name).indexOf('印制电路板') === 0) || members[0];
+        for (const u of members) {
+          if (u === ref) continue;
+          u.dir.copy(ref.dir);
+          u.dist = ref.dist;
+          u.boost = ref.boost;
+          u.localDir.copy(u.dir).applyQuaternion(u.parentQuat.clone().invert());
         }
       }
     }

@@ -1,7 +1,7 @@
 // 具身智能人形机器人知识平台 · 公开版 SPA
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
-import { Viewer } from './viewer.js?v=20261224scan2'; // 深度扫描：加版本参数强制各端取新版 viewer.js（云端浏览器硬刷新仍命中旧缓存）
+import { Viewer } from './viewer.js?v=20261224board1'; // 板子不翻面+刚性锁定：viewer.js 加了 explodeLock，改版本参数强制各端取新版（云端浏览器硬刷新仍命中旧缓存）
 import { cloud } from './cloud.js';
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
@@ -412,6 +412,7 @@ function applyLang() {
 
 /* ---------------- 路由 ---------------- */
 let currentViewer = null;
+let tfRunToken = 0; // 触觉课演示动画的运行令牌：切走标签页后旧动画回调直接退出
 function disposeViewer() { if (currentViewer) { try { currentViewer.dispose(); } catch (e) {} currentViewer = null; } }
 
 function route() {
@@ -932,21 +933,20 @@ function bindChainHighlight() {
 }
 /* ---------------- 关节课（行星减速器）三维课堂专属配置 ----------------
    爆炸加成：后盖组件多推 50mm、驱动板多推 12mm（原逻辑只按离中心距离散开，
-   后盖与板子只差 6mm，100% 爆炸时仍贴在一起）；板子翻面 180°（绕 Y 轴翻到底平放，
-   100% 爆炸时板子平整不斜；元件面朝 -X、被后盖挡住，翻过来背面朝向默认视角），f 过 0.65 才开始翻，
-   避免翻面中途板边撞上后盖。电机运转：减速比 4:1（课内数据：内齿圈 54 齿、
+   后盖与板子只差 6mm，100% 爆炸时仍贴在一起）。板子不翻面（2026-12-24 他说的：
+   一键拆解时板子不该转，哪个位置冲哪边就冲哪边，保持装配时的朝向），
+   板片+全部元件用 explodeLock 锁成一块刚性平移（MOSFET、小芯片等都留在板子上，
+   不单拎出来散开）。电机运转：减速比 4:1（课内数据：内齿圈 54 齿、
    太阳轮 18 齿，1+54/18=4；电机 400rpm → 法兰 100rpm），转子 120°/s。 */
 const JOINT_VIEWER_OPTS = {
   // 注意：板子在新版 GLB 里是 G03“驱动功率板”组下的 53 个子节点（板片“印制电路板”是其中一个 mesh，
   // 其余是 MOSFET、STM32、USB 等立体元件），所有子节点的父组名去 G03 前缀后都是“驱动功率板”。
   // 但板片 mesh 有 2 个材质槽，three.js 会把它拆成 2 个子 mesh（“印制电路板 1/2”），
-  // 它们的父组名是“印制电路板”而不是“驱动功率板”。所以翻面要写两个 key：
-  // “驱动功率板”管全部元件，“印制电路板”管板片本身，缺一个就会板片与元件翻不到一起
-  // （只写“印制电路板”时只有板片翻、元件留在原地；只写“驱动功率板”时元件翻、板片不翻）。
-  // 旧注释（2026-12-22）说“驱动功率板”翻面不生效，是针对旧版 GLB 的结构，已不适用。
+  // 它们的父组名是“印制电路板”而不是“驱动功率板”。所以锁定要写两个 key：
+  // “驱动功率板”管全部元件，“印制电路板”管板片本身，缺一个就会板片与元件散开。
+  // 旧的 explodeFlip（板子翻 180°）已删掉：他不要板子转，翻面会让元件面与板片错开。
   explodeBoost: { '后盖紧固螺钉': 0.05, '驱动端后盖': 0.05, '驱动功率板': 0.012, '印制电路板': 0.012 },
-  explodeFlip: { '驱动功率板': Math.PI, '印制电路板': Math.PI }, // 180° 翻到底：100% 爆炸时板子平整（150° 时离平整差 30°，看着就是斜的）；整组翻，元件面朝向默认视角
-  explodeFlipStart: 0.65,
+  explodeLock: ['驱动功率板', '印制电路板'], // 板片+全部元件共用一个爆炸位移，整块刚性平移，不转、不散开
   spin: {
     speed: 2.094, // 转子 120°/s，一眼能看出在转，又不会快成一团糊
     rotor: ['永磁转子与轴', '太阳轮', '编码器磁钢与座'],
@@ -1120,6 +1120,54 @@ function viewCourseTab(c, tab) {
       ${c.grasp ? `<div class="grasp-row"><span>${t('grasp')}</span><input type="range" id="vc-grasp" min="0" max="100" value="0"><span id="vc-grasp-val">${t('graspOpen')}</span></div>` : ''}
       ${c.grip ? `<div class="grip-row"><span>${t('gripLabel')}</span><input type="range" id="vc-grip" min="0" max="100" value="0"><span id="vc-grip-val">${t('gripOpen')}</span></div>` : ''}
     </div>
+    ${c.id === 'tactile-force' ? `<div id="tf-panel" style="margin-top:14px;padding:12px;background:var(--stage-2);border-radius:10px">
+      <h3 style="margin:0 0 4px;color:#EAF6F1">触觉/力觉演示 <span style="font-size:12px;font-weight:400;color:#8A9BA8">通用示意模型 · 数值均为示意值 ※</span></h3>
+      <p style="margin:0 0 10px;font-size:13px;color:#C7D2CE">六维力告诉你“一共多大的力”，触觉皮肤告诉你“力分布在哪”。</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <span style="font-size:13px;color:#C7D2CE">图层</span>
+        <button type="button" class="vc-btn on" data-tf-layer="六维力矢量">六维力矢量</button>
+        <button type="button" class="vc-btn on" data-tf-layer="指尖触觉阵列">指尖触觉阵列</button>
+        <button type="button" class="vc-btn" data-tf-layer="滑移检测">滑移检测</button>
+        <button type="button" class="vc-btn" data-tf-layer="柔顺控制">柔顺控制</button>
+        <button type="button" class="vc-btn" data-tf-layer="碰撞检测">碰撞检测</button>
+      </div>
+      <div id="tf-force-readout" style="font-size:13px;color:#C7D2CE;margin-bottom:10px">Fx 1.6 N · Fy 0.7 N · Fz 1.0 N · Mx 0.12 N·m · My 0.08 N·m · Mz 0.10 N·m ※</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <button type="button" class="vc-btn" id="tf-demo1">捏鸡蛋，看力阈值</button>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#C7D2CE">抓握力 <input type="range" id="tf-force" min="0" max="10" step="0.1" value="2" style="width:150px;accent-color:var(--accent)"> <span id="tf-force-val">2.0 N</span></label>
+        <span id="tf-gauge" style="display:inline-block;padding:2px 10px;border-radius:999px;background:#15803D;color:#fff;font-size:13px">稳定抓握</span>
+        <span id="tf-demo1-status" style="font-size:13px;color:#C7D2CE"></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <span style="font-size:13px;color:#C7D2CE">换物体</span>
+        <button type="button" class="vc-btn on" data-tf-obj="egg">鸡蛋</button>
+        <button type="button" class="vc-btn" data-tf-obj="cup">纸杯</button>
+        <button type="button" class="vc-btn" data-tf-obj="steel">钢块</button>
+        <span id="tf-obj-note" style="font-size:13px;color:#C7D2CE">鸡蛋：稳定抓握约 1–3 N ※，超过 8 N 碎裂（示意）；刚度调软。</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <button type="button" class="vc-btn" id="tf-demo3">推一把，看碰撞停止</button>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#C7D2CE">推力 <input type="range" id="tf-push" min="5" max="50" step="1" value="20" style="width:130px;accent-color:var(--accent)"> <span id="tf-push-val">20 N</span></label>
+        <span id="tf-stop-time" style="font-size:13px;color:#C7D2CE"></span>
+      </div>
+      <div id="tf-collision-banner" hidden style="background:#B91C1C;color:#fff;font-weight:700;padding:8px 12px;border-radius:8px;margin-bottom:8px">碰撞检测！已停止并后退</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <span style="font-size:13px;color:#C7D2CE">柔顺模式</span>
+        <button type="button" class="vc-btn on" data-tf-mode="impedance">阻抗控制</button>
+        <button type="button" class="vc-btn" data-tf-mode="admittance">导纳控制</button>
+        <button type="button" class="vc-btn" data-tf-mode="hybrid">力位混合控制</button>
+      </div>
+      <p id="tf-mode-note" style="margin:0 0 6px;font-size:13px;color:#C7D2CE">阻抗控制：手与物体之间像一根可调弹簧加阻尼——外力推手，手按弹簧规律让位，力被限制在设定值内；刚度 K 大手硬、定位准，K 小手软、安全。</p>
+      <p id="tf-curve-note" style="margin:0;font-size:13px;color:#C7D2CE">力曲线（示意）：外力上升时手后退让位，力被限制在设定值附近，不随位移直线上升。</p>
+      <div id="tf-foot" hidden style="margin-top:10px;padding:10px;background:#26313C;border-radius:8px">
+        <div style="font-size:13px;font-weight:700;color:#EAF6F1;margin-bottom:6px">足底力反馈（示意 ※）</div>
+        <div style="font-size:13px;color:#C7D2CE" id="tf-foot-text">左脚前掌 62% · 后跟 38% · 压力中心前移；右脚分布均匀。地面软硬、有没有打滑，脚底都知道，再送回步态调步子、调质心。</div>
+        <div style="display:flex;gap:6px;margin-top:8px">
+          <div style="flex:62;background:#15803D;color:#fff;font-size:12px;text-align:center;padding:3px 0;border-radius:4px">前掌 62%</div>
+          <div style="flex:38;background:#166534;color:#fff;font-size:12px;text-align:center;padding:3px 0;border-radius:4px">后跟 38%</div>
+        </div>
+      </div>
+    </div>` : ''}
     <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span><button type="button" class="btn ghost small" id="show-all-parts" hidden>${t('showAllParts')}</button></h3>
       <div class="parts-list" id="parts-list"><p class="search-meta">${t('partsHint')}</p></div>
     </div>
@@ -1191,6 +1239,327 @@ function viewCourseTab(c, tab) {
       if (typeof viewer.setGrip === 'function') viewer.setGrip(v / 100);
       $('#vc-grip-val').textContent = v === 0 ? t('gripOpen') : v >= 100 ? t('gripClose') : v + '%';
     });
+    /* ---- 触觉/力觉课专属课堂（仅 c.id === 'tactile-force' 时生效）----
+       图层开关按 viewer.units 的顶层组名查找；指尖触觉格子在模型加载后
+       attach 到对应远节指骨的抓握 pivot 上（加载时抓握为 0，贴合才准），
+       所以图层开关要同时管格子本身；resetView 会 showAllUnits，全开一遍，
+       复位监听里按开关状态重新应用一次。演示抓握上限 60%：Blender 实测
+       0/0.3/0.6 三档手指与鸡蛋零穿模，0.65 起穿模（握拳态手里本就容不下蛋）；
+       杯/钢块按物体设上限（杯 40%、钢块 25%，Blender BVH 实测，再大手指就穿进去了）。 */
+    if (c.id === 'tactile-force') {
+      const tfRun = ++tfRunToken;
+      const TF_OBJ = {
+        egg: { unit: '抓握物·鸡蛋', short: '鸡蛋', stable: 2, stableMax: 3, slip: 1, crush: 8, graspMax: 60,
+          note: '鸡蛋：稳定抓握约 1–3 N ※，超过 8 N 碎裂（示意）；刚度调软。' },
+        cup: { unit: '抓握物·纸杯', short: '纸杯', stable: 1, stableMax: 2, slip: 0.6, crush: 4, graspMax: 40,
+          note: '纸杯：杯壁薄、阈值更低，超过 4 N 压瘪（示意）；刚度调软；手指只合到约 40%（示意）就贴住了。' },
+        steel: { unit: '抓握物·钢块', short: '钢块', stable: 3, stableMax: 10, slip: 2.5, crush: Infinity, graspMax: 25,
+          note: '钢块：阈值高但摩擦小、滑移阈值低、易滑；刚度可调硬，捏不碎；块大、手只能合到约 25%（示意），靠摩擦力拿着。' },
+      };
+      const TF_MODE_NOTE = {
+        impedance: '阻抗控制：手与物体之间像一根可调弹簧加阻尼——外力推手，手按弹簧规律让位，力被限制在设定值内；刚度 K 大手硬、定位准，K 小手软、安全。',
+        admittance: '导纳控制：与阻抗控制互为对偶——测到力，就改位置指令，让手顺着力走；力→位置，适合力传感器直接驱动位置环的场合。',
+        hybrid: '力位混合控制：任务空间分方向——沿桌面方向控位置（滑动到位），垂直桌面方向控力（轻压不压碎）；两个方向各用一半。',
+      };
+      const TF_CURVE_NOTE = {
+        impedance: '力曲线（示意）：外力上升时手后退让位，力被限制在设定值附近，不随位移直线上升。',
+        admittance: '力曲线（示意）：力一上来，位置指令跟着改，手顺着力走，力—位移曲线比阻抗模式更平。',
+        hybrid: '力曲线（示意）：位置方向的力随位移走、力方向的力被钳在设定值——同一时刻，两条曲线各走各的。',
+      };
+      const TF_FOOT_TEXT = '左脚前掌 62% · 后跟 38% · 压力中心前移；右脚分布均匀。地面软硬、有没有打滑，脚底都知道，再送回步态调步子、调质心。';
+      const tf = {
+        ready: false, force: 2, target: 2, obj: 'egg', mode: 'impedance',
+        layers: { '六维力矢量': true, '指尖触觉阵列': true, '滑移检测': false, '柔顺控制': false, '碰撞检测': false },
+        cells: [], arrows: {}, arcs: [], eggMeshes: [], cupMeshes: [], cupMesh: null, springMeshes: [], damperMeshes: [],
+        baseModelPos: null, raf: 0, timers: [], demo1Running: false, demo3Running: false, crushed: false,
+      };
+      const tfEl = (id) => document.getElementById(id);
+      const findUnit = (name) => viewer.units.find(u => u.name === name);
+      const later = (fn, ms) => { const id = setTimeout(() => { if (tfRun === tfRunToken) fn(); }, ms); tf.timers.push(id); return id; };
+      // 力→抓握：按物体设上限（Blender BVH 实测：蛋 60% 干净、杯 40%、钢块 25%；
+      // 再大手指就穿进杯壁/钢块了——块大本就合不拢）。鸡蛋两段式：先合拢、再加力；
+      // 杯/钢线性到各自上限。
+      const graspForForce = (f) => {
+        const gm = TF_OBJ[tf.obj].graspMax;
+        if (tf.obj === 'egg') return (f <= 0 ? 15 : f < 0.5 ? 15 + (f / 0.5) * 45 : 60);
+        const sm = TF_OBJ[tf.obj].stableMax;
+        return Math.min(gm, 15 + (Math.min(f, sm) / sm) * (gm - 15));
+      };
+      const updateGauge = () => {
+        const g = tfEl('tf-gauge'); if (!g) return;
+        const cfg = TF_OBJ[tf.obj];
+        const f = tf.force;
+        let text, bg;
+        if (tf.crushed) { text = tf.obj === 'cup' ? '压瘪（示意）' : '碎裂（示意）'; bg = '#B91C1C'; }
+        else if (f < cfg.slip) { text = '接近滑移'; bg = '#B45309'; }
+        else if (f <= cfg.stableMax) { text = '稳定抓握'; bg = '#15803D'; }
+        else if (f <= cfg.crush) { text = '力偏大，小心'; bg = '#B45309'; }
+        else { text = tf.obj === 'cup' ? '压瘪（示意）' : '碎裂（示意）'; bg = '#B91C1C'; }
+        g.textContent = text; g.style.background = bg;
+      };
+      const applyForce = (f) => {
+        f = Math.max(0, Math.min(10, Number(f) || 0));
+        tf.force = f;
+        const fv = tfEl('tf-force-val'); if (fv) fv.textContent = f.toFixed(1) + ' N';
+        const fs = tfEl('tf-force'); if (fs && document.activeElement !== fs) fs.value = String(f);
+        const ro = tfEl('tf-force-readout');
+        if (ro) ro.textContent = `Fx ${(f * 0.8).toFixed(1)} N · Fy ${(f * 0.35).toFixed(1)} N · Fz ${(f * 0.5).toFixed(1)} N · Mx ${(f * 0.06).toFixed(2)} N·m · My ${(f * 0.04).toFixed(2)} N·m · Mz ${(f * 0.05).toFixed(2)} N·m ※`;
+        updateGauge();
+        if (!tf.ready) return;
+        viewer.setGrasp(graspForForce(f) / 100);
+        const gs = $('#vc-grasp');
+        if (gs) { gs.value = String(Math.round(graspForForce(f))); $('#vc-grasp-val').textContent = Math.round(graspForForce(f)) + '%'; }
+        const s = 0.6 + f * 0.14;
+        if (tf.arrows['力箭头Fx']) tf.arrows['力箭头Fx'].scale.set(s, 1, 1);
+        if (tf.arrows['力箭头Fy']) tf.arrows['力箭头Fy'].scale.set(1, s, 1);
+        if (tf.arrows['力箭头Fz']) tf.arrows['力箭头Fz'].scale.set(1, 1, s);
+        const t = f / 10;
+        for (const cell of tf.cells) {
+          const m = cell.material;
+          if (!m || !m.emissive) continue;
+          m.color.setRGB(0.10 + 0.90 * t, 0.35 - 0.20 * t, 0.95 - 0.85 * t);
+          m.emissive.setRGB(0.05 + 0.75 * t, 0.15 - 0.05 * t, 0.60 - 0.50 * t);
+        }
+        if (!tf.crushed && f > TF_OBJ[tf.obj].crush) triggerCrush();
+      };
+      const triggerCrush = () => {
+        if (tf.crushed) return;
+        tf.crushed = true;
+        const st = tfEl('tf-demo1-status');
+        if (tf.obj === 'cup') {
+          for (const m of tf.cupMeshes) {
+            if (!m.material) continue;
+            m.material.color.setRGB(0.9, 0.25, 0.2);
+            if (m.material.emissive) m.material.emissive.setRGB(0.6, 0.08, 0.05);
+          }
+          if (tf.cupMesh) tf.cupMesh.scale.set(1, 0.78, 1);
+          if (st) st.textContent = '压瘪了（示意）——已换新纸杯';
+        } else {
+          for (const m of tf.eggMeshes) {
+            if (!m.material) continue;
+            m.material.color.setRGB(0.9, 0.12, 0.1);
+            if (m.material.emissive) m.material.emissive.setRGB(0.7, 0.05, 0.03);
+          }
+          if (st) st.textContent = '碎裂（示意）——已换新鸡蛋';
+        }
+        updateGauge();
+        later(() => {
+          tf.crushed = false;
+          for (const m of tf.eggMeshes) {
+            if (!m.material) continue;
+            m.material.color.setHex(m.material.userData._c0);
+            if (m.material.emissive) m.material.emissive.setHex(m.material.userData._e0);
+          }
+          for (const m of tf.cupMeshes) {
+            if (!m.material) continue;
+            m.material.color.setHex(m.material.userData._c0);
+            if (m.material.emissive) m.material.emissive.setHex(m.material.userData._e0);
+          }
+          if (tf.cupMesh) tf.cupMesh.scale.set(1, 1, 1);
+          const st2 = tfEl('tf-demo1-status'); if (st2) st2.textContent = '';
+          applyForce(TF_OBJ[tf.obj].stable);
+        }, 1500);
+      };
+      const applyLayers = () => {
+        if (!tf.ready) return;
+        for (const [name, on] of Object.entries(tf.layers)) {
+          const u = findUnit(name);
+          if (u) u.obj.visible = on;
+          if (name === '指尖触觉阵列') for (const cell of tf.cells) cell.visible = on;
+        }
+        const ro = tfEl('tf-force-readout'); if (ro) ro.style.display = tf.layers['六维力矢量'] ? '' : 'none';
+        const foot = tfEl('tf-foot'); if (foot) foot.hidden = !tf.layers['碰撞检测'];
+        $$('[data-tf-layer]', body).forEach(b => b.classList.toggle('on', !!tf.layers[b.dataset.tfLayer]));
+      };
+      const setObject = (key) => {
+        tf.obj = key;
+        const cfg = TF_OBJ[key];
+        if (tf.ready) {
+          for (const k of Object.keys(TF_OBJ)) {
+            const u = findUnit(TF_OBJ[k].unit);
+            if (u) u.obj.visible = (k === key);
+          }
+        }
+        $$('[data-tf-obj]', body).forEach(b => b.classList.toggle('on', b.dataset.tfObj === key));
+        const note = tfEl('tf-obj-note'); if (note) note.textContent = cfg.note;
+        const b1 = tfEl('tf-demo1'); if (b1 && !tf.demo1Running) b1.textContent = '捏' + cfg.short + '，看力阈值';
+        const gs = $('#vc-grasp'); if (gs) gs.max = cfg.graspMax;
+        tf.target = cfg.stable;
+        const fs = tfEl('tf-force'); if (fs) fs.value = String(cfg.stable);
+        const st = tfEl('tf-demo1-status'); if (st) st.textContent = '';
+        applyForce(cfg.stable);
+      };
+      const setMode = (m, autoShow = true) => {
+        tf.mode = m;
+        $$('[data-tf-mode]', body).forEach(b => b.classList.toggle('on', b.dataset.tfMode === m));
+        const mn = tfEl('tf-mode-note'); if (mn) mn.textContent = TF_MODE_NOTE[m];
+        const cn = tfEl('tf-curve-note'); if (cn) cn.textContent = TF_CURVE_NOTE[m];
+        if (!tf.ready) return;
+        const glow = (meshes, on) => {
+          for (const mesh of meshes) {
+            if (!mesh.material || !mesh.material.emissive) continue;
+            mesh.material.emissive.setHex(on ? 0x8a6d1b : 0x000000);
+            mesh.material.emissiveIntensity = on ? 0.6 : 0;
+          }
+        };
+        glow(tf.springMeshes, m !== 'admittance');
+        glow(tf.damperMeshes, m !== 'impedance');
+        if (autoShow && !tf.layers['柔顺控制']) { tf.layers['柔顺控制'] = true; applyLayers(); }
+      };
+      const demo1 = () => {
+        if (!tf.ready || tf.demo1Running || tf.crushed) return;
+        tf.demo1Running = true;
+        const btn = tfEl('tf-demo1');
+        if (btn) { btn.disabled = true; btn.textContent = '捏合中…'; }
+        const target = tf.target;
+        const st = tfEl('tf-demo1-status');
+        if (st) st.textContent = '';
+        const t0 = performance.now();
+        const step = (now) => {
+          if (tfRun !== tfRunToken) return;
+          const t = Math.min(1, (now - t0) / 4000);
+          let f;
+          if (t < 0.2) f = 0.5 * (t / 0.2);
+          else f = 0.5 + (target - 0.5) * ((t - 0.2) / 0.8);
+          applyForce(f);
+          if (t < 1 && !tf.crushed) { tf.raf = requestAnimationFrame(step); }
+          else {
+            tf.demo1Running = false;
+            if (btn) { btn.disabled = false; btn.textContent = '捏' + TF_OBJ[tf.obj].short + '，看力阈值'; }
+            if (!tf.crushed && st) st.textContent = target <= TF_OBJ[tf.obj].stableMax ? '捏住了，没碎（示意）' : '力偏大——再大就碎了（示意）';
+          }
+        };
+        tf.raf = requestAnimationFrame(step);
+      };
+      const demo3 = () => {
+        if (!tf.ready || tf.demo3Running) return;
+        tf.demo3Running = true;
+        const btn = tfEl('tf-demo3');
+        if (btn) btn.disabled = true;
+        const push = Number((tfEl('tf-push') || {}).value || 20);
+        const banner = tfEl('tf-collision-banner');
+        if (banner) banner.hidden = false;
+        const stopMs = Math.max(3, Math.round(14 - push * 0.2));
+        const st = tfEl('tf-stop-time');
+        if (st) st.textContent = `推力 ${push} N ※ · 示意停机时间约 ${stopMs} ms ※`;
+        if (!tf.layers['碰撞检测']) { tf.layers['碰撞检测'] = true; applyLayers(); }
+        const fx = tf.arrows['力箭头Fx'], fy = tf.arrows['力箭头Fy'], fz = tf.arrows['力箭头Fz'];
+        if (fx) { fx.scale.set(2.2, 2.2, 2.2); fx.rotation.z = 0.1; }
+        if (fy) { fy.scale.set(2.2, 2.2, 2.2); fy.rotation.z = -0.1; }
+        if (fz) { fz.scale.set(2.2, 2.2, 2.2); fz.rotation.x = 0.1; }
+        if (viewer.modelRoot && tf.baseModelPos) viewer.modelRoot.position.copy(tf.baseModelPos).x -= 0.02;
+        const ft = tfEl('tf-foot-text');
+        if (ft) ft.textContent = '受推后：压力中心向后偏移约 12 mm ※，步态调整中；松开后恢复。';
+        later(() => {
+          if (fx) { fx.rotation.z = 0; }
+          if (fy) { fy.rotation.z = 0; }
+          if (fz) { fz.rotation.x = 0; }
+          if (viewer.modelRoot && tf.baseModelPos) viewer.modelRoot.position.copy(tf.baseModelPos);
+          applyForce(tf.force);
+        }, 600);
+        later(() => {
+          if (banner) banner.hidden = true;
+          if (ft) ft.textContent = TF_FOOT_TEXT;
+          if (btn) btn.disabled = false;
+          tf.demo3Running = false;
+        }, 2500);
+      };
+      const tfCam = () => {
+        // 本课默认视角拉近：平台按包围盒取景，模型细长，默认太远、手太小；
+        // 只改本课（复位按钮也会恢复到这个视角，见 resetTf）。
+        if (!viewer.camera || !viewer.controls) return;
+        const d = (viewer.fitDistance || 0.68) * 0.62;
+        const len = Math.hypot(0.75, 0.5, 0.85);
+        viewer.camera.position.set(0.75 * d / len, 0.5 * d / len, 0.85 * d / len);
+        viewer.controls.target.set(0, 0, 0);
+        viewer.controls.update();
+      };
+      const resetTf = () => {
+        if (!tf.ready) return;
+        cancelAnimationFrame(tf.raf);
+        for (const id of tf.timers) clearTimeout(id);
+        tf.timers = [];
+        tf.demo1Running = false; tf.demo3Running = false; tf.crushed = false;
+        if (viewer.modelRoot && tf.baseModelPos) viewer.modelRoot.position.copy(tf.baseModelPos);
+        const banner = tfEl('tf-collision-banner'); if (banner) banner.hidden = true;
+        const st = tfEl('tf-stop-time'); if (st) st.textContent = '';
+        const st1 = tfEl('tf-demo1-status'); if (st1) st1.textContent = '';
+        const ft = tfEl('tf-foot-text'); if (ft) ft.textContent = TF_FOOT_TEXT;
+        tf.layers = { '六维力矢量': true, '指尖触觉阵列': true, '滑移检测': false, '柔顺控制': false, '碰撞检测': false };
+        applyLayers();
+        setObject('egg');
+        setMode('impedance', false);
+        tfCam();
+      };
+      $$('[data-tf-layer]', body).forEach(b => b.addEventListener('click', () => {
+        if (!tf.ready) return;
+        tf.layers[b.dataset.tfLayer] = !tf.layers[b.dataset.tfLayer];
+        applyLayers();
+      }));
+      const demo1Btn = tfEl('tf-demo1');
+      if (demo1Btn) demo1Btn.addEventListener('click', demo1);
+      const forceSlider = tfEl('tf-force');
+      if (forceSlider) forceSlider.addEventListener('input', () => {
+        tf.target = Number(forceSlider.value);
+        if (!tf.crushed) applyForce(tf.target);
+      });
+      $$('[data-tf-obj]', body).forEach(b => b.addEventListener('click', () => { if (tf.ready) setObject(b.dataset.tfObj); }));
+      const pushSlider = tfEl('tf-push');
+      if (pushSlider) pushSlider.addEventListener('input', () => { const v = tfEl('tf-push-val'); if (v) v.textContent = pushSlider.value + ' N'; });
+      const demo3Btn = tfEl('tf-demo3');
+      if (demo3Btn) demo3Btn.addEventListener('click', demo3);
+      $$('[data-tf-mode]', body).forEach(b => b.addEventListener('click', () => { if (tf.ready) setMode(b.dataset.tfMode); }));
+      const resetBtn = $('#vc-reset');
+      if (resetBtn) resetBtn.addEventListener('click', resetTf);
+      modelPromise.then(() => {
+        if (tfRun !== tfRunToken || !viewer.modelRoot || !viewer.units.length) return;
+        const tactileUnit = findUnit('指尖触觉阵列');
+        if (tactileUnit) {
+          const cells = [];
+          tactileUnit.obj.traverse(o => { if (o.isMesh && o.name.indexOf('触觉格子') === 0) cells.push(o); });
+          tf.cells = cells;
+          viewer.setGrasp(0);
+          const pivotByName = {};
+          for (const g of viewer.graspPivots) pivotByName[g.pivot.name] = g.pivot;
+          for (const cell of cells) {
+            const m = /^触觉格子·(.+?)远节/.exec(cell.name);
+            if (!m) continue;
+            const pivot = pivotByName[m[1] + '远节指骨'];
+            if (pivot) pivot.attach(cell);
+          }
+        }
+        const forceUnit = findUnit('六维力矢量');
+        if (forceUnit) forceUnit.obj.traverse(o => {
+          if (o.name === '力箭头Fx' || o.name === '力箭头Fy' || o.name === '力箭头Fz') tf.arrows[o.name] = o;
+          else if (o.isMesh && /^力矩箭头M/.test(o.name) && o.name.indexOf('·头') === -1) tf.arcs.push(o);
+        });
+        const eggUnit = findUnit('抓握物·鸡蛋');
+        if (eggUnit) eggUnit.obj.traverse(o => {
+          if (!o.isMesh) return;
+          tf.eggMeshes.push(o);
+          if (o.material) { o.material.userData._c0 = o.material.color.getHex(); o.material.userData._e0 = o.material.emissive ? o.material.emissive.getHex() : 0; }
+        });
+        const cupUnit = findUnit('抓握物·纸杯');
+        if (cupUnit) cupUnit.obj.traverse(o => {
+          if (!o.isMesh) return;
+          tf.cupMeshes.push(o);
+          if (o.name === '纸杯') tf.cupMesh = o;
+          if (o.material) { o.material.userData._c0 = o.material.color.getHex(); o.material.userData._e0 = o.material.emissive ? o.material.emissive.getHex() : 0; }
+        });
+        const complyUnit = findUnit('柔顺控制');
+        if (complyUnit) complyUnit.obj.traverse(o => {
+          if (!o.isMesh) return;
+          if (o.name === '弹簧') tf.springMeshes.push(o);
+          else tf.damperMeshes.push(o);
+        });
+        if (viewer.modelRoot) tf.baseModelPos = viewer.modelRoot.position.clone();
+        tf.ready = true;
+        applyLayers();
+        setObject('egg');
+        setMode('impedance', false);
+        tfCam();
+      });
+    }
     $$('[data-group]', body).forEach(b => b.addEventListener('click', () => {
       const g = b.dataset.group;
       const u = viewer.units.find(u => u.name === g) || viewer.units.find(u => u.name.includes(g) || g.includes(u.name));

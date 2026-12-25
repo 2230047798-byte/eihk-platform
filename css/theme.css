@@ -100,6 +100,8 @@ html[data-theme="dark"] .btn.ghost.on { color: #FB7185; }
 /* ---------- 链路图（上位机与下位机课）：米白系改深空系，金色线保留 ---------- */
 html[data-theme="dark"] .chain { background: #0F1B16; border-color: #2A4A3A; }
 html[data-theme="dark"] .chain-title { color: #EAF6FF; }
+/* 链路图提示文字：浅色下是深金 #7A5A12，深色下改亮金，否则在深绿底上读不出 */
+html[data-theme="dark"] .chain-hint { color: #E8C97A; }
 html[data-theme="dark"] .chain-node-1 { background: #1A2B22; border-color: #D6B25E; color: #EAF6FF; }
 html[data-theme="dark"] .chain-node-3 { background: #2A2113; border-color: #D6B25E; color: #F5D9A0; }
 html[data-theme="dark"] .chain-node-5 { background: #16222E; border-color: #22374A; color: #D8EAF7; }

@@ -347,6 +347,8 @@ p { margin: 0 0 .8em; }
 .ai-card:hover { text-decoration: none; box-shadow: var(--shadow-lg); }
 .ai-icon { width: 52px; height: 52px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; color: #fff; overflow: hidden; }
 .ai-icon img { width: 100%; height: 100%; object-fit: cover; }
+/* GR00T 字母标：数据里的 #76B900 配白字对比度只有 2.4，读不出；同色系加深到 #4C7A00（白字 5.1:1）。颜色值在 data.js 里不动，这里只盖展示层。 */
+.ai-icon[style*="#76B900"] { background: #4C7A00 !important; }
 .ai-card h3 { font-size: 16px; margin: 0; }
 .ai-card .ai-vendor { font-size: 13px; color: var(--ink-faint); }
 .ai-card p { font-size: 14px; color: var(--ink-soft); margin: 5px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -605,11 +607,11 @@ body.fx-reduced #hero-fx { display: none; }
 .chain-node .chain-sub { font-size: 12.5px; opacity: .85; }
 .chain-num { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; margin-bottom: 4px; flex: none; }
 .chain-node-1 { background: #FFFDF6; border-color: #D6B25E; color: #1F3D33; }
-.chain-node-1 .chain-num { background: #D6B25E; color: #fff; }
+.chain-node-1 .chain-num { background: #D6B25E; color: #1F3D33; }
 .chain-node-2 { background: #1F3D33; color: #fff; }
 .chain-node-2 .chain-num { background: #D6B25E; color: #1F3D33; }
 .chain-node-3 { background: #FBF3DF; border-color: #D6B25E; color: #7A5A12; }
-.chain-node-3 .chain-num { background: #D6B25E; color: #fff; }
+.chain-node-3 .chain-num { background: #D6B25E; color: #1F3D33; }
 .chain-node-4 { background: #26313F; color: #fff; }
 .chain-node-4 .chain-num { background: #D6B25E; color: #26313F; }
 .chain-node-5 { background: #E8EDF2; border-color: #B9CBD8; color: #26313F; }

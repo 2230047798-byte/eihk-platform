@@ -3,7 +3,7 @@
 """
 科技新闻总结视频生成管线（具身智能人形机器人知识平台）—— 逐句动画版
 
-把一条新闻总结对象（与 js/news-summaries.js 里同一形状）做成 720p 动画解说视频：
+把一条新闻总结对象（与 js/news-summaries.js 里同一形状）做成 540p 动画解说视频：
   标题场景 → 每条大事件一个场景 → 结尾场景。
 用户 2026-12-28 的要求：不要讲 PPT 式静态幻灯片，每句话（一两句话）都要有
 与内容相关的动画。因此画面按“节拍”推进：
@@ -15,6 +15,12 @@
   - 屏幕文字卡拉 OK 式跟随旁白逐字高亮（事件详情、标题导语、结尾句）；
   - 场景内缓慢推镜，每拍有脉冲圈/扫描线 accent，背景粒子持续漂移，
     场景之间滑动淡入转场。没有超过约 6 秒的静止画面。
+用户 2026-12-28 晚补充：视频里不标来源——事件场景不渲染来源/日期标签，
+旁白也不出现「IT之家/TechCrunch/BBC/Hugging Face Blog 称、据…报道」这类
+来源归因，只讲事实本身（页面上的总结全文与大事列表仍保留来源标注）。
+同晚还指出视频加载太慢：画布仍 1280x720 渲染，编码时降到 960x540、
+crf 按时长 28/29/30 + maxrate 上限、AAC 64k、GOP 48 帧（拖进度起播更快），
+体积约为旧 720p 版的一半上下，手机上文字仍清晰。
 
 渲染方式：生成一个自包含 HTML 页面（1280x720 canvas），所有运动都是时间的
 纯函数 window.renderAt(t)；用无头 Chrome（CPU canvas，--disable-gpu）逐帧
@@ -29,11 +35,20 @@
 输入 JSON = 一条总结对象，字段：
   id, period('weekly'|'monthly'), category('AI 大模型'|'具身智能'),
   title, dateRange('2026-12-21 ~ 2026-12-27'), published, intro,
-  events: [{headline, detail, source, date, narration?, anim?, beats?}],
-  text, closing?, introNarration?, video, videoLen
+  events: [{headline, detail, source, date, narration?, anim?, beats?,
+            videoHeadline?, videoDetail?}],
+  text, closing?, introNarration?, closingNarration?,
+  videoIntro?, videoClosing?, video, videoLen
 旁白取词顺序：introNarration（缺省：标题 + 日期范围 + intro）；
-每条事件 narration（缺省：headline + detail）；closing（缺省一句套话）。
-narration 里数字要写成读出来的样子（如“七千五百四十亿”“十二分之一”）。
+每条事件 narration（缺省：headline + detail）；closingNarration（缺省 closing）。
+画面文字：标题场景用 videoIntro（缺省 intro），结尾场景用 videoClosing
+（缺省 closing），事件场景用 videoHeadline/videoDetail（缺省 headline/detail）。
+这四个 video* 覆盖字段只影响视频画面、不影响页面——当 intro/detail 等页面
+文字里带来源说法时，用它们给视频一份无来源版本，页面原文不动。
+narration 里数字要写成读出来的样子（如“七千五百四十亿”“十二分之一”），
+且不要出现来源归因（不标 IT之家/TechCrunch/BBC/Hugging Face Blog、不说
+「据…报道」），只讲事实本身；公司/机构自己的表态（官方称、OpenAI 表示）
+是事实的一部分，可以保留。
 场景时长 = 旁白（逐句 + 句间停顿）+ 段后停顿 + 转场。
 
 events[].anim（可选）：事件相关动画提示，{type, ...参数}。类型与参数：
@@ -70,7 +85,7 @@ events[].beats（可选）：逐拍手工编排，与管线按分句切出的节
 开源/收费/安全/机器人/多模态等词与英文模型名）。beats 长度与节拍数不一致时
 管线打印警告并只应用对齐的部分——改了 narration 就要同步核对 beats。
 
-输出：MP4（H.264 + AAC, 1280x720, faststart）+ 可选海报 PNG（标题场景一帧）。
+输出：MP4（H.264 + AAC, 960x540, faststart）+ 可选海报 PNG（标题场景一帧）。
 stdout 打印一行 JSON：{output, poster, durationSec, videoLen, sizeBytes, segments}，
 把 videoLen 填回 js/news-summaries.js 对应条目即可。工作目录里另有
 timeline.json（每段/每拍的绝对时刻），供抽帧核对节拍推进。
@@ -121,9 +136,12 @@ def narration_segments(s):
         f"{s['category']}，{period_label(s)}。{spoken_date_range(s['dateRange'])}。{s['intro']}")
     segs = [("title", None, title_narr)]
     for i, ev in enumerate(s["events"]):
-        narr = ev.get("narration") or f"{ev['headline']}。{ev['detail']}"
+        narr = ev.get("narration") or (
+            f"{ev.get('videoHeadline') or ev['headline']}。"
+            f"{ev.get('videoDetail') or ev['detail']}")
         segs.append(("event", i, narr))
-    segs.append(("closing", None, s.get("closing") or "以上就是本期总结。"))
+    segs.append(("closing", None,
+                 s.get("closingNarration") or s.get("closing") or "以上就是本期总结。"))
     return segs
 
 
@@ -1818,15 +1836,7 @@ function buildEventScene(seg) {
     b.beginPath(); b.roundRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h, 18); b.fill();
     b.strokeStyle = 'rgba(94,140,175,0.35)'; b.lineWidth = 1.5;
     b.beginPath(); b.roundRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h, 18); b.stroke();
-    const srcText = (ev.source || '') + ' · ' + (ev.date || '');
-    b.font = '400 23px ' + FONT;
-    const sw = b.measureText(srcText).width + 40;
-    b.fillStyle = 'rgba(22,50,79,0.75)';
-    b.beginPath(); b.roundRect(90, 620, sw, 40, 20); b.fill();
-    b.strokeStyle = 'rgba(94,140,175,0.4)'; b.lineWidth = 1.4;
-    b.beginPath(); b.roundRect(90, 620, sw, 40, 20); b.stroke();
-    b.fillStyle = INK_SOFT;
-    b.fillText(srcText, 110, 641);
+    // 不标来源/日期（2026-12-28 用户要求：视频里不用标 IT之家等出处）
     b.font = '400 24px ' + FONT; b.fillStyle = INK_FAINT;
     const prog = (idx + 1) + ' / ' + total;
     b.fillText(prog, W - 90 - b.measureText(prog).width, 641);
@@ -2078,11 +2088,15 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+// 并行捕获：4 个 headless Chrome 各抓一段帧。单进程在机器负载高时会慢到
+// 48 帧/分钟（2026-12-28 实测），分片后每片独立页面、互不拖累。
 const [pagePath, framesDir, fpsS, totalS, qualityS, posterTS, posterPath] = process.argv.slice(2);
 const fps = +fpsS, total = +totalS, quality = +qualityS, posterT = +posterTS;
 fs.mkdirSync(framesDir, {recursive: true});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const BATCH = 48;
+const WORKERS = Math.max(1, Math.min(4, Math.ceil(total / (BATCH * 8))));
 
-let port = 19331;
 async function portFree(p) {
   try {
     const c = new AbortController();
@@ -2092,111 +2106,115 @@ async function portFree(p) {
     return false;
   } catch { return true; }
 }
-while (!(await portFree(port))) port++;
-
-const profile = fs.mkdtempSync(path.join(framesDir, "chrome-profile-"));
-const chrome = spawn("/opt/meta-chromium/chrome", [
-  "--headless=new", "--no-sandbox", `--user-data-dir=${profile}`,
-  "--hatch-webgl-allowed-domains-file=/var/lib/hatch-browser/rootfs-base/usr/share/hatch/chromium/webgl-allowed-domains.txt",
-  "--hatch-webgl-allowed-domains-sha256=8097045f0459c96c4cdc76e3a1af4e0f43f640b4b59c43d6db35e3641c0264c6",
-  "--no-proxy-server",
-  // CPU canvas：这台机器上 SwiftShader GPU canvas 读回慢约 9 倍，不要去掉
-  "--disable-gpu", "--disable-accelerated-2d-canvas",
-  `--remote-debugging-port=${port}`,
-  "--hide-scrollbars", "--force-device-scale-factor=1",
-  "--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests",
-  "--window-size=1280,720",
-  "file://" + pagePath,
-], {stdio: "ignore"});
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let targets = null;
-for (let i = 0; i < 80; i++) {
-  try {
-    const r = await fetch(`http://127.0.0.1:${port}/json/list`);
-    if (r.ok) { targets = await r.json(); break; }
-  } catch {}
-  await sleep(400);
-}
-if (!targets) { console.error("chrome devtools never came up"); chrome.kill(); process.exit(3); }
-const target = targets.find(t => t.type === "page");
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise(r => ws.addEventListener("open", r, {once: true}));
-let seq = 0;
-const pending = new Map();
-const pageErrors = [];
-ws.addEventListener("message", ev => {
-  const m = JSON.parse(ev.data);
-  if (m.method === "Runtime.exceptionThrown") {
-    pageErrors.push(JSON.stringify(m.params).slice(0, 500));
-  }
-  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
-});
-const send = (method, params = {}) => new Promise(res => {
-  const id = ++seq; pending.set(id, res);
-  ws.send(JSON.stringify({id, method, params}));
-});
-await send("Runtime.enable");
-await send("Page.enable");
-
-async function evaluate(expr, timeoutMs = 180000) {
-  let timer;
-  const call = send("Runtime.evaluate", {expression: expr, returnByValue: true, awaitPromise: true});
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error("evaluate timeout: " + expr.slice(0, 60))), timeoutMs);
-  });
-  let r;
-  try {
-    r = await Promise.race([call, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-  if (r.result && r.result.exceptionDetails) {
-    throw new Error("page exception: " + JSON.stringify(r.result.exceptionDetails).slice(0, 600));
-  }
-  return r.result && r.result.result ? r.result.result.value : undefined;
+let nextPort = 19331 + Math.floor(Math.random() * 500);
+async function allocPort() {
+  while (!(await portFree(nextPort))) nextPort++;
+  return nextPort++;
 }
 
-try {
-  let ready = false;
-  for (let i = 0; i < 120; i++) {
-    const err = await evaluate("window.__error || null");
-    if (err) throw new Error("page init error: " + err);
-    if (await evaluate("window.__ready === true")) { ready = true; break; }
-    await sleep(400);
-  }
-  if (!ready) throw new Error("page never became ready");
-  if (pageErrors.length) throw new Error("page exceptions: " + pageErrors.join(" | "));
-
-  const t0 = Date.now();
-  const BATCH = 48;
-  for (let s = 0; s < total; s += BATCH) {
-    const count = Math.min(BATCH, total - s);
-    const arr = await evaluate(`window.__batch(${s}, ${count}, ${fps}, ${quality})`);
-    if (!Array.isArray(arr) || arr.length !== count) {
-      throw new Error(`batch at ${s} returned ${arr && arr.length} frames, expected ${count}`);
+async function worker(wid, from, to, doPoster) {
+  const port = await allocPort();
+  const profile = fs.mkdtempSync(path.join(framesDir, `chrome-profile-${wid}-`));
+  const chrome = spawn("/opt/meta-chromium/chrome", [
+    "--headless=new", "--no-sandbox", `--user-data-dir=${profile}`,
+    "--hatch-webgl-allowed-domains-file=/var/lib/hatch-browser/rootfs-base/usr/share/hatch/chromium/webgl-allowed-domains.txt",
+    "--hatch-webgl-allowed-domains-sha256=8097045f0459c96c4cdc76e3a1af4e0f43f640b4b59c43d6db35e3641c0264c6",
+    "--no-proxy-server",
+    // CPU canvas：这台机器上 SwiftShader GPU canvas 读回慢约 9 倍，不要去掉
+    "--disable-gpu", "--disable-accelerated-2d-canvas",
+    `--remote-debugging-port=${port}`,
+    "--hide-scrollbars", "--force-device-scale-factor=1",
+    "--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests",
+    "--window-size=1280,720",
+    "file://" + pagePath,
+  ], {stdio: "ignore"});
+  try {
+    let targets = null;
+    for (let i = 0; i < 80; i++) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/json/list`);
+        if (r.ok) { targets = await r.json(); break; }
+      } catch {}
+      await sleep(400);
     }
-    arr.forEach((b64, k) => {
-      const name = "frame-" + String(s + k).padStart(5, "0") + ".jpg";
-      fs.writeFileSync(path.join(framesDir, name), Buffer.from(b64, "base64"));
+    if (!targets) throw new Error(`worker ${wid}: chrome devtools never came up`);
+    const target = targets.find(t => t.type === "page");
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise(r => ws.addEventListener("open", r, {once: true}));
+    let seq = 0;
+    const pending = new Map();
+    const pageErrors = [];
+    ws.addEventListener("message", ev => {
+      const m = JSON.parse(ev.data);
+      if (m.method === "Runtime.exceptionThrown") pageErrors.push(JSON.stringify(m.params).slice(0, 500));
+      if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
     });
-    if ((s / BATCH) % 20 === 0) {
-      console.error(`frames ${s + count}/${total} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+    const send = (method, params = {}) => new Promise(res => {
+      const id = ++seq; pending.set(id, res);
+      ws.send(JSON.stringify({id, method, params}));
+    });
+    await send("Runtime.enable");
+    await send("Page.enable");
+    async function evaluate(expr, timeoutMs = 180000) {
+      let timer;
+      const call = send("Runtime.evaluate", {expression: expr, returnByValue: true, awaitPromise: true});
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("evaluate timeout: " + expr.slice(0, 60))), timeoutMs);
+      });
+      let r;
+      try { r = await Promise.race([call, timeout]); } finally { clearTimeout(timer); }
+      if (r.result && r.result.exceptionDetails) {
+        throw new Error("page exception: " + JSON.stringify(r.result.exceptionDetails).slice(0, 600));
+      }
+      return r.result && r.result.result ? r.result.result.value : undefined;
     }
+    let ready = false;
+    for (let i = 0; i < 120; i++) {
+      const err = await evaluate("window.__error || null");
+      if (err) throw new Error("page init error: " + err);
+      if (await evaluate("window.__ready === true")) { ready = true; break; }
+      await sleep(400);
+    }
+    if (!ready) throw new Error(`worker ${wid}: page never became ready`);
+    if (pageErrors.length) throw new Error("page exceptions: " + pageErrors.join(" | "));
+    for (let s = from; s < to; s += BATCH) {
+      const count = Math.min(BATCH, to - s);
+      const arr = await evaluate(`window.__batch(${s}, ${count}, ${fps}, ${quality})`);
+      if (!Array.isArray(arr) || arr.length !== count) {
+        throw new Error(`batch at ${s} returned ${arr && arr.length} frames, expected ${count}`);
+      }
+      arr.forEach((b64, k) => {
+        const name = "frame-" + String(s + k).padStart(5, "0") + ".jpg";
+        fs.writeFileSync(path.join(framesDir, name), Buffer.from(b64, "base64"));
+      });
+    }
+    if (doPoster && posterPath) {
+      const b64 = await evaluate(`window.__poster(${posterT})`);
+      fs.mkdirSync(path.dirname(path.resolve(posterPath)), {recursive: true});
+      fs.writeFileSync(posterPath, Buffer.from(b64, "base64"));
+    }
+    ws.close();
+  } finally {
+    chrome.kill();
   }
-  if (posterPath) {
-    const b64 = await evaluate(`window.__poster(${posterT})`);
-    fs.mkdirSync(path.dirname(path.resolve(posterPath)), {recursive: true});
-    fs.writeFileSync(posterPath, Buffer.from(b64, "base64"));
-  }
-  console.log(JSON.stringify({frames: total, captureMs: Date.now() - t0}));
+}
+
+const t0 = Date.now();
+const batches = Math.ceil(total / BATCH);
+const per = Math.ceil(batches / WORKERS);
+const jobs = [];
+for (let w = 0; w < WORKERS; w++) {
+  const from = Math.min(total, w * per * BATCH);
+  const to = Math.min(total, (w + 1) * per * BATCH);
+  if (from < to) jobs.push(worker(w, from, to, w === 0));
+}
+try {
+  await Promise.all(jobs);
+  console.log(JSON.stringify({frames: total, captureMs: Date.now() - t0, workers: jobs.length}));
 } catch (e) {
   console.error("driver failed:", e && e.message || e);
-  ws.close(); chrome.kill();
   process.exit(3);
 }
-ws.close();
-chrome.kill();
 """
 
 
@@ -2365,15 +2383,14 @@ def main():
         "category": s["category"],
         "period": s.get("period", "weekly"),
         "dateRange": s["dateRange"],
-        "intro": s["intro"],
-        "closing": s.get("closing") or "以上就是本期总结。",
+        # 画面文字可用 video* 覆盖（无来源版本），页面原文不动
+        "intro": s.get("videoIntro") or s["intro"],
+        "closing": s.get("videoClosing") or s.get("closing") or "以上就是本期总结。",
         "platform": PLATFORM,
         "transition": TRANSITION,
         "events": [{
-            "headline": ev["headline"],
-            "detail": ev["detail"],
-            "source": ev.get("source", ""),
-            "date": ev.get("date", ""),
+            "headline": ev.get("videoHeadline") or ev["headline"],
+            "detail": ev.get("videoDetail") or ev["detail"],
             "anim": ev.get("anim"),
         } for ev in s["events"]],
         "segments": page_segments,
@@ -2416,18 +2433,26 @@ def main():
         labels.append(f"[a{k}]")
     filters.append("".join(labels) +
                    f"amix=inputs={len(ordered)}:normalize=0,apad[aout]")
-    # 按时长选 crf，避免长视频反复重编码（25MB 上限）
-    crf = 23 if total_dur <= 160 else 25 if total_dur <= 215 else 27
+    # 小体积编码（2026-12-28 用户指出加载太慢）：画布 1280x720 渲染、编码降到
+    # 960x540，crf+maxrate 按时长选（长视频码率压得更低），AAC 64k，GOP 48 帧
+    # 让拖进度后更快出画。实测 540p crf28-30 中文详情字仍清晰，体积约旧版一半。
+    if total_dur <= 160:
+        crf, maxrate = 28, "550k"
+    elif total_dur <= 215:
+        crf, maxrate = 29, "500k"
+    else:
+        crf, maxrate = 30, "450k"
     while True:
         run(cmd + ["-filter_complex", ";".join(filters),
                    "-map", "0:v", "-map", "[aout]",
                    "-t", f"{total_dur:.3f}",
                    "-r", str(args.fps),
-                   "-vf", "scale=1280:720,format=yuv420p",
+                   "-vf", "scale=960:540,format=yuv420p",
                    "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
-                   "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+                   "-maxrate", maxrate, "-bufsize", "1100k", "-g", "48",
+                   "-c:a", "aac", "-b:a", "64k", "-ar", "44100",
                    "-movflags", "+faststart", args.output])
-        if os.path.getsize(args.output) <= 24 * 1048576 or crf >= 29:
+        if os.path.getsize(args.output) <= 24 * 1048576 or crf >= 32:
             break
         crf += 2
         print(f"output over 24MB, re-encoding at crf {crf}", file=sys.stderr)

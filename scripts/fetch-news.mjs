@@ -16,6 +16,10 @@
 //       英文全文翻译（TRANSLATE=google 时调 Google 翻译免费端点，分段译；该端点对同一 IP
 //       连续大量调用会 429，因此每轮最多译 10 篇、失败重试 1 次、连续失败 2 次即熔断，
 //       未译出的下轮继续补译；失败则只存英文原文，content_zh 留空，不阻塞写入）→
+//       英文标题翻译（2026-12-28 用户指出标题没翻译：英文标题批量译成中文存 title_zh，
+//       前端列表/详情优先显示中文题、英文原题折叠在「英文原文」里；已有英文标题每轮
+//       顺带回填，批量 10 条/次、每轮最多 60 条，与全文翻译共用熔断。title_zh 列未建时
+//       自动跳过标题翻译、照常抓取写入，建列后下一轮自动生效）→
 //       去重（链接 sha256 前 16 位作 id）→ upsert 进 Supabase news 表 → 删 60 天前的旧闻。
 // 单个源失败只跳过该源；全部源失败或写库失败才以非零退出。
 import { createHash } from 'node:crypto';
@@ -278,6 +282,61 @@ async function tryTranslate(content) {
   }
 }
 
+// ---------- 标题翻译 ----------
+// 英文标题判定：正文语言为 en，或标题以拉丁字母为主（中文标题里夹 GPT/Claude 等
+// 模型名不算英文标题）。中文标题 title_zh 留空，前端退回原题。
+function isEnglishTitle(title, lang) {
+  if (lang === 'en') return true;
+  const t = String(title || '');
+  const ascii = (t.match(/[A-Za-z]/g) || []).length;
+  const cjk = (t.match(/[\u4e00-\u9fff]/g) || []).length;
+  return ascii >= 4 && ascii > cjk * 2;
+}
+// 标题短，批量译：多条标题换行拼接一次调用，译文按行拆回并校验行数；
+// 行数对不上（接口合并/拆分了行）就逐条退回单译。标题批次有独立的每轮上限，
+// 但与全文翻译共用同一熔断（连续失败 2 次本轮停译），避免把免费端点打到 429。
+const MAX_TITLES_PER_RUN = 60;
+const MAX_TITLE_BATCHES_PER_RUN = 10;
+let titleBatchAttempts = 0;
+async function tryTranslateTitleBatch(titles) {
+  if (TRANSLATE_MODE !== 'google' || translateTripped) return null;
+  if (titleBatchAttempts >= MAX_TITLE_BATCHES_PER_RUN) return null;
+  titleBatchAttempts++;
+  try {
+    const zh = await translateGoogle(titles.join('\n'));
+    const lines = zh.split('\n').map((x) => x.trim());
+    translateConsecutiveFails = 0;
+    if (lines.length === titles.length && lines.every(Boolean)) return lines;
+    return null;
+  } catch (e) {
+    translateConsecutiveFails++;
+    console.log(`  标题翻译失败（连续 ${translateConsecutiveFails} 次）：${e.message}`);
+    if (translateConsecutiveFails >= 2) {
+      translateTripped = true;
+      console.log('  翻译已熔断：本轮剩余内容不再调翻译接口，下一轮重试补译。');
+    }
+    return null;
+  }
+}
+// 批量翻译一组标题，返回与入参对齐的数组（译不出的位置为 null，下轮再补）
+async function translateTitles(titles) {
+  const out = new Array(titles.length).fill(null);
+  for (let i = 0; i < titles.length; i += 10) {
+    const chunk = titles.slice(i, i + 10);
+    let res = await tryTranslateTitleBatch(chunk);
+    if (!res && chunk.length > 1 && !translateTripped) {
+      res = [];
+      for (const t of chunk) {
+        const one = await tryTranslateTitleBatch([t]);
+        res.push(one ? one[0] : null);
+      }
+    }
+    if (res) res.forEach((v, j) => { out[i + j] = v; });
+    if (translateTripped) break;
+  }
+  return out;
+}
+
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 // 只处理新文章：先查库里已有的 id，已入库的跳过（避免每小时重复抓文章页、重复调翻译）。
@@ -286,16 +345,25 @@ const supabase = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSessio
 let existingIds = new Set();
 let existingRows = [];
 const needsTranslation = new Map(); // id -> 英文全文
+const needsTitleZh = new Map(); // id -> 英文标题（已有行缺 title_zh，本轮回填）
+let titleZhColumn = true; // title_zh 列未建时置 false，本轮跳过标题翻译、不写该列
 try {
-  const { data } = await supabase.from('news').select('id,title,summary,category,source_name,content,content_zh,content_lang').limit(1000);
+  let { data, error } = await supabase.from('news').select('id,title,title_zh,summary,category,source_name,content,content_zh,content_lang').limit(1000);
+  if (error && /title_zh/.test(error.message || '')) {
+    titleZhColumn = false;
+    console.log('news 表尚无 title_zh 列，本轮跳过标题翻译（建列后下一轮自动生效）。');
+    ({ data, error } = await supabase.from('news').select('id,title,summary,category,source_name,content,content_zh,content_lang').limit(1000));
+  }
+  if (error) throw new Error(error.message);
   if (data) {
     existingRows = data;
     for (const r of data) {
       existingIds.add(String(r.id));
       if (r.content_lang === 'en' && r.content && !r.content_zh) needsTranslation.set(String(r.id), r.content);
+      if (titleZhColumn && !r.title_zh && isEnglishTitle(r.title, r.content_lang)) needsTitleZh.set(String(r.id), r.title);
     }
   }
-  console.log(`库里已有 ${existingIds.size} 条，其中 ${needsTranslation.size} 条待补译，${BACKFILL ? '回填模式：已入库文章也重新抓取' : '将跳过已入库文章'}`);
+  console.log(`库里已有 ${existingIds.size} 条，其中 ${needsTranslation.size} 条待补译全文、${needsTitleZh.size} 条待补译标题，${BACKFILL ? '回填模式：已入库文章也重新抓取' : '将跳过已入库文章'}`);
 } catch (e) {
   console.log('查询已有 id 失败，本次不过滤（可能重复抓页/重复翻译）: ' + e.message);
 }
@@ -406,11 +474,40 @@ for (const feed of FEEDS) {
 
 // 清理已有新闻（删无关、修分类）；已删条目从补译名单剔除，避免补译 upsert 复活残行
 const deletedIds = await cleanupExisting();
-for (const id of deletedIds) needsTranslation.delete(id);
+for (const id of deletedIds) { needsTranslation.delete(id); needsTitleZh.delete(id); }
 
-if (!rows.length && !needsTranslation.size) {
+if (!rows.length && !needsTranslation.size && !needsTitleZh.size) {
   console.log(`本次无新文章（已入库跳过 ${skippedExisting} 条），无需写入，退出码 0。`);
   process.exit(0);
+}
+
+// 标题翻译：新文章的英文标题 + 已有行缺 title_zh 的回填，合并批量译（每轮最多 60 条）。
+// 新文章直接写进待 upsert 的行；已有行只 upsert {id, title_zh}，不动其他列。
+// 分类/相关性判定始终用原标题（assessNews 不受影响）。
+let titleZhCount = 0;
+if (titleZhColumn) {
+  const jobs = [];
+  const jobIds = new Set();
+  for (const r of rows) {
+    if (r.title && isEnglishTitle(r.title, r.content_lang) && !jobIds.has(r.id)) {
+      jobs.push({ id: r.id, title: r.title, row: r }); jobIds.add(r.id);
+    }
+  }
+  for (const [id, title] of needsTitleZh) {
+    if (!jobIds.has(id)) { jobs.push({ id, title }); jobIds.add(id); }
+  }
+  const capped = jobs.slice(0, MAX_TITLES_PER_RUN);
+  if (capped.length) {
+    const zhList = await translateTitles(capped.map((j) => j.title));
+    zhList.forEach((zh, i) => {
+      if (!zh) return;
+      const j = capped[i];
+      if (j.row) j.row.title_zh = zh.slice(0, 200);
+      else rows.push({ id: j.id, title_zh: zh.slice(0, 200) });
+      titleZhCount++;
+    });
+    console.log(`标题翻译：本轮译出 ${titleZhCount}/${capped.length} 条（待译共 ${jobs.length} 条${jobs.length > capped.length ? '，超出每轮上限的下轮继续' : ''}）。`);
+  }
 }
 
 // 给已入库的旧文章补译文（每轮预算内；只更新 content_zh，不动其他列）
@@ -437,4 +534,4 @@ if (error) {
 // 清理 60 天前的旧闻，保持表小巧
 const cutoff = new Date(Date.now() - 60 * 86400e3).toISOString();
 await supabase.from('news').delete().lt('published_at', cutoff);
-console.log(`完成：共写入/更新 ${rows.length} 条新闻（新文章全文 ${fullTextCount} 条，新文章翻译 ${translatedCount} 条，补译旧文章 ${backfillCount} 条；已入库跳过 ${skippedExisting} 条）。`);
+console.log(`完成：共写入/更新 ${rows.length} 条新闻（新文章全文 ${fullTextCount} 条，新文章翻译 ${translatedCount} 条，补译旧文章 ${backfillCount} 条，标题翻译 ${titleZhCount} 条；已入库跳过 ${skippedExisting} 条）。`);

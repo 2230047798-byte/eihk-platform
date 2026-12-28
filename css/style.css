@@ -378,6 +378,32 @@ p { margin: 0 0 .8em; }
 .news-source { margin-top: 18px; }
 .news-source a.btn { margin-top: 8px; }
 
+/* ---------- 新闻总结（每周/每月大事件） ---------- */
+.sum-section { margin-top: 26px; }
+.sum-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sum-bar > h2 { font-size: 20px; font-weight: 800; letter-spacing: .01em; border-left: 4px solid var(--accent); padding-left: 10px; margin: 0; }
+.sum-bar > h2::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 9px; background: linear-gradient(135deg, var(--neon), var(--violet)); border-radius: 2px; vertical-align: 2px; }
+.sum-bar .chip-row { margin: 0; }
+.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }
+.sum-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
+.sum-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-faint); }
+.sum-range { font-weight: 700; color: var(--ink-soft); letter-spacing: .02em; }
+.sum-card h3 { font-size: 19px; margin: 10px 0 12px; }
+.sum-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #04070F; border-radius: 10px; }
+.sum-intro { font-size: 14.5px; line-height: 1.75; color: var(--ink-soft); margin: 12px 0 0; }
+.sum-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-faint); margin-top: 10px; }
+.sum-toggle { margin-top: 12px; }
+.sum-full { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.sum-full .article-body { font-size: 15.5px; }
+.sum-events-title { font-size: 16px; margin: 18px 0 10px; }
+.sum-events { margin: 0; padding-left: 22px; display: grid; gap: 14px; }
+.sum-events li::marker { color: var(--accent); font-weight: 800; }
+.sum-ev-head { font-weight: 700; font-size: 15.5px; color: var(--ink); }
+.sum-events p { font-size: 14.5px; line-height: 1.75; color: var(--ink-soft); margin: 4px 0 0; }
+.sum-events .n-meta { font-size: 12.5px; color: var(--ink-faint); margin-top: 5px; }
+.sum-events .n-meta b { color: var(--accent); font-weight: 600; }
+@media (max-width: 860px) { .sum-grid { grid-template-columns: 1fr; } }
+
 /* ---------- 数据采集 ---------- */
 .dc-diagrams { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
 .dc-diagrams figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }

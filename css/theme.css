@@ -55,6 +55,7 @@ html[data-theme="dark"] .module-card .go,
 html[data-theme="dark"] .step .look button,
 html[data-theme="dark"] .chapter time,
 html[data-theme="dark"] .news-item .n-meta b,
+html[data-theme="dark"] .sum-events .n-meta b,
 html[data-theme="dark"] .chip:hover,
 html[data-theme="dark"] .group-chip button:hover { color: #67E8F9; }
 

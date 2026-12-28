@@ -28,6 +28,115 @@
 //   poster     海报图路径（可选，视频管线生成的标题页）
 window.NEWS_SUMMARIES = [
   {
+    "id": "monthly-ai-20261130",
+    "period": "monthly",
+    "category": "AI 大模型",
+    "title": "AI 大模型 · 每月大事件",
+    "dateRange": "2026-11-01 ~ 2026-11-30",
+    "published": "2026-12-28",
+    "intro": "2026 年 11 月，平台新闻库收录以 Hugging Face Blog 为主，主线很集中：开放权重模型更好跑，端侧与本地运行被反复强调，语音、文档等专用模型也在更新。本月 1 日至 2 日新闻库无收录，以下只按已收录条目的标题与摘要整理，不补细节。",
+    "events": [
+      {
+        "date": "2026-11-05",
+        "headline": "Phonon TTS 主打高质量端侧语音合成",
+        "detail": "Hugging Face Blog 以“更近地看 Phonon TTS”为题，称其推出高质量的端侧语音，并在基准测试中居首。",
+        "source": "Hugging Face Blog",
+        "narration": "Phonon TTS 主打高质量端侧语音合成。Hugging Face Blog 称其推出高质量的端侧语音，并在基准测试中居首。"
+      },
+      {
+        "date": "2026-11-11",
+        "headline": "BotPsy：十亿参数以下的端侧智能体语言模型",
+        "detail": "BotPsy 被介绍为一款端侧个人助手，核心是参数量在十亿以下的智能体语言模型。",
+        "source": "Hugging Face Blog",
+        "narration": "BotPsy 是十亿参数以下的端侧智能体语言模型，被介绍为一款端侧个人助手。"
+      },
+      {
+        "date": "2026-11-13",
+        "headline": "LLMON 进入 Granite 4.1 的 3B 与 8B 模型",
+        "detail": "LLMON 是一种面向大语言模型的标记语言，现已进入 Granite 4.1 的 3B 与 8B 两个规格。",
+        "source": "Hugging Face Blog",
+        "narration": "LLMON 进入 Granite 四点一的三十亿与八十亿参数模型。LLMON 是一种面向大语言模型的标记语言。"
+      },
+      {
+        "date": "2026-11-16",
+        "headline": "Hugging Face 与 OpenRouter 联手，让开放权重模型更好跑",
+        "detail": "两家宣布联手，目标是让开放权重模型更容易运行。",
+        "source": "Hugging Face Blog",
+        "narration": "Hugging Face 与 OpenRouter 联手，目标是让开放权重模型更容易运行。"
+      },
+      {
+        "date": "2026-11-18",
+        "headline": "Rumble-2-Flash：0.5B 开放语音模型，支持 40 多种语言",
+        "detail": "Rumble-2-Flash 是一个开放的 0.5B 语音模型，面向 40 多种语言。",
+        "source": "Hugging Face Blog",
+        "narration": "Rumble 二 Flash 是五亿参数的开放语音模型，面向四十多种语言。"
+      },
+      {
+        "date": "2026-11-18",
+        "headline": "180B 参数、32GB 内存：MoE 推理被推向极限",
+        "detail": "一篇 Hugging Face Blog 文章以 180B 参数、32GB 内存为题，讨论用 Transformers 把 MoE 推理推向极限。",
+        "source": "Hugging Face Blog",
+        "narration": "一千八百亿参数、三十二 GB 内存，MoE 推理被推向极限。文章讨论用 Transformers 实现这一点。"
+      },
+      {
+        "date": "2026-11-19",
+        "headline": "DaisyRose-27B 主打后训练效率",
+        "detail": "DaisyRose-27B 被介绍为在后训练效率上推进前沿的模型。",
+        "source": "Hugging Face Blog",
+        "narration": "DaisyRose 二百七十亿参数模型，主打后训练效率，被介绍为在这一方向上推进前沿。"
+      },
+      {
+        "date": "2026-11-20",
+        "headline": "Inkling 2 Mini 面向本地部署",
+        "detail": "Inkling 2 Mini 被介绍为面向本地环境的前沿性能模型。",
+        "source": "Hugging Face Blog",
+        "narration": "Inkling 二 Mini 面向本地部署，被介绍为面向本地环境的前沿性能模型。"
+      },
+      {
+        "date": "2026-11-26",
+        "headline": "多智能体系统如何构建、训练与评估",
+        "detail": "Hugging Face Blog 讨论多智能体系统的构建、训练与评估方法。",
+        "source": "Hugging Face Blog",
+        "narration": "多智能体系统如何构建、训练与评估，成为本月智能体方向的一篇方法文章。"
+      },
+      {
+        "date": "2026-11-30",
+        "headline": "Granite Docling V2：紧凑视觉语言模型做文档转换",
+        "detail": "Granite Docling V2 被介绍为紧凑的视觉语言模型，面向端到端的文档转换。",
+        "source": "Hugging Face Blog",
+        "narration": "Granite Docling V 二是紧凑的视觉语言模型，面向端到端的文档转换。"
+      }
+    ],
+    "text": "2026 年 11 月，平台新闻库收录以 Hugging Face Blog 为主：全月共 30 条，其中 28 条来自该来源，11 月 1 日至 2 日无收录。因此这篇月总结只按已收录条目的标题与摘要整理，不补新闻里没有的细节。本月主线很集中：开放权重模型更好跑，端侧与本地运行被反复强调，语音、文档等专用模型也在更新。\n\n先看端侧与本地运行。Phonon TTS 被介绍为高质量的端侧语音合成，Hugging Face Blog 称其在基准测试中居首（Hugging Face Blog，11月5日）；BotPsy 是一款端侧个人助手，核心是参数量在十亿以下的智能体语言模型（Hugging Face Blog，11月11日）；Inkling 2 Mini 则面向本地环境，主打前沿性能（Hugging Face Blog，11月20日）。推理效率方面，一篇文章以 180B 参数、32GB 内存为题，讨论用 Transformers 把 MoE 推理推向极限（Hugging Face Blog，11月18日）；DaisyRose-27B 被介绍为在后训练效率上推进前沿（Hugging Face Blog，11月19日）。\n\n再看开放生态与专用模型。Hugging Face 与 OpenRouter 宣布联手，目标是让开放权重模型更容易运行（Hugging Face Blog，11月16日）；面向大语言模型的标记语言 LLMON 进入了 Granite 4.1 的 3B 与 8B 模型（Hugging Face Blog，11月13日）。专用模型方面，开放的 0.5B 语音模型 Rumble-2-Flash 面向 40 多种语言（Hugging Face Blog，11月18日）；Granite Docling V2 是紧凑的视觉语言模型，面向端到端的文档转换（Hugging Face Blog，11月30日）。智能体方向，本月有一篇方法文章讨论多智能体系统如何构建、训练与评估（Hugging Face Blog，11月26日）。\n\n下月继续看三件事：开放权重模型的运行门槛、端侧与本地部署的进展，以及语音和文档等专用模型的更新。",
+    "closing": "以上就是 2026 年 11 月 AI 大模型的大事件。本月收录以 Hugging Face Blog 为主，主线是开放权重更好跑、端侧与本地运行被反复强调；下月继续看这几条线。",
+    "video": "assets/videos/summary-monthly-ai-202611.mp4",
+    "videoLen": "02:10",
+    "poster": "assets/covers/summary-monthly-ai-202611-poster.png"
+  },
+  {
+    "id": "monthly-embodied-20261130",
+    "period": "monthly",
+    "category": "具身智能",
+    "title": "具身智能 · 每月大事件",
+    "dateRange": "2026-11-01 ~ 2026-11-30",
+    "published": "2026-12-28",
+    "intro": "2026 年 11 月，平台新闻库里具身智能方向只有一条收录，来自 BBC Technology。新闻很少，这里如实只写这一件，不凑数；本月 1 日至 2 日新闻库无收录。",
+    "events": [
+      {
+        "date": "2026-11-28",
+        "headline": "BBC 关注或能让航天器自主行动的机器人技术",
+        "detail": "BBC Technology 的 Tech Now 节目中，Ammie Sekhon 介绍了未来或能帮助航天器自主行动的机器人技术。",
+        "source": "BBC Technology",
+        "narration": "BBC 关注或能让航天器自主行动的机器人技术。BBC Technology 的 Tech Now 节目中，Ammie Sekhon 介绍了未来或能帮助航天器自主行动的机器人技术。"
+      }
+    ],
+    "text": "2026 年 11 月，平台新闻库里具身智能方向只有一条收录，来自 BBC Technology；本月 1 日至 2 日新闻库无收录，全月 30 条新闻中 28 条来自 Hugging Face Blog。因此这篇月总结如实只写这一件，不凑数。\n\nBBC Technology 的 Tech Now 节目中，Ammie Sekhon 介绍了未来或能帮助航天器自主行动的机器人技术（BBC Technology，11月28日）。新闻库中该条只有节目摘要，没有更多技术细节。\n\n下月继续看具身智能方向的收录情况，有新的机器人硬件、数据与落地新闻再逐件整理。",
+    "closing": "以上就是 2026 年 11 月具身智能的大事件。本月新闻库里只有一条收录，如实写短、不凑数；下月有新的机器人新闻再逐件整理。",
+    "video": "assets/videos/summary-monthly-embodied-202611.mp4",
+    "videoLen": "00:48",
+    "poster": "assets/covers/summary-monthly-embodied-202611-poster.png"
+  },
+  {
     "id": "weekly-ai-20261227",
     "period": "weekly",
     "category": "AI 大模型",

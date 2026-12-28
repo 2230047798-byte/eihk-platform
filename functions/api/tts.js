@@ -6,6 +6,13 @@
  * 这是非官方接口：微软改协议/封 IP 时会失效——前端收到非 200 会自动
  * 回退浏览器 speechSynthesis，不会哑巴。2026-12-29 本地实测可合成
  * （v1 token 已被微软拒绝，必须用 v2 Sec-MS-GEC，见下方算法）。
+ * 线上 502 修复（同日）：Workers 出站握手不能带 Origin 头——本地 Node
+ * 桥接带 chrome-extension Origin 能通，但 Cloudflare 出口带它被微软拒
+ * （社区可跑的 Workers 实现 DIYgod/cloudflare-edge-tts 明确断言不发
+ * Origin）。现按其做法：不发 Origin、补齐浏览器头、双端点依次尝试
+ * （speech.platform.bing.com → api.msedgeservices.com）。
+ * 响应头 x-tts-stage 标记走到哪一步（端点名/上游状态码），不含敏感信息，
+ * 方便线上定位；错误正文仍是友好文案。
  * 防滥用：Origin 限本站、文本 ≤600 字、每 IP 每分钟 20 次。
  * 请求 { text } → 返回 audio/mpeg。
  */
@@ -151,7 +158,7 @@ function secMsGecV2(unixSeconds){
 
 const TTS_VOICE = 'zh-CN-XiaoxiaoNeural';
 const MAX_TEXT_CHARS = 600;
-const UPSTREAM_TIMEOUT_MS = 15000;
+const UPSTREAM_TIMEOUT_MS = 10000; // 单端点上限，双端点串行最坏约 20s
 const ALLOWED_HOSTS = new Set(['jushenzhineng.pages.dev', 'localhost', '127.0.0.1']);
 
 const ipHits = new Map();
@@ -175,11 +182,10 @@ function originAllowed(request, env) {
   } catch { return false; }
 }
 
-function jsonError(status, msg) {
-  return new Response(JSON.stringify({ error: msg }), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
+function jsonError(status, msg, stage) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+  if (stage) headers['x-tts-stage'] = stage;
+  return new Response(JSON.stringify({ error: msg }), { status, headers });
 }
 
 function escapeXml(s) {
@@ -191,35 +197,81 @@ function uuidHex() {
   return crypto.randomUUID().replace(/-/g, '');
 }
 
-async function synthesize(text) {
-  const url = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1'
-    + `?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}`
-    + `&ConnectionId=${uuidHex()}`
-    + `&Sec-MS-GEC=${secMsGecV2()}`
-    + '&Sec-MS-GEC-Version=2-143.0.3650.75';
-  const resp = await fetch(url, {
-    headers: {
-      Upgrade: 'websocket',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
-      Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
-      Pragma: 'no-cache',
-      'Cache-Control': 'no-cache',
-      Cookie: `muid=${uuidHex().toUpperCase()};`,
-    },
-  });
+// 两个上游端点依次尝试：bing 旧端点（社区 Workers 实现实测可跑）优先，
+// msedgeservices 新端点兜底（Edge 现行入口，token 参数名不同）。
+// 注意：握手绝不能带 Origin 头（见文件头注释），其余尽量模拟 Edge 浏览器。
+const EDGE_VERSION = '143.0.3650.75';
+const EDGE_MAJOR = EDGE_VERSION.split('.')[0];
+const UPSTREAMS = [
+  {
+    name: 'bing',
+    host: 'speech.platform.bing.com',
+    url: () => 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1'
+      + `?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}`
+      + `&ConnectionId=${uuidHex()}`
+      + `&Sec-MS-GEC=${secMsGecV2()}`
+      + `&Sec-MS-GEC-Version=2-${EDGE_VERSION}`,
+  },
+  {
+    name: 'msedge',
+    host: 'api.msedgeservices.com',
+    url: () => 'https://api.msedgeservices.com/tts/cognitiveservices/websocket/v1'
+      + `?Ocp-Apim-Subscription-Key=${TRUSTED_CLIENT_TOKEN}`
+      + `&ConnectionId=${uuidHex()}`
+      + `&Sec-MS-GEC=${secMsGecV2()}`
+      + `&Sec-MS-GEC-Version=2-${EDGE_VERSION}`,
+  },
+];
+
+function upstreamHeaders(host) {
+  return {
+    Upgrade: 'websocket',
+    'Sec-WebSocket-Version': '13',
+    Authority: host,
+    'User-Agent': `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${EDGE_MAJOR}.0.0.0 Safari/537.36 Edg/${EDGE_MAJOR}.0.0.0`,
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Accept-Encoding': 'gzip, deflate, br, zstd',
+    'Sec-CH-UA': `" Not;A Brand";v="99", "Microsoft Edge";v="${EDGE_MAJOR}", "Chromium";v="${EDGE_MAJOR}"`,
+    'Sec-CH-UA-Mobile': '?0',
+    'Sec-CH-UA-Platform': '"Windows"',
+    'Sec-Fetch-Dest': 'empty',
+    'Sec-Fetch-Mode': 'websocket',
+    'Sec-Fetch-Site': 'cross-site',
+    Pragma: 'no-cache',
+    'Cache-Control': 'no-cache',
+    Cookie: `muid=${uuidHex().toUpperCase()};`,
+  };
+}
+
+class StageError extends Error {
+  constructor(stage) { super(stage); this.stage = stage; }
+}
+
+async function synthesizeVia(upstream, text) {
+  let resp;
+  try {
+    resp = await fetch(upstream.url(), { headers: upstreamHeaders(upstream.host) });
+  } catch {
+    throw new StageError(`${upstream.name}:fetch-fail`);
+  }
   const ws = resp.webSocket;
-  if (!ws) throw new Error(`upstream ${resp.status}`);
+  // 握手被拒时微软回普通 HTTP（403/200），resp.webSocket 为空——把状态码带进 stage
+  if (!ws) throw new StageError(`${upstream.name}:http-${resp.status}`);
   ws.accept();
+  try { ws.binaryType = 'arraybuffer'; } catch { /* 运行时不支持则保持默认 */ }
   const chunks = [];
   let total = 0;
   const done = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), UPSTREAM_TIMEOUT_MS);
-    ws.addEventListener('message', (ev) => {
+    const timer = setTimeout(() => reject(new StageError(`${upstream.name}:timeout`)), UPSTREAM_TIMEOUT_MS);
+    ws.addEventListener('message', async (ev) => {
       if (typeof ev.data === 'string') {
         if (ev.data.includes('Path:turn.end')) { clearTimeout(timer); resolve(); }
         return;
       }
-      const buf = new Uint8Array(ev.data);
+      const raw = ev.data instanceof ArrayBuffer ? ev.data
+        : ArrayBuffer.isView(ev.data) ? ev.data.buffer.slice(ev.data.byteOffset, ev.data.byteOffset + ev.data.byteLength)
+        : await ev.data.arrayBuffer(); // Blob 兜底
+      const buf = new Uint8Array(raw);
       if (buf.length < 2) return;
       const headerLen = (buf[0] << 8) | buf[1];
       const audio = buf.subarray(2 + headerLen);
@@ -227,7 +279,7 @@ async function synthesize(text) {
       total += audio.length;
     });
     ws.addEventListener('close', () => { clearTimeout(timer); resolve(); });
-    ws.addEventListener('error', () => { clearTimeout(timer); reject(new Error('ws error')); });
+    ws.addEventListener('error', () => { clearTimeout(timer); reject(new StageError(`${upstream.name}:ws-error`)); });
   });
   const ts = new Date().toISOString();
   ws.send(`X-Timestamp:${ts}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n`
@@ -240,11 +292,24 @@ async function synthesize(text) {
   } finally {
     try { ws.close(); } catch { /* 已关 */ }
   }
-  if (!total) throw new Error('empty audio');
+  if (!total) throw new StageError(`${upstream.name}:empty`);
   const out = new Uint8Array(total);
   let off = 0;
   for (const c of chunks) { out.set(c, off); off += c.length; }
   return out;
+}
+
+async function synthesize(text) {
+  const stages = [];
+  for (const upstream of UPSTREAMS) {
+    try {
+      const audio = await synthesizeVia(upstream, text);
+      return { audio, stage: `${upstream.name}:ok` };
+    } catch (err) {
+      stages.push(err instanceof StageError ? err.stage : `${upstream.name}:error`);
+    }
+  }
+  throw new StageError(stages.join(','));
 }
 
 export async function onRequestPost({ request, env }) {
@@ -257,12 +322,14 @@ export async function onRequestPost({ request, env }) {
   if (!text) return jsonError(400, '没有要读的文字。');
   if (text.length > MAX_TEXT_CHARS) return jsonError(400, `文字太长，控制在 ${MAX_TEXT_CHARS} 字以内。`);
   try {
-    const audio = await synthesize(text);
+    const { audio, stage } = await synthesize(text);
     return new Response(audio, {
       status: 200,
-      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },
+      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'x-tts-stage': stage },
     });
-  } catch {
-    return jsonError(502, '云端语音暂时不可用。');
+  } catch (err) {
+    const stage = err instanceof StageError ? err.stage : 'error';
+    console.error('tts upstream failed:', stage);
+    return jsonError(502, '云端语音暂时不可用。', stage);
   }
 }

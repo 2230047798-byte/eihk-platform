@@ -91,7 +91,7 @@ const I18N = {
     explode: '一键拆解', restore: '复原装配', autoRotate: '自动旋转', stopRotate: '停止旋转', resetView: '复位视角', explodeLabel: '拆解',
     grasp: '✊ 抓握', graspOpen: '张开', graspFist: '握拳',
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
-    spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转', spinRotor: '转子', spinStopped: '已停止', spinRunReducer: '▶ 减速器运转', spinLabelWave: '波发生器', spinLabelInput: '输入轴', spinLabelSun: '太阳轮',
+    spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转', spinRotor: '转子', spinStopped: '已停止', spinRunReducer: '▶ 减速器运转', spinLabelWave: '波发生器', spinLabelInput: '输入轴', spinLabelSun: '太阳轮', spinLabelScrew: '丝杠', spinRunScrew: '▶ 丝杠运转',
     scanRun: '▶ 深度扫描', scanStop: '⏸ 停止扫描',
     partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
@@ -148,6 +148,9 @@ const I18N = {
     newsSynced: '具身智能与人形机器人行业动态。已同步云端最新新闻（每小时自动更新），共 {n} 条。',
     newsDetail: '详情', newsOrigTitle: '英文原文',
     readFull: '去{source}阅读全文 ↗', sourceFallback: '原文', backToNews: '← 返回新闻列表',
+    sumTitle: '新闻总结', sumWeekly: '每周总结', sumMonthly: '每月总结',
+    sumExpand: '展开全文', sumCollapse: '收起全文', sumEvents: '本期大事件',
+    sumVideoLen: '视频 {len}', sumPublished: '{date} 发布',
     learningSubIn: '已登录，学习进度与收藏会同步到云端。', learningSubGuest: '未登录：进度只保存在本机浏览器；登录后同步到云端。',
     learningSubOff: '学习进度与收藏只保存在本机浏览器；接通账号后可同步到云端。',
     courseProgress: '拆解课程进度', progressSummary: '已学完 {done} / {total} 门 · 测验最佳成绩 {n} 项有记录', continueLearning: '继续学习 →',
@@ -238,7 +241,7 @@ const I18N = {
     explode: 'Explode', restore: 'Reassemble', autoRotate: 'Auto-rotate', stopRotate: 'Stop rotation', resetView: 'Reset view', explodeLabel: 'Explode',
     grasp: '✊ Grip', graspOpen: 'Open', graspFist: 'Fist',
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
-    spinRun: '▶ Run motor', spinStop: '⏸ Stop', spinRotor: 'Rotor', spinStopped: 'Stopped', spinRunReducer: '▶ Run reducer', spinLabelWave: 'Wave generator', spinLabelInput: 'Input shaft', spinLabelSun: 'Sun gear',
+    spinRun: '▶ Run motor', spinStop: '⏸ Stop', spinRotor: 'Rotor', spinStopped: 'Stopped', spinRunReducer: '▶ Run reducer', spinLabelWave: 'Wave generator', spinLabelInput: 'Input shaft', spinLabelSun: 'Sun gear', spinLabelScrew: 'Screw', spinRunScrew: '▶ Run screw',
     scanRun: '▶ Depth scan', scanStop: '⏸ Stop scan',
     partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
@@ -295,6 +298,9 @@ const I18N = {
     newsSynced: 'Embodied intelligence and humanoid robot industry news. Synced with the cloud (updated hourly) — {n} stories.',
     newsDetail: 'Story', newsOrigTitle: 'Original text (English)',
     readFull: 'Read the full story at {source} ↗', sourceFallback: 'the source', backToNews: '← Back to news',
+    sumTitle: 'News summaries', sumWeekly: 'Weekly', sumMonthly: 'Monthly',
+    sumExpand: 'Read the full summary', sumCollapse: 'Collapse', sumEvents: 'Big events this period',
+    sumVideoLen: 'Video {len}', sumPublished: 'Published {date}',
     learningSubIn: 'Signed in — progress and favorites sync to the cloud.', learningSubGuest: 'Not signed in: progress is saved in this browser only; sign in to sync it to the cloud.',
     learningSubOff: 'Progress and favorites are saved in this browser only; they sync to the cloud once accounts are connected.',
     courseProgress: 'Teardown course progress', progressSummary: '{done} of {total} courses done · Best quiz scores recorded for {n}', continueLearning: 'Keep learning →',
@@ -989,6 +995,27 @@ const RV_VIEWER_OPTS = {
     ],
   },
 };
+/* ---------------- 行星滚柱丝杠三维课堂专属配置 ----------------
+   轴向是 X（内容包 §7.1：X 轴为丝杠轴线方向，+X 为推杆伸出方向）。
+   丝杠转 → 8 根滚柱自转+公转（保持架半速跟转）→ 螺母/推杆沿轴线平移：
+   滚柱自转比 3.2、公转 0.5 为通用示意值 ※（导程/头数示意，未按某款真实产品反推）；
+   slide 角色不旋转，沿 X 轴三角波往复：slide 0.008 m/rad，slideRange 0.12 m
+   （推杆行程约 120 mm ※，见内容包 §7.1）。explodeBoost 单位米，沿各自爆炸方向追加。 */
+const ROLLER_SCREW_VIEWER_OPTS = {
+  spin: {
+    speed: 2.094, // 丝杠 120°/s，与其他运转课一致
+    axis: 'x',
+    label: 'spinLabelScrew', // 读数标签：丝杠
+    runKey: 'spinRunScrew', // 运转按钮文案：▶ 丝杠运转（不是减速器）
+    roles: [
+      { name: 'input', list: ['中心丝杠'], ratio: 1, dir: 1 },
+      { name: 'roller', list: ['螺纹滚柱 1', '螺纹滚柱 2', '螺纹滚柱 3', '螺纹滚柱 4', '螺纹滚柱 5', '螺纹滚柱 6', '螺纹滚柱 7', '螺纹滚柱 8'], ratio: 3.2, dir: -1, orbit: 0.5 },
+      { name: 'keeper', list: ['滚柱保持架前', '滚柱保持架后', '滚柱端部齿轮环前', '滚柱端部齿轮环后'], ratio: 0.5, dir: 1 },
+      { name: 'slide', list: ['螺母', '推杆', '推杆端接头'], slide: 0.008, slideRange: 0.12 },
+    ],
+  },
+  explodeBoost: { '螺母': 0.06, '推杆': 0.10, '推杆端接头': 0.12, '电机法兰': 0.04, '联轴器': 0.03 },
+};
 /* ---------------- 行星减速器（对比页 planetary 模型）三维课堂专属配置 ----------------
    减速比 4:1（与关节课同一套行星轮系：太阳轮输入、内齿圈固定，行星架输出 = 输入/4）。
    模型是独立的行星减速器（planetary-reducer.glb，16 件），节点名与电机课的关节模型不同，
@@ -1036,7 +1063,7 @@ function bindSpinButton(viewer, box) {
   const btn = box.querySelector('#vc-spin');
   if (!btn || typeof viewer.setSpin !== 'function') return null;
   const readout = box.querySelector('#vc-spin-readout');
-  const runText = viewer.spinCfg && viewer.spinCfg.label ? t('spinRunReducer') : t('spinRun');
+  const runText = viewer.spinCfg && viewer.spinCfg.runKey ? t(viewer.spinCfg.runKey) : (viewer.spinCfg && viewer.spinCfg.label ? t('spinRunReducer') : t('spinRun'));
   const stopReadout = () => { if (box._spinTimer) { clearInterval(box._spinTimer); box._spinTimer = null; } };
   const startReadout = () => {
     stopReadout();
@@ -1068,7 +1095,7 @@ function stopSpinButton(viewer, box) {
   viewer.setSpin(false);
   if (box && box._stopSpinReadout) box._stopSpinReadout();
   const btn = box ? box.querySelector('#vc-spin') : null;
-  if (btn) { btn.classList.remove('on'); btn.textContent = viewer.spinCfg && viewer.spinCfg.label ? t('spinRunReducer') : t('spinRun'); }
+  if (btn) { btn.classList.remove('on'); btn.textContent = viewer.spinCfg && viewer.spinCfg.runKey ? t(viewer.spinCfg.runKey) : (viewer.spinCfg && viewer.spinCfg.label ? t('spinRunReducer') : t('spinRun')); }
   const readout = box ? box.querySelector('#vc-spin-readout') : null;
   if (readout) { readout.hidden = false; readout.textContent = spinReadoutText(viewer, angleBefore, true); }
 }
@@ -1113,7 +1140,7 @@ function viewCourseTab(c, tab) {
         <button type="button" class="vc-btn" id="vc-explode">${t('explode')}</button>
         <button type="button" class="vc-btn" id="vc-rotate">${t('autoRotate')}</button>
         <button type="button" class="vc-btn" id="vc-reset">${t('resetView')}</button>
-        ${['joint', 'harmonic', 'rv'].includes(c.id) ? `<button type="button" class="vc-btn" id="vc-spin">${t(c.id === 'joint' ? 'spinRun' : 'spinRunReducer')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
+        ${['joint', 'harmonic', 'rv', 'roller-screw'].includes(c.id) ? `<button type="button" class="vc-btn" id="vc-spin">${t(c.id === 'joint' ? 'spinRun' : c.id === 'roller-screw' ? 'spinRunScrew' : 'spinRunReducer')}</button><span class="vc-spin-readout" id="vc-spin-readout" hidden></span>` : ''}
         ${c.id === 'depth-camera' ? `<button type="button" class="vc-btn" id="vc-scan">${t('scanRun')}</button>` : ''}
         <label class="vc-slider">${t('explodeLabel')} <input type="range" id="vc-explode-range" min="0" max="100" value="0"> <span id="vc-explode-val">0%</span></label>
       </div>
@@ -1168,6 +1195,20 @@ function viewCourseTab(c, tab) {
         </div>
       </div>
     </div>` : ''}
+    ${c.id === 'roller-screw' ? `<div id="rs-panel" style="margin-top:14px;padding:12px;background:var(--stage-2);border-radius:10px">
+      <h3 style="margin:0 0 4px;color:#EAF6F1">对比演示 <span style="font-size:12px;font-weight:400;color:#8A9BA8">通用示意模型 · 数值均为示意值 ※</span></h3>
+      <p style="margin:0 0 10px;font-size:13px;color:#C7D2CE">点接触只有一个小点传力，线接触是整条螺纹线传力；标准式螺母在外圈，反向式螺母在中段、轴向更短。</p>
+      <div id="rs-row-contact" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <span style="font-size:13px;color:#C7D2CE">点接触 vs 线接触</span>
+        <button type="button" class="vc-btn" data-rs-cmp="ball">滚珠丝杠（点接触）</button>
+        <button type="button" class="vc-btn" data-rs-cmp="roller">滚柱丝杠（线接触）</button>
+      </div>
+      <div id="rs-row-type" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <span style="font-size:13px;color:#C7D2CE">反向式 vs 标准式</span>
+        <button type="button" class="vc-btn" data-rs-cmp="standard">标准式</button>
+        <button type="button" class="vc-btn" data-rs-cmp="reverse">反向式</button>
+      </div>
+    </div>` : ''}
     <div class="parts-panel"><h3>${t('partsList')} <span class="parts-count" id="parts-count"></span><button type="button" class="btn ghost small" id="show-all-parts" hidden>${t('showAllParts')}</button></h3>
       <div class="parts-list" id="parts-list"><p class="search-meta">${t('partsHint')}</p></div>
     </div>
@@ -1178,7 +1219,7 @@ function viewCourseTab(c, tab) {
     const box = $('#viewer-box');
     let partIsolation = null; // 零件清单隔离态（复位视角时一并解除）
     const viewer = new Viewer(box, {
-      ...(c.id === 'joint' ? JOINT_VIEWER_OPTS : c.id === 'harmonic' ? HARMONIC_VIEWER_OPTS : c.id === 'rv' ? RV_VIEWER_OPTS : c.id === 'depth-camera' ? DEPTH_CAMERA_VIEWER_OPTS : {}),
+      ...(c.id === 'joint' ? JOINT_VIEWER_OPTS : c.id === 'harmonic' ? HARMONIC_VIEWER_OPTS : c.id === 'rv' ? RV_VIEWER_OPTS : c.id === 'roller-screw' ? ROLLER_SCREW_VIEWER_OPTS : c.id === 'depth-camera' ? DEPTH_CAMERA_VIEWER_OPTS : {}),
       grasp: !!c.grasp,
       grip: !!c.grip,
       hlColor: store.hlColor || '#1A5C46',
@@ -1558,6 +1599,75 @@ function viewCourseTab(c, tab) {
         setObject('egg');
         setMode('impedance', false);
         tfCam();
+      });
+    }
+    /* ---- 行星滚柱丝杠课专属课堂（仅 c.id === 'roller-screw' 时生效）----
+       对比模型按节点名前缀找 unit（'对比·滚珠丝杠' / '对比·滚柱丝杠' /
+       '对比·标准式' / '对比·反向式'，名字或父组名任一命中即算）；
+       一个对比模型可能由多个 mesh 组成，故用 filter 全量切换，不用 find 只取一个。
+       默认全部隐藏；点按钮显示对应一组、再点收起；同组内两按钮互斥。
+       模型里找不到某一组时，对应按钮隐藏；一组两个都找不到时，整行隐藏，不留死按钮。
+       resetView 会 showAllUnits，全开一遍，复位监听里按开关状态重新应用一次
+       （仿照触觉课 resetTf 后重应用图层的做法）；零件清单“显示全部零件”同样会
+       showAllUnits，用 setTimeout 在其后重应用一次。 */
+    if (c.id === 'roller-screw') {
+      // 本课默认视角拉近：平台按包围盒取景，模型细长（长 0.349m、直径仅 0.064m），默认太远、整机太小；
+      // 只改本课（复位按钮也会恢复到这个视角，见下方 reset 监听，仿触觉课 tfCam/resetTf 的做法）。
+      const rsCam = () => {
+        if (!viewer.camera || !viewer.controls) return;
+        const d = (viewer.fitDistance || 0.68) * 0.55;
+        const len = Math.hypot(0.75, 0.5, 0.85);
+        viewer.camera.position.set(0.75 * d / len, 0.5 * d / len, 0.85 * d / len);
+        viewer.controls.target.set(0, 0, 0);
+        viewer.controls.update();
+      };
+      const RS_CMP = {
+        ball: { prefix: '对比·滚珠丝杠', group: 'contact' },
+        roller: { prefix: '对比·滚柱丝杠', group: 'contact' },
+        standard: { prefix: '对比·标准式', group: 'type' },
+        reverse: { prefix: '对比·反向式', group: 'type' },
+      };
+      const rsState = { contact: null, type: null }; // 每组当前显示哪一套，null = 都不显示
+      const rsFind = (prefix) => viewer.units.filter(u =>
+        (u.name || '').indexOf(prefix) === 0 || (u.group || '').indexOf(prefix) === 0);
+      const applyCompare = () => {
+        for (const [key, cfg] of Object.entries(RS_CMP)) {
+          const show = rsState[cfg.group] === key;
+          for (const u of rsFind(cfg.prefix)) u.obj.visible = show;
+        }
+        $$('[data-rs-cmp]', body).forEach(b => {
+          const cfg = RS_CMP[b.dataset.rsCmp];
+          if (cfg) b.classList.toggle('on', rsState[cfg.group] === b.dataset.rsCmp);
+        });
+      };
+      $$('[data-rs-cmp]', body).forEach(b => b.addEventListener('click', () => {
+        const cfg = RS_CMP[b.dataset.rsCmp];
+        if (!cfg) return;
+        rsState[cfg.group] = rsState[cfg.group] === b.dataset.rsCmp ? null : b.dataset.rsCmp;
+        applyCompare();
+      }));
+      const resetBtn = $('#vc-reset');
+      if (resetBtn) resetBtn.addEventListener('click', () => applyCompare());
+      if (resetBtn) resetBtn.addEventListener('click', () => rsCam()); // 复位后回到本课拉近视角
+      const rsShowAll = $('#show-all-parts');
+      if (rsShowAll) rsShowAll.addEventListener('click', () => setTimeout(applyCompare, 0));
+      modelPromise.then(() => {
+        if (!viewer.units.length) return;
+        applyCompare(); // 默认全部隐藏
+        rsCam(); // 模型加载后拉近到本课默认视角
+        // 找不到的对比组：按钮隐藏；一组两个都找不到：整行隐藏
+        for (const rowId of ['rs-row-contact', 'rs-row-type']) {
+          const row = document.getElementById(rowId);
+          if (!row) continue;
+          let any = false;
+          $$('[data-rs-cmp]', row).forEach(b => {
+            const cfg = RS_CMP[b.dataset.rsCmp];
+            const found = cfg && rsFind(cfg.prefix).length > 0;
+            b.hidden = !found;
+            if (found) any = true;
+          });
+          if (!any) row.hidden = true;
+        }
       });
     }
     $$('[data-group]', body).forEach(b => b.addEventListener('click', () => {
@@ -2024,6 +2134,74 @@ function renderNewsList() {
     else if (newsCloud.length) sub.textContent = tf('newsSynced', { n: newsAll.length });
   }
 }
+/* ---------------- 新闻总结（每周/每月大事件，数据在 js/news-summaries.js） ---------------- */
+// 数据文件加载失败或为空时整段不渲染，新闻页照常可用。
+function newsSummaries() {
+  const arr = window.NEWS_SUMMARIES;
+  return Array.isArray(arr) ? arr.filter(s => s && s.id && s.title) : [];
+}
+let sumPeriod = ''; // 当前选中的总结周期（'weekly' | 'monthly'），空 = 自动选有数据的
+function summaryCardHtml(s) {
+  const paras = String(s.text || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const events = Array.isArray(s.events) ? s.events : [];
+  return `<article class="sum-card" data-sum="${esc(s.id)}">
+    <div class="sum-head">
+      <span class="tag">${esc(s.category || '')}</span>
+      <span class="sum-range">${esc(s.dateRange || '')}</span>
+      ${s.published ? `<span class="sum-pub">${esc(tf('sumPublished', { date: s.published }))}</span>` : ''}
+    </div>
+    <h3>${esc(s.title)}</h3>
+    ${s.video ? `<video class="sum-video" controls preload="metadata" playsinline${s.poster ? ` poster="${esc(s.poster)}"` : ''} src="${esc(videoUrl(s.video))}"></video>` : ''}
+    <p class="sum-intro">${esc(s.intro || '')}</p>
+    <div class="sum-meta">${s.videoLen ? `<span>${esc(tf('sumVideoLen', { len: s.videoLen }))}</span>` : ''}<span>${t('sumEvents')} · ${events.length}</span></div>
+    <button type="button" class="btn ghost small sum-toggle" aria-expanded="false">${t('sumExpand')}</button>
+    <div class="sum-full" hidden>
+      <div class="article-body">${paras.map(p => `<p>${esc(p)}</p>`).join('')}</div>
+      ${events.length ? `<h4 class="sum-events-title">${t('sumEvents')}</h4>
+      <ol class="sum-events">${events.map(ev => `<li>
+        <div class="sum-ev-head">${esc(ev.headline || '')}</div>
+        <p>${esc(ev.detail || '')}</p>
+        <div class="n-meta">${[ev.source ? `<b>${esc(ev.source)}</b>` : '', esc(ev.date || '')].filter(Boolean).join(' · ')}</div>
+      </li>`).join('')}</ol>` : ''}
+    </div>
+  </article>`;
+}
+function summariesSectionHtml() {
+  const all = newsSummaries();
+  if (!all.length) return '';
+  const periods = ['weekly', 'monthly'].filter(p => all.some(s => s.period === p));
+  if (!periods.includes(sumPeriod)) sumPeriod = periods[0];
+  const items = all.filter(s => s.period === sumPeriod);
+  return `<section class="section sum-section">
+    <div class="sum-bar">
+      <h2>${t('sumTitle')}</h2>
+      ${periods.length > 1 ? `<div class="chip-row" id="sum-periods">${periods.map(p =>
+        `<button type="button" class="chip${p === sumPeriod ? ' on' : ''}" data-period="${p}">${p === 'weekly' ? t('sumWeekly') : t('sumMonthly')}</button>`).join('')}</div>` : ''}
+    </div>
+    <div class="sum-grid" id="sum-grid">${items.map(summaryCardHtml).join('')}</div>
+  </section>`;
+}
+function bindSummaries() {
+  const grid = $('#sum-grid');
+  if (!grid) return;
+  const bindCards = () => {
+    $$('.sum-toggle', grid).forEach(btn => btn.addEventListener('click', () => {
+      const full = btn.parentElement.querySelector('.sum-full');
+      if (!full) return;
+      const open = full.hidden;
+      full.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? t('sumCollapse') : t('sumExpand');
+    }));
+  };
+  bindCards();
+  $$('#sum-periods .chip').forEach(ch => ch.addEventListener('click', () => {
+    sumPeriod = ch.dataset.period || 'weekly';
+    $$('#sum-periods .chip').forEach(x => x.classList.toggle('on', x === ch));
+    grid.innerHTML = newsSummaries().filter(s => s.period === sumPeriod).map(summaryCardHtml).join('');
+    bindCards();
+  }));
+}
 function viewNews(params) {
   const timeParam = (params && params.get('time')) || '';
   newsFilter = { src: (params && params.get('src')) || '', cat: (params && params.get('cat')) || '', q: (params && params.get('q')) || '', time: NEWS_TIME_VALUES.includes(timeParam) ? timeParam : '' };
@@ -2032,6 +2210,7 @@ function viewNews(params) {
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('news')}</div>
       <h1>${t('news')}</h1><p class="sub" id="news-sub">${tf('newsSub', { date: esc(fmtAt(D.newsGenerated) || D.newsGenerated) })}</p></div>
+    ${summariesSectionHtml()}
     <div class="news-filters">
       <div class="news-search"><input type="search" id="news-q" placeholder="${esc(t('newsSearchPh'))}" value="${esc(newsFilter.q)}" autocomplete="off"><button type="button" class="news-clear" id="news-q-clear" aria-label="${esc(t('newsSearchClear'))}" title="${esc(t('newsSearchClear'))}">×</button></div>
       <div class="filter-row"><span class="filter-label">${t('filterSource')}</span><div class="chip-row" id="filter-src"></div></div>
@@ -2042,6 +2221,7 @@ function viewNews(params) {
   </div>`;
   renderNewsFilters();
   renderNewsList();
+  bindSummaries();
   // 搜索框：输入即实时过滤；清空按钮清空并恢复列表（搜索框不参与筛选栏重渲染，输入不丢焦点）
   const qInput = $('#news-q');
   if (qInput) {

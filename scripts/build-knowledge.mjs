@@ -107,7 +107,7 @@ for (const c of liveCourses) {
     add(
       `course-${c.id}-step-${i + 1}`, 'course',
       `${c.title} · 第${s.n || i + 1}步 ${s.title}`,
-      cap(joinParts([s.text, s.look ? `看图重点：${s.look}。` : '']), 460),
+      cap(joinParts([s.text, s.look ? `看图重点：${s.look}。` : '']), 760),
       link,
     );
   });
@@ -268,8 +268,10 @@ for (const t of G.terms || []) {
     cap(joinParts([
       `${t.t}${t.en ? `（${t.en}）` : ''}，术语词典「${catName.get(t.cat) || t.cat}」类。`,
       t.def,
+      t.detail || '',
+      t.example ? `案例：${t.example}` : '',
       rel.length ? `相关术语：${[...new Set(rel)].join('、')}。` : '',
-    ]), 460),
+    ]), 760),
     `#/glossary/${t.id}`,
   );
 }

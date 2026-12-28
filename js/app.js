@@ -470,10 +470,11 @@ function route() {
   else if (seg[0] === 'account') view = viewAccount;
   else if (seg[0] === 'glossary' && seg[1]) view = () => viewGlossaryDetail(seg[1]);
   else if (seg[0] === 'glossary') view = () => viewGlossary(params);
+  else if (seg[0] === 'lab') view = viewLab;
   else if (seg[0] === 'search') view = () => viewSearch(params.get('q') || '');
   else view = viewNotFound;
   view();
-  const navMap = { '': 'home', courses: 'courses', course: 'courses', reducers: 'courses', dc: 'courses', robots: 'robots', ai: 'ai', article: 'ai', glossary: 'glossary', news: 'news', learning: 'learning', settings: null, account: null, search: null };
+  const navMap = { '': 'home', courses: 'courses', course: 'courses', reducers: 'courses', dc: 'courses', robots: 'robots', ai: 'ai', article: 'ai', glossary: 'glossary', news: 'news', learning: 'learning', settings: null, account: null, search: null, lab: 'lab' };
   const navKey = navMap[seg[0] || ''];
   if (navKey) $$('[data-nav="' + navKey + '"]').forEach(a => a.classList.add('active'));
   $$('#mobile-nav a').forEach(a => { if (a.getAttribute('href') === '#/' + (seg[0] || '') || (seg.length === 0 && a.getAttribute('href') === '#/')) a.classList.add('active'); });
@@ -696,7 +697,7 @@ function viewHome() {
     </section>
     <section class="section reveal">
       <h2>${t('modulesTitle')}</h2>
-      <div class="module-grid">${D.modules.map(moduleCard).join('')}</div>
+      <div class="module-grid">${D.modules.map(moduleCard).join('')}<a class="module-card" href="#/lab"><div class="mc-body"><h3>编程实验室<span class="en">CODE LAB</span></h3><p>黑色代码编辑器加终端，浏览器里直接写 Python 运行，关节角度、减速比、电机编号示例开箱可改。</p><span class="go">进入实验室 →</span></div></a></div>
     </section>
     <section class="section reveal" data-d="1">
       <h2>${t('todayQuiz')} <a class="more" href="#/courses">${t('goCourses')}</a></h2>
@@ -3064,6 +3065,19 @@ function viewSearch(q) {
     ${results.glossary.length ? `<section class="section"><h2>${t('glossary')}</h2><div class="glossary-grid">${results.glossary.map(glossaryTermCard).join('')}</div></section>` : ''}
   </div>`;
   bindFavButtons(app);
+}
+
+
+/* ---------------- 编程实验室 ---------------- */
+function viewLab() {
+  app.innerHTML = '<div class="page"><p class="sub" style="padding:28px 0">编程实验室加载中…</p></div>';
+  const start = () => { if (window.initLab) window.initLab(app); };
+  if (window.initLab) { start(); return; }
+  const s = document.createElement('script');
+  s.src = 'js/lab.js?v=20261229lab1';
+  s.onload = start;
+  s.onerror = () => { app.innerHTML = '<div class="page"><p class="sub" style="padding:28px 0">编程实验室加载失败，请刷新重试。</p></div>'; };
+  document.head.appendChild(s);
 }
 
 function viewNotFound() {

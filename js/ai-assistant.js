@@ -8,6 +8,9 @@
  * 主动接待：进站约 1.5 秒主动打招呼（每天一次），切板块给贴合当前页的
  * 接待提示（每板块每天一次）；打招呼/提示全是本地文案，不调接口省额度。
  * 关掉接待气泡后本次访问不再主动弹；"别再主动弹出"记 localStorage 永久关。
+ * 语音交互：麦克风语音输入（Web Speech API）+ 回复语音播报（speechSynthesis）
+ * + 「语音聊天」连续对话（说完自动发、回复自动读、读完自动听下一句）。
+ * 不支持语音识别的浏览器麦克风置灰并明示，不假装能用。
  * 本地测试可预先设置 window.EIHK_AI_ENDPOINT 指向 stub 接口。
  */
 (function () {
@@ -82,6 +85,29 @@
     '.eihk-ai-greet .ft{margin-top:10px;text-align:right}',
     '.eihk-ai-greet .never{border:none;background:none;padding:2px 0;font-size:12px;color:var(--ink-faint,#7B8DA0);cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:2px}',
     '.eihk-ai-greet .never:hover{color:var(--ink-soft,#43566B)}',
+    /* 语音交互：语音聊天大按钮 / 播报开关 / 状态 / 麦克风 */
+    '.eihk-ai-voicebar{display:flex;gap:8px;align-items:stretch;padding:8px 12px 0;background:var(--bg,#EFF3F6)}',
+    '.eihk-ai-voicechat{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:12px;padding:11px 12px;font-family:inherit;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6));cursor:pointer}',
+    '.eihk-ai-voicechat svg{width:20px;height:20px;flex:none}',
+    '.eihk-ai-voicechat.on{background:linear-gradient(135deg,#DC2626,#F97316)}',
+    '.eihk-ai-voicechat:disabled,.eihk-ai-mic:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(1)}',
+    '.eihk-ai-speak{flex:none;border:1px solid var(--line,#D6E0E8);border-radius:12px;padding:8px 10px;font-family:inherit;font-size:12.5px;font-weight:600;background:var(--card,#fff);color:var(--ink-soft,#43566B);cursor:pointer;line-height:1.3}',
+    '.eihk-ai-speak[aria-pressed="true"]{border-color:var(--accent,#0B7C9C);color:var(--accent,#0B7C9C);background:var(--accent-soft,#DFF4FA)}',
+    '.eihk-ai-speak:disabled{opacity:.45;cursor:not-allowed}',
+    '.eihk-ai-voicestatus{display:none;align-items:center;gap:8px;padding:7px 14px 0;background:var(--bg,#EFF3F6);font-size:13px;color:var(--ink-soft,#43566B)}',
+    '.eihk-ai-voicestatus.show{display:flex}',
+    '.eihk-ai-voicestatus .dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ink-faint,#7B8DA0)}',
+    '.eihk-ai-voicestatus.listening .dot{background:#DC2626;animation:eihk-ai-pulse 1s ease-in-out infinite}',
+    '.eihk-ai-voicestatus.thinking .dot{background:#F59E0B;animation:eihk-ai-blink 1.2s infinite}',
+    '.eihk-ai-voicestatus.speaking .dot{background:var(--accent,#0B7C9C);animation:eihk-ai-pulse 1s ease-in-out infinite}',
+    '.eihk-ai-voicestatus .stop{margin-left:auto;flex:none;border:1px solid var(--line,#D6E0E8);border-radius:999px;padding:3px 12px;font-family:inherit;font-size:12.5px;background:var(--card,#fff);color:var(--ink-soft,#43566B);cursor:pointer}',
+    '.eihk-ai-mic{flex:none;width:42px;height:42px;border:1px solid var(--line,#D6E0E8);border-radius:12px;background:var(--card,#fff);color:var(--ink-soft,#43566B);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}',
+    '.eihk-ai-mic svg{width:20px;height:20px}',
+    '.eihk-ai-mic.rec{color:#fff;background:#DC2626;border-color:#DC2626;animation:eihk-ai-pulse 1s ease-in-out infinite}',
+    '@keyframes eihk-ai-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.14);opacity:.72}}',
+    '.eihk-ai-greet .voicebtn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;width:100%;padding:11px 10px;border-radius:12px;border:none;color:#fff;background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6));font-size:14.5px;font-weight:700;cursor:pointer;font-family:inherit}',
+    '.eihk-ai-greet .voicebtn svg{width:19px;height:19px;flex:none}',
+    '.eihk-ai-greet .voicebtn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(1)}',
     '@media (max-width:480px){.eihk-ai-panel{right:12px;left:12px;width:auto;height:min(620px,calc(100dvh - 104px))}.eihk-ai-fab{right:14px}.eihk-ai-greet{right:12px;left:12px;width:auto}}',
   ].join('\n');
   var style = document.createElement('style');
@@ -93,6 +119,9 @@
     '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1" fill="currentColor"/>' +
     '<circle cx="9" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.1" fill="currentColor" stroke="none"/>' +
     '<path d="M9.5 16.5h5"/></svg>';
+  var MIC_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg>';
 
   /* ---------------- DOM ---------------- */
   var fab = document.createElement('button');
@@ -110,7 +139,13 @@
     '<button class="eihk-ai-close" aria-label="关闭">×</button></div>' +
     '<div class="eihk-ai-msgs"></div>' +
     '<div class="eihk-ai-quick"></div>' +
+    '<div class="eihk-ai-voicebar">' +
+    '<button class="eihk-ai-voicechat" type="button">' + MIC_SVG + '<span>语音聊天</span></button>' +
+    '<button class="eihk-ai-speak" type="button" aria-pressed="true">语音播报<br>开</button></div>' +
+    '<div class="eihk-ai-voicestatus" aria-live="polite"><span class="dot"></span>' +
+    '<span class="txt"></span><button class="stop" type="button">停止</button></div>' +
     '<div class="eihk-ai-inputrow">' +
+    '<button class="eihk-ai-mic" type="button" aria-label="语音输入">' + MIC_SVG + '</button>' +
     '<textarea class="eihk-ai-input" rows="1" maxlength="500" placeholder="问课程、机器人、术语…"></textarea>' +
     '<button class="eihk-ai-send">发送</button></div>';
 
@@ -121,10 +156,290 @@
   var quickEl = panel.querySelector('.eihk-ai-quick');
   var inputEl = panel.querySelector('.eihk-ai-input');
   var sendBtn = panel.querySelector('.eihk-ai-send');
+  var micBtn = panel.querySelector('.eihk-ai-mic');
+  var voiceChatBtn = panel.querySelector('.eihk-ai-voicechat');
+  var speakBtn = panel.querySelector('.eihk-ai-speak');
+  var voiceStatusEl = panel.querySelector('.eihk-ai-voicestatus');
+  var voiceStatusTxt = voiceStatusEl.querySelector('.txt');
 
   var history = []; // 只存内存：[{role:'user'|'assistant', content}]
   var busy = false;
   var welcomed = false;
+
+  /* ---------------- 语音交互 ----------------
+   * 输入：Web Speech API 识别（zh-CN，实时转写进输入框）；
+   * 输出：speechSynthesis 朗读回复（中文女声优先，语速 1.05）；
+   * 连续对话：说完自动发送 → 回复自动朗读 → 读完自动开麦听下一句。
+   * 识别/合成都做能力检测：不支持就置灰明示，绝不假装能用。
+   * 播报默认开，但只在用户手势（点按钮/发消息）之后才真正发声，
+   * 符合浏览器自动播放策略；开关记 localStorage。 */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var ttsOk = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+  var LS_SPEAK = 'eihk-ai-voice-speak';
+  var speakOn = true;
+  try { speakOn = localStorage.getItem(LS_SPEAK) !== '0'; } catch (e) { /* 无痕模式默认开 */ }
+  var voiceChat = false;    // 连续对话模式中
+  var listening = false;    // 正在听
+  var speaking = false;     // 正在朗读
+  var recog = null;
+  var recogFinal = '';      // 本次识别的最终文本
+  var recogErrored = false; // 本次识别已报错（onend 不再重复处理）
+  var recogManualStop = false; // 用户手动停（不再自动重试/发送）
+  var voiceRetry = 0;       // 连续模式识别失败自动重试计数（最多 1 次）
+  var speakToken = 0;       // 朗读代次：打断旧朗读时递增，旧回调失效
+  var cachedVoice = null;
+
+  function setVoiceStatus(mode, text) {
+    // mode: '' 隐藏 | listening 听你说 | thinking 思考中 | speaking 正在说 | info 提示
+    voiceStatusEl.className = 'eihk-ai-voicestatus' + (mode ? ' show ' + mode : '');
+    voiceStatusTxt.textContent = text || '';
+    voiceStatusEl.querySelector('.stop').style.display =
+      (voiceChat || listening || speaking) ? '' : 'none';
+  }
+  function refreshVoiceUI() {
+    micBtn.classList.toggle('rec', listening);
+    micBtn.setAttribute('aria-label', listening ? '停止语音输入' : '语音输入');
+    voiceChatBtn.classList.toggle('on', voiceChat);
+    voiceChatBtn.querySelector('span').textContent = voiceChat ? '停止语音聊天' : '语音聊天';
+    speakBtn.setAttribute('aria-pressed', speakOn ? 'true' : 'false');
+    speakBtn.innerHTML = '语音播报<br>' + (speakOn ? '开' : '关');
+  }
+  function initVoiceUI() {
+    if (!SR) {
+      micBtn.disabled = true;
+      micBtn.title = '当前浏览器不支持语音输入，可打字';
+      micBtn.setAttribute('aria-label', '当前浏览器不支持语音输入，可打字');
+      voiceChatBtn.disabled = true;
+      voiceChatBtn.title = '当前浏览器不支持语音输入，可打字';
+      voiceChatBtn.querySelector('span').textContent = '语音聊天（当前浏览器不支持）';
+      setVoiceStatus('info', '当前浏览器不支持语音输入，可打字聊。');
+    }
+    if (!ttsOk) {
+      speakBtn.disabled = true;
+      speakBtn.innerHTML = '语音播报<br>不可用';
+      speakBtn.title = '当前浏览器不支持语音播报';
+    }
+    refreshVoiceUI();
+    if (ttsOk && speechSynthesis.addEventListener) {
+      speechSynthesis.addEventListener('voiceschanged', function () { cachedVoice = null; });
+    }
+  }
+
+  function pickVoice() {
+    if (cachedVoice) return cachedVoice;
+    var voices = [];
+    try { voices = speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
+    var zh = voices.filter(function (v) { return /^zh/i.test(v.lang || ''); });
+    if (!zh.length) return null;
+    var female = /xiaoxiao|晓晓|tingting|婷婷|meijia|美佳|yaoyao|瑶瑶|huihui|慧慧|female|女/i;
+    cachedVoice =
+      zh.filter(function (v) { return female.test(v.name || ''); })[0] ||
+      zh.filter(function (v) { return /^zh[-_]CN/i.test(v.lang || ''); })[0] ||
+      zh[0];
+    return cachedVoice;
+  }
+  function cleanForSpeech(s) {
+    return String(s || '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')       // markdown 链接只留文字
+      .replace(/https?:\/\/\S+/g, '')                  // 裸链接不读
+      .replace(/#\/[^\s，。；、）)]*/g, '')              // 站内路由不读
+      .replace(/[*_`#>~|]/g, '')                       // markdown 符号
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '') // emoji
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  // 朗读文本；onDone 在读完/被跳过时回调（连续模式靠它接下一句）
+  function speakReply(text, onDone) {
+    var done = typeof onDone === 'function' ? onDone : function () {};
+    if (!ttsOk || !speakOn) { done(); return; }
+    var clean = cleanForSpeech(text);
+    if (!clean) { done(); return; }
+    stopSpeaking(); // 新回复打断旧朗读
+    var token = ++speakToken;
+    // 按句切块逐句读：避开 Chrome 长句朗读中途停住的毛病
+    var chunks = clean.match(/[^。！？!?；;\n]+[。！？!?；;]?/g) || [clean];
+    var i = 0;
+    speaking = true;
+    refreshVoiceUI();
+    if (voiceChat) setVoiceStatus('speaking', '正在说…（点停止可打断）');
+    (function next() {
+      if (token !== speakToken) return; // 已被打断
+      if (i >= chunks.length) {
+        speaking = false;
+        refreshVoiceUI();
+        done();
+        return;
+      }
+      var u = new SpeechSynthesisUtterance(chunks[i++].trim());
+      u.lang = 'zh-CN';
+      u.rate = 1.05;
+      var v = pickVoice();
+      if (v) u.voice = v;
+      u.onend = next;
+      u.onerror = next; // 单句出错跳过，不卡死连续对话
+      try { speechSynthesis.speak(u); } catch (e) { next(); }
+    })();
+  }
+  function stopSpeaking() {
+    speakToken++;
+    speaking = false;
+    if (ttsOk) { try { speechSynthesis.cancel(); } catch (e) { /* 忽略 */ } }
+    refreshVoiceUI();
+  }
+
+  function startListening() {
+    if (!SR || listening || busy) return;
+    recogFinal = '';
+    recogErrored = false;
+    recogManualStop = false;
+    var r;
+    try { r = new SR(); } catch (e) { recogFailed('start'); return; }
+    recog = r;
+    r.lang = 'zh-CN';
+    r.continuous = false;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    r.onresult = function (ev) {
+      var interim = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var res = ev.results[i];
+        if (res.isFinal) recogFinal += res[0].transcript;
+        else interim += res[0].transcript;
+      }
+      var shown = (recogFinal + interim).trim();
+      if (shown) { inputEl.value = shown; autoGrow(); }
+      setVoiceStatus('listening', shown ? '听你说：' + shown : '听你说…');
+    };
+    r.onerror = function (ev) {
+      recogErrored = true;
+      recogFailed(ev && ev.error ? ev.error : 'error');
+    };
+    r.onend = function () {
+      listening = false;
+      recog = null;
+      refreshVoiceUI();
+      if (recogManualStop || recogErrored) return;
+      var text = recogFinal.trim();
+      if (text) {
+        voiceRetry = 0;
+        if (voiceChat) { send(text); }
+        else setVoiceStatus('info', '听到了，检查一下再点发送，或直接按回车。');
+      } else {
+        recogFailed('no-speech');
+      }
+    };
+    try {
+      r.start();
+      listening = true;
+      refreshVoiceUI();
+      setVoiceStatus('listening', '听你说…说完停顿一下就好');
+    } catch (e) {
+      listening = false;
+      recogFailed('start');
+    }
+  }
+  function stopListening(manual) {
+    recogManualStop = !!manual;
+    if (recog) {
+      try { recog.stop(); } catch (e) { /* 已停 */ }
+    }
+    listening = false;
+    refreshVoiceUI();
+  }
+  // 识别失败：连续模式自动重试一次，再失败就停下提示；单次模式直接提示
+  function recogFailed(kind) {
+    listening = false;
+    refreshVoiceUI();
+    if (kind === 'not-allowed' || kind === 'service-not-allowed') {
+      voiceChat = false;
+      refreshVoiceUI();
+      setVoiceStatus('info', '麦克风没开权限，允许后点「语音聊天」再试，或打字聊。');
+      return;
+    }
+    if (kind === 'aborted') { // 多为手动停止，不打扰
+      if (!voiceChat) setVoiceStatus('', '');
+      return;
+    }
+    if (voiceChat && voiceRetry < 1) {
+      voiceRetry++;
+      setVoiceStatus('listening', '没听清，再说一次…');
+      setTimeout(function () { if (voiceChat && !busy) startListening(); }, 450);
+      return;
+    }
+    var wasChat = voiceChat;
+    voiceChat = false;
+    refreshVoiceUI();
+    setVoiceStatus('info', wasChat
+      ? '还是没听清，先停一下。点「语音聊天」重新开始，或打字聊。'
+      : '没听清，点麦克风再说一次，或打字聊。');
+  }
+  function startVoiceChat() {
+    if (!SR) return;
+    hideProactive();
+    welcomed = true; // 语音开聊不再念长欢迎语
+    openPanel(true);
+    voiceChat = true;
+    voiceRetry = 0;
+    refreshVoiceUI();
+    // 借这次点击手势解锁 speechSynthesis（浏览器策略），之后朗读才出声
+    if (ttsOk && speakOn) {
+      try {
+        var warm = new SpeechSynthesisUtterance('你好，我是平台接待员，你说，我听着。');
+        warm.lang = 'zh-CN';
+        warm.rate = 1.05;
+        var v = pickVoice();
+        if (v) warm.voice = v;
+        speaking = true;
+        setVoiceStatus('speaking', '正在说…');
+        var token = ++speakToken;
+        warm.onend = warm.onerror = function () {
+          if (token !== speakToken) return;
+          speaking = false;
+          refreshVoiceUI();
+          if (voiceChat) startListening();
+        };
+        speechSynthesis.speak(warm);
+        return;
+      } catch (e) { speaking = false; }
+    }
+    startListening();
+  }
+  function stopVoiceChat(quiet) {
+    voiceChat = false;
+    voiceRetry = 0;
+    stopListening(true);
+    stopSpeaking();
+    refreshVoiceUI();
+    if (!quiet) setVoiceStatus('info', '语音聊天已停止，打字或点「语音聊天」继续。');
+    else setVoiceStatus(SR ? '' : 'info', SR ? '' : '当前浏览器不支持语音输入，可打字聊。');
+  }
+
+  micBtn.addEventListener('click', function () {
+    if (!SR) return;
+    if (voiceChat) { stopVoiceChat(); return; }
+    if (listening) { stopListening(true); setVoiceStatus('', ''); return; }
+    stopSpeaking(); // 开口前先让接待员闭嘴
+    startListening();
+  });
+  voiceChatBtn.addEventListener('click', function () {
+    if (voiceChat) stopVoiceChat();
+    else startVoiceChat();
+  });
+  voiceStatusEl.querySelector('.stop').addEventListener('click', function () {
+    if (voiceChat) stopVoiceChat();
+    else { stopListening(true); stopSpeaking(); setVoiceStatus('', ''); }
+  });
+  speakBtn.addEventListener('click', function () {
+    if (!ttsOk) return;
+    speakOn = !speakOn;
+    try { localStorage.setItem(LS_SPEAK, speakOn ? '1' : '0'); } catch (e) { /* 忽略 */ }
+    refreshVoiceUI();
+    if (!speakOn && speaking) {
+      stopSpeaking();
+      if (voiceChat && !busy) startListening(); // 关播报不断连续对话
+    }
+  });
+  initVoiceUI();
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -203,18 +518,20 @@
     addBubble('bot',
       '你好，我是平台 AI 助手，脑子里装着整个平台的知识：12 门拆解课、81 台机器人和零部件档案、' +
       '25 张 AI 大模型卡片、77 条术语，还有每周大事件。\n' +
-      '可以问我原理和参数，让我带你规划学习路径，或者说"考考我"，我来出题监督你学。');
+      '可以问我原理和参数，让我带你规划学习路径，或者说"考考我"，我来出题监督你学。\n' +
+      (SR ? '想语音聊就点下面「语音聊天」，对着我说就行。' : ''));
     showQuick();
   }
 
-  function openPanel() {
+  function openPanel(noFocus) {
     hideProactive();
     panel.classList.add('open');
     fab.setAttribute('aria-label', '关闭 AI 助手');
     welcome();
-    setTimeout(function () { inputEl.focus(); }, 60);
+    if (!noFocus) setTimeout(function () { inputEl.focus(); }, 60);
   }
   function closePanel() {
+    if (voiceChat || listening || speaking) stopVoiceChat(true); // 关面板即停语音
     panel.classList.remove('open');
     fab.setAttribute('aria-label', '打开 AI 助手');
     if (document.activeElement === inputEl) inputEl.blur(); // 否则主动提示误判"正在打字"
@@ -245,6 +562,8 @@
     if (!q || busy) return;
     busy = true;
     sendBtn.disabled = true;
+    stopSpeaking(); // 新问题打断上一句朗读
+    if (voiceChat) setVoiceStatus('thinking', '思考中…');
     quickEl.style.display = 'none';
     inputEl.value = '';
     autoGrow();
@@ -269,26 +588,41 @@
       })
       .then(function (r) {
         typingRow.remove();
+        var replyText = '';
         if (r.status === 200 && r.data.reply) {
+          replyText = r.data.reply;
           var row = addBubble('bot', r.data.reply);
           addSources(row, r.data.sources, r.data.provider);
           history.push({ role: 'user', content: q });
           history.push({ role: 'assistant', content: r.data.reply });
           if (history.length > 20) history = history.slice(-20);
         } else if (r.status === 503 || r.data.code === 'not_configured') {
-          addBubble('bot', 'AI 助手正在配置中，马上就好，稍后再来试试。', true);
+          replyText = 'AI 助手正在配置中，马上就好，稍后再来试试。';
+          addBubble('bot', replyText, true);
         } else {
-          addBubble('bot', r.data.error || '出了点小问题，稍后再试。', true);
+          replyText = r.data.error || '出了点小问题，稍后再试。';
+          addBubble('bot', replyText, true);
         }
+        return replyText;
       })
       .catch(function () {
         typingRow.remove();
-        addBubble('bot', '网络好像不太通，检查一下连接再问我。', true);
+        var replyText = '网络好像不太通，检查一下连接再问我。';
+        addBubble('bot', replyText, true);
+        return replyText;
       })
-      .then(function () {
+      .then(function (replyText) {
         busy = false;
         sendBtn.disabled = false;
-        inputEl.focus();
+        if (voiceChat) {
+          // 连续对话：读完回复自动开麦听下一句（播报关则直接听）
+          speakReply(replyText, function () {
+            if (voiceChat && !busy) startListening();
+          });
+        } else {
+          if (speakOn) speakReply(replyText);
+          inputEl.focus();
+        }
       });
   }
 
@@ -371,12 +705,18 @@
       '<div class="tx">欢迎来到具身智能人形机器人知识平台。' +
       '你是刚入门，还是行业里的？想学什么、找什么，跟我说，我带你逛，全程陪学。</div>' +
       '<div class="opts">' + opts + '</div>' +
+      '<button class="voicebtn" type="button"' + (SR ? '' : ' disabled title="当前浏览器不支持语音输入，可打字"') + '>' +
+      MIC_SVG + '<span>' + (SR ? '语音聊天，对着我说' : '语音聊天（当前浏览器不支持）') + '</span></button>' +
       '<div class="ft"><button class="never">别再主动弹出</button></div>';
     el.querySelector('.x').addEventListener('click', function () {
       sessionQuiet = true; // 关过之后本次访问不再主动弹
       hideProactive();
     });
     el.querySelector('.never').addEventListener('click', neverProactive);
+    el.querySelector('.voicebtn').addEventListener('click', function () {
+      hideProactive();
+      startVoiceChat(); // 点麦克风直接开聊（连续对话）
+    });
     Array.prototype.forEach.call(el.querySelectorAll('.opts button'), function (b) {
       b.addEventListener('click', function () {
         askFromProactive(GREET_OPTIONS[Number(b.getAttribute('data-i'))].q);
@@ -515,11 +855,17 @@
       '<button class="x" aria-label="关闭提示">×</button></div>' +
       '<div class="tx"></div>' +
       '<button class="act"></button>' +
+      '<button class="voicebtn" type="button"' + (SR ? '' : ' disabled title="当前浏览器不支持语音输入，可打字"') + '>' +
+      MIC_SVG + '<span>' + (SR ? '语音聊天，对着我说' : '语音聊天（当前浏览器不支持）') + '</span></button>' +
       '<div class="ft"><button class="never">别再主动弹出</button></div>';
     el.querySelector('.tx').textContent = tip.text;
     var act = el.querySelector('.act');
     act.textContent = tip.action;
     act.addEventListener('click', function () { askFromProactive(tip.q); });
+    el.querySelector('.voicebtn').addEventListener('click', function () {
+      hideProactive();
+      startVoiceChat();
+    });
     el.querySelector('.x').addEventListener('click', function () {
       hideProactive();
       if (++tipCloseCount >= 2) sessionQuiet = true; // 连关两次，本次访问安静

@@ -298,17 +298,27 @@ export const cloud = {
   async loadNews(limit = 80) {
     const sb = getClient();
     if (!sb) return null;
-    const fetchOnce = () => Promise.race([
+    // title_zh：英文源新闻的中文译题（2026-12-28 用户指出标题没翻译）。
+    // 列还没建好时 PostgREST 会整表报错——识别到 title_zh 相关错误就退回不带该列的
+    // select，云端新闻照常加载（标题暂显英文），绝不能因缺列把新闻页打挂。
+    const fetchOnce = (withTitleZh) => Promise.race([
       sb.from('news')
-        .select('id,title,summary,url,source_name,category,published_at,image_url,content,content_zh,content_lang')
+        .select('id,title,' + (withTitleZh ? 'title_zh,' : '') + 'summary,url,source_name,category,published_at,image_url,content,content_zh,content_lang')
         .order('published_at', { ascending: false, nullsFirst: false })
         .limit(limit)
         .then(r => { if (r.error) throw r.error; return r.data; }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('news timeout')), 8000))
     ]);
     let data = null;
+    let withTitleZh = true;
     for (let attempt = 0; attempt < 2 && !data; attempt++) {
-      try { data = await fetchOnce(); } catch (e) { data = null; this.lastNewsError = e; }
+      try { data = await fetchOnce(withTitleZh); } catch (e) {
+        data = null; this.lastNewsError = e;
+        if (withTitleZh && /title_zh/.test((e && e.message) || '')) {
+          withTitleZh = false;
+          attempt--; // 缺列降级不算一次重试机会
+        }
+      }
     }
     if (!data && this.lastNewsError) console.warn('[cloud] loadNews failed after 2 attempts:', this.lastNewsError.message || this.lastNewsError);
     try {
@@ -319,7 +329,10 @@ export const cloud = {
         .map(n => ({ n, a: assessNews(n.title, n.summary || '') }))
         .filter(({ n, a }) => a.keep || NEWS_EXEMPT_SOURCES.includes(n.source_name))
         .map(({ n, a }) => ({
-          id: String(n.id), title: n.title, summary: n.summary || '',
+          id: String(n.id),
+          // 显示标题优先中文译题；原英文题留 origTitle（详情页「英文原文」+ 搜索匹配）
+          title: n.title_zh || n.title, title_zh: n.title_zh || '', origTitle: n.title,
+          summary: n.summary || '',
           url: n.url, source: n.source_name || '', category: a.category,
           published: n.published_at ? String(n.published_at).slice(0, 10) : '',
           image_url: n.image_url || '',

@@ -1,0 +1,560 @@
+/**
+ * js/ai-assistant.js — 平台 AI 助手前端组件（自包含）
+ *
+ * 集成方式：在 index.html 里加一行
+ *   <script defer src="js/ai-assistant.js?v=YYYYMMDD"></script>
+ * 它自己注入样式和 DOM（右下角悬浮按钮 + 聊天面板），不依赖 app.js。
+ * 请求 POST /api/chat（functions/api/chat.js），历史只存内存。
+ * 主动接待：进站约 1.5 秒主动打招呼（每天一次），切板块给贴合当前页的
+ * 接待提示（每板块每天一次）；打招呼/提示全是本地文案，不调接口省额度。
+ * 关掉接待气泡后本次访问不再主动弹；"别再主动弹出"记 localStorage 永久关。
+ * 本地测试可预先设置 window.EIHK_AI_ENDPOINT 指向 stub 接口。
+ */
+(function () {
+  'use strict';
+  if (window.__eihkAiAssistantMounted) return;
+  window.__eihkAiAssistantMounted = true;
+
+  var ENDPOINT = window.EIHK_AI_ENDPOINT || '/api/chat';
+  var TYPE_LABEL = { course: '课程', part: '零部件', robot: '机器人', ai: 'AI 大模型', term: '术语', news: '新闻' };
+  var PROVIDER_LABEL = { gemini: '由 Gemini 回答', doubao: '由豆包回答' };
+  var QUICK_QUESTIONS = [
+    '谐波减速器和 RV 有什么区别？',
+    '我想学人形机器人，从哪开始？',
+    '宇树 G1 和乐聚夸父有什么不同？',
+    '考考我，出道题',
+  ];
+
+  /* ---------------- 样式（沿用平台 CSS 变量，深浅色自动适配） ---------------- */
+  var css = [
+    '.eihk-ai-fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:9000;display:flex;align-items:center;gap:8px;padding:11px 18px 11px 14px;border:none;border-radius:999px;cursor:pointer;font-family:var(--font,system-ui,sans-serif);font-size:15px;font-weight:600;color:#fff;background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6));box-shadow:var(--shadow-glow,0 8px 28px rgba(34,211,238,.35));transition:transform .18s ease,box-shadow .18s ease}',
+    '.eihk-ai-fab:hover{transform:translateY(-2px)}',
+    '.eihk-ai-fab svg{width:22px;height:22px;flex:none}',
+    '.eihk-ai-panel{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:9001;width:min(400px,calc(100vw - 24px));height:min(600px,calc(100dvh - 110px));display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#0E1B26);border:1px solid var(--line,#D6E0E8);border-radius:18px;box-shadow:var(--shadow-lg,0 14px 34px rgba(7,18,36,.25));overflow:hidden;font-family:var(--font,system-ui,sans-serif);opacity:0;transform:translateY(12px) scale(.98);pointer-events:none;transition:opacity .2s ease,transform .2s ease}',
+    '.eihk-ai-panel.open{opacity:1;transform:none;pointer-events:auto}',
+    '.eihk-ai-head{display:flex;align-items:center;gap:10px;padding:14px 16px;color:#fff;background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6))}',
+    '.eihk-ai-head svg{width:26px;height:26px;flex:none}',
+    '.eihk-ai-head .t{font-size:16px;font-weight:700;line-height:1.25}',
+    '.eihk-ai-head .s{font-size:12px;opacity:.85;line-height:1.3}',
+    '.eihk-ai-close{margin-left:auto;flex:none;width:32px;height:32px;border:none;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:17px;line-height:1;cursor:pointer}',
+    '.eihk-ai-close:hover{background:rgba(255,255,255,.32)}',
+    '.eihk-ai-msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;background:var(--bg,#EFF3F6)}',
+    '.eihk-ai-row{display:flex;flex-direction:column;max-width:88%}',
+    '.eihk-ai-row.me{align-self:flex-end;align-items:flex-end}',
+    '.eihk-ai-row.bot{align-self:flex-start;align-items:flex-start}',
+    '.eihk-ai-bubble{padding:10px 13px;border-radius:14px;font-size:14.5px;line-height:1.65;word-break:break-word;white-space:normal}',
+    '.eihk-ai-row.me .eihk-ai-bubble{background:var(--accent,#0B7C9C);color:#fff;border-bottom-right-radius:4px}',
+    '.eihk-ai-row.bot .eihk-ai-bubble{background:var(--card,#fff);color:var(--ink,#0E1B26);border:1px solid var(--line,#D6E0E8);border-bottom-left-radius:4px}',
+    '.eihk-ai-bubble.err{color:var(--warn,#B45309)}',
+    '.eihk-ai-srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}',
+    '.eihk-ai-src{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid var(--accent,#0B7C9C);background:var(--accent-soft,#DFF4FA);color:var(--accent,#0B7C9C);font-size:12px;cursor:pointer;font-family:inherit;max-width:100%}',
+    '.eihk-ai-src:hover{background:var(--accent,#0B7C9C);color:#fff}',
+    '.eihk-ai-src .k{opacity:.75;font-size:11px;flex:none}',
+    '.eihk-ai-src .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.eihk-ai-provider{margin-top:5px;font-size:11px;color:var(--ink-faint,#7B8DA0)}',
+    '.eihk-ai-quick{display:flex;flex-wrap:wrap;gap:7px;padding:2px 14px 10px;background:var(--bg,#EFF3F6)}',
+    '.eihk-ai-quick button{padding:6px 12px;border-radius:999px;border:1px solid var(--line,#D6E0E8);background:var(--card,#fff);color:var(--ink-soft,#43566B);font-size:13px;cursor:pointer;font-family:inherit}',
+    '.eihk-ai-quick button:hover{border-color:var(--accent,#0B7C9C);color:var(--accent,#0B7C9C)}',
+    '.eihk-ai-typing{display:inline-flex;gap:4px;padding:12px 14px}',
+    '.eihk-ai-typing i{width:7px;height:7px;border-radius:50%;background:var(--ink-faint,#7B8DA0);animation:eihk-ai-blink 1.2s infinite}',
+    '.eihk-ai-typing i:nth-child(2){animation-delay:.2s}',
+    '.eihk-ai-typing i:nth-child(3){animation-delay:.4s}',
+    '@keyframes eihk-ai-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}',
+    '.eihk-ai-inputrow{display:flex;gap:8px;align-items:flex-end;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line,#D6E0E8);background:var(--card,#fff)}',
+    '.eihk-ai-input{flex:1;resize:none;border:1px solid var(--line,#D6E0E8);border-radius:12px;padding:9px 12px;font-family:inherit;font-size:15px;line-height:1.45;color:var(--ink,#0E1B26);background:var(--bg-soft,#E3EBF0);outline:none;max-height:96px}',
+    '.eihk-ai-input:focus{border-color:var(--accent,#0B7C9C)}',
+    '.eihk-ai-send{flex:none;border:none;border-radius:12px;padding:10px 16px;font-family:inherit;font-size:15px;font-weight:600;color:#fff;background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6));cursor:pointer}',
+    '.eihk-ai-send:disabled{opacity:.5;cursor:default}',
+    /* 主动接待卡（打招呼 / 板块提示） */
+    '.eihk-ai-greet{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:8999;width:min(348px,calc(100vw - 24px));background:var(--card,#fff);color:var(--ink,#0E1B26);border:1px solid var(--line,#D6E0E8);border-radius:18px;box-shadow:var(--shadow-lg,0 14px 34px rgba(7,18,36,.25));padding:16px 16px 12px;font-family:var(--font,system-ui,sans-serif);opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .35s ease,transform .35s ease}',
+    '.eihk-ai-greet.show{opacity:1;transform:none;pointer-events:auto}',
+    '.eihk-ai-greet .hd{display:flex;align-items:center;gap:9px;margin-bottom:8px}',
+    '.eihk-ai-greet .ava{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6))}',
+    '.eihk-ai-greet .ava svg{width:22px;height:22px}',
+    '.eihk-ai-greet .tt{font-size:15.5px;font-weight:700;line-height:1.3}',
+    '.eihk-ai-greet .x{margin-left:auto;flex:none;width:28px;height:28px;border:none;border-radius:50%;background:var(--bg-soft,#E3EBF0);color:var(--ink-soft,#43566B);font-size:15px;line-height:1;cursor:pointer}',
+    '.eihk-ai-greet .x:hover{color:var(--ink,#0E1B26)}',
+    '.eihk-ai-greet .tx{font-size:14.5px;line-height:1.65;color:var(--ink,#0E1B26)}',
+    '.eihk-ai-greet .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}',
+    '.eihk-ai-greet .opts button,.eihk-ai-greet .act{padding:9px 10px;border-radius:12px;border:1px solid var(--accent,#0B7C9C);background:var(--accent-soft,#DFF4FA);color:var(--accent,#0B7C9C);font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;line-height:1.35}',
+    '.eihk-ai-greet .opts button:hover,.eihk-ai-greet .act:hover{background:var(--accent,#0B7C9C);color:#fff}',
+    '.eihk-ai-greet .act{margin-top:12px;width:100%}',
+    '.eihk-ai-greet .ft{margin-top:10px;text-align:right}',
+    '.eihk-ai-greet .never{border:none;background:none;padding:2px 0;font-size:12px;color:var(--ink-faint,#7B8DA0);cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:2px}',
+    '.eihk-ai-greet .never:hover{color:var(--ink-soft,#43566B)}',
+    '@media (max-width:480px){.eihk-ai-panel{right:12px;left:12px;width:auto;height:min(620px,calc(100dvh - 104px))}.eihk-ai-fab{right:14px}.eihk-ai-greet{right:12px;left:12px;width:auto}}',
+  ].join('\n');
+  var style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  var ROBOT_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1" fill="currentColor"/>' +
+    '<circle cx="9" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.1" fill="currentColor" stroke="none"/>' +
+    '<path d="M9.5 16.5h5"/></svg>';
+
+  /* ---------------- DOM ---------------- */
+  var fab = document.createElement('button');
+  fab.className = 'eihk-ai-fab';
+  fab.setAttribute('aria-label', '打开 AI 助手');
+  fab.innerHTML = ROBOT_SVG + '<span>AI 助手</span>';
+
+  var panel = document.createElement('div');
+  panel.className = 'eihk-ai-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', '平台 AI 助手');
+  panel.innerHTML =
+    '<div class="eihk-ai-head">' + ROBOT_SVG +
+    '<div><div class="t">平台 AI 助手</div><div class="s">具身智能 · AI 大模型 · 陪学监督</div></div>' +
+    '<button class="eihk-ai-close" aria-label="关闭">×</button></div>' +
+    '<div class="eihk-ai-msgs"></div>' +
+    '<div class="eihk-ai-quick"></div>' +
+    '<div class="eihk-ai-inputrow">' +
+    '<textarea class="eihk-ai-input" rows="1" maxlength="500" placeholder="问课程、机器人、术语…"></textarea>' +
+    '<button class="eihk-ai-send">发送</button></div>';
+
+  document.body.appendChild(fab);
+  document.body.appendChild(panel);
+
+  var msgsEl = panel.querySelector('.eihk-ai-msgs');
+  var quickEl = panel.querySelector('.eihk-ai-quick');
+  var inputEl = panel.querySelector('.eihk-ai-input');
+  var sendBtn = panel.querySelector('.eihk-ai-send');
+
+  var history = []; // 只存内存：[{role:'user'|'assistant', content}]
+  var busy = false;
+  var welcomed = false;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function renderText(s) {
+    return esc(s)
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+  }
+  function scrollDown() {
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+  function addRow(who) {
+    var row = document.createElement('div');
+    row.className = 'eihk-ai-row ' + who;
+    msgsEl.appendChild(row);
+    return row;
+  }
+  function addBubble(who, text, isErr) {
+    var row = addRow(who);
+    var b = document.createElement('div');
+    b.className = 'eihk-ai-bubble' + (isErr ? ' err' : '');
+    b.innerHTML = renderText(text);
+    row.appendChild(b);
+    scrollDown();
+    return row;
+  }
+  function addSources(row, sources, provider) {
+    if (sources && sources.length) {
+      var wrap = document.createElement('div');
+      wrap.className = 'eihk-ai-srcs';
+      sources.slice(0, 5).forEach(function (s) {
+        if (!s || !s.link || !s.title) return;
+        var chip = document.createElement('button');
+        chip.className = 'eihk-ai-src';
+        chip.innerHTML =
+          '<span class="k">' + esc(TYPE_LABEL[s.type] || '条目') + '</span>' +
+          '<span class="n">' + esc(s.title) + '</span>';
+        chip.addEventListener('click', function () {
+          closePanel();
+          if (location.hash === s.link) {
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+          } else {
+            location.hash = s.link;
+          }
+        });
+        wrap.appendChild(chip);
+      });
+      if (wrap.children.length) row.appendChild(wrap);
+    }
+    if (provider && PROVIDER_LABEL[provider]) {
+      var p = document.createElement('div');
+      p.className = 'eihk-ai-provider';
+      p.textContent = PROVIDER_LABEL[provider];
+      row.appendChild(p);
+    }
+    scrollDown();
+  }
+
+  function showQuick() {
+    quickEl.innerHTML = '';
+    QUICK_QUESTIONS.forEach(function (q) {
+      var b = document.createElement('button');
+      b.textContent = q;
+      b.addEventListener('click', function () { send(q); });
+      quickEl.appendChild(b);
+    });
+    quickEl.style.display = '';
+  }
+
+  function welcome() {
+    if (welcomed) return;
+    welcomed = true;
+    addBubble('bot',
+      '你好，我是平台 AI 助手，脑子里装着整个平台的知识：12 门拆解课、81 台机器人和零部件档案、' +
+      '25 张 AI 大模型卡片、77 条术语，还有每周大事件。\n' +
+      '可以问我原理和参数，让我带你规划学习路径，或者说"考考我"，我来出题监督你学。');
+    showQuick();
+  }
+
+  function openPanel() {
+    hideProactive();
+    panel.classList.add('open');
+    fab.setAttribute('aria-label', '关闭 AI 助手');
+    welcome();
+    setTimeout(function () { inputEl.focus(); }, 60);
+  }
+  function closePanel() {
+    panel.classList.remove('open');
+    fab.setAttribute('aria-label', '打开 AI 助手');
+    if (document.activeElement === inputEl) inputEl.blur(); // 否则主动提示误判"正在打字"
+  }
+  fab.addEventListener('click', function () {
+    if (panel.classList.contains('open')) closePanel(); else openPanel();
+  });
+  panel.querySelector('.eihk-ai-close').addEventListener('click', closePanel);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && panel.classList.contains('open')) closePanel();
+  });
+
+  function autoGrow() {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 96) + 'px';
+  }
+  inputEl.addEventListener('input', autoGrow);
+  inputEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      send(inputEl.value);
+    }
+  });
+  sendBtn.addEventListener('click', function () { send(inputEl.value); });
+
+  function send(text) {
+    var q = String(text || '').trim();
+    if (!q || busy) return;
+    busy = true;
+    sendBtn.disabled = true;
+    quickEl.style.display = 'none';
+    inputEl.value = '';
+    autoGrow();
+    addBubble('me', q);
+
+    var typingRow = addRow('bot');
+    var typing = document.createElement('div');
+    typing.className = 'eihk-ai-bubble eihk-ai-typing';
+    typing.innerHTML = '<i></i><i></i><i></i>';
+    typingRow.appendChild(typing);
+    scrollDown();
+
+    fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: q, history: history.slice(-10) }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          return { status: res.status, data: data };
+        });
+      })
+      .then(function (r) {
+        typingRow.remove();
+        if (r.status === 200 && r.data.reply) {
+          var row = addBubble('bot', r.data.reply);
+          addSources(row, r.data.sources, r.data.provider);
+          history.push({ role: 'user', content: q });
+          history.push({ role: 'assistant', content: r.data.reply });
+          if (history.length > 20) history = history.slice(-20);
+        } else if (r.status === 503 || r.data.code === 'not_configured') {
+          addBubble('bot', 'AI 助手正在配置中，马上就好，稍后再来试试。', true);
+        } else {
+          addBubble('bot', r.data.error || '出了点小问题，稍后再试。', true);
+        }
+      })
+      .catch(function () {
+        typingRow.remove();
+        addBubble('bot', '网络好像不太通，检查一下连接再问我。', true);
+      })
+      .then(function () {
+        busy = false;
+        sendBtn.disabled = false;
+        inputEl.focus();
+      });
+  }
+
+  /* ---------------- 主动接待（大堂接待模式） ----------------
+   * 进站主动打招呼 + 切板块贴合提示，全是本地文案，不调 /api/chat。
+   * 频率铁律：打招呼每天最多一次；每板块提示每天最多一次；
+   * 关掉接待气泡后本次访问不再主动弹；"别再主动弹出"永久关（localStorage）；
+   * 聊天打开 / 正在打字 / 页面不可见时绝不弹。 */
+  var LS_NO = 'eihk-ai-no-proactive';
+  var LS_GREET = 'eihk-ai-greet-date';
+  var LS_TIPS = 'eihk-ai-tips';
+  var sessionQuiet = false;   // 本次访问不再主动弹
+  var greetEl = null;
+  var tipEl = null;
+  var greetTimer = null;
+  var tipTimer = null;
+  var greetAutoTimer = null;
+  var tipCloseCount = 0;
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 无痕模式等，忽略 */ } }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function proactiveOff() { return lsGet(LS_NO) === '1'; }
+  function panelOpen() { return panel.classList.contains('open'); }
+  function userTyping() {
+    var a = document.activeElement;
+    return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' ||
+      a.tagName === 'SELECT' || a.isContentEditable);
+  }
+  function canPop() {
+    return !sessionQuiet && !proactiveOff() && !document.hidden &&
+      !panelOpen() && !userTyping();
+  }
+  function hideProactive() {
+    if (greetEl) { greetEl.classList.remove('show'); }
+    if (tipEl) { tipEl.classList.remove('show'); }
+    if (greetAutoTimer) { clearTimeout(greetAutoTimer); greetAutoTimer = null; }
+  }
+  function neverProactive() {
+    lsSet(LS_NO, '1');
+    sessionQuiet = true;
+    hideProactive();
+  }
+  // 点接待选项/提示动作：打开面板并自动提问（忙时等上一答结束）
+  function askFromProactive(q) {
+    hideProactive();
+    welcomed = true; // 接待卡已经打过招呼，不再重复长欢迎语
+    openPanel();
+    var tries = 0;
+    (function go() {
+      if (!busy) { send(q); return; }
+      if (++tries > 40) return;
+      setTimeout(go, 250);
+    })();
+  }
+
+  /* ---- 进站打招呼 ---- */
+  var GREET_OPTIONS = [
+    { label: '新手从哪开始学', q: '我是新手，想学人形机器人，从哪开始学？' },
+    { label: '看 3D 拆解课', q: '带我看看 3D 拆解课，先学哪门好？' },
+    { label: '今天有什么大事件', q: '今天具身智能和 AI 有什么大事件？' },
+    { label: '考考我', q: '考考我，出道题' },
+  ];
+
+  function buildGreet() {
+    var el = document.createElement('div');
+    el.className = 'eihk-ai-greet';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'AI 助手接待');
+    var opts = GREET_OPTIONS.map(function (o, i) {
+      return '<button data-i="' + i + '">' + esc(o.label) + '</button>';
+    }).join('');
+    el.innerHTML =
+      '<div class="hd"><span class="ava">' + ROBOT_SVG + '</span>' +
+      '<span class="tt">你好，我是平台 AI 接待员</span>' +
+      '<button class="x" aria-label="关闭接待">×</button></div>' +
+      '<div class="tx">欢迎来到具身智能人形机器人知识平台。' +
+      '你是刚入门，还是行业里的？想学什么、找什么，跟我说，我带你逛，全程陪学。</div>' +
+      '<div class="opts">' + opts + '</div>' +
+      '<div class="ft"><button class="never">别再主动弹出</button></div>';
+    el.querySelector('.x').addEventListener('click', function () {
+      sessionQuiet = true; // 关过之后本次访问不再主动弹
+      hideProactive();
+    });
+    el.querySelector('.never').addEventListener('click', neverProactive);
+    Array.prototype.forEach.call(el.querySelectorAll('.opts button'), function (b) {
+      b.addEventListener('click', function () {
+        askFromProactive(GREET_OPTIONS[Number(b.getAttribute('data-i'))].q);
+      });
+    });
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function showGreet() {
+    if (!canPop()) return;
+    if (!greetEl) greetEl = buildGreet();
+    lsSet(LS_GREET, todayStr()); // 弹出即记账：同一访客一天最多一次
+    // 下一帧再加 show，让滑入动画生效
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { greetEl.classList.add('show'); });
+    });
+    if (greetAutoTimer) clearTimeout(greetAutoTimer);
+    greetAutoTimer = setTimeout(hideProactive, 30000); // 没人理就自己收起，不纠缠
+  }
+
+  // 返回 true 表示已安排打招呼（此时不再叠加首屏板块提示）
+  function maybeGreet() {
+    if (proactiveOff() || lsGet(LS_GREET) === todayStr()) return false;
+    greetTimer = setTimeout(function fire() {
+      if (document.hidden) { // 页面不可见不弹，等切回来再说
+        document.addEventListener('visibilitychange', function onVis() {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', onVis);
+          fire();
+        });
+        return;
+      }
+      if (panelOpen()) { // 访客已自己打开聊天，不用再接待，今天也不再弹
+        lsSet(LS_GREET, todayStr());
+        return;
+      }
+      showGreet();
+    }, 1500);
+    return true;
+  }
+
+  /* ---- 板块接待提示 ---- */
+  function lookupName(list, id, field) {
+    try {
+      var arr = window.SITE_DATA && window.SITE_DATA[list];
+      if (!arr) return null;
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i] && arr[i].id === id && arr[i][field]) return String(arr[i][field]);
+      }
+    } catch (e) { /* 取不到就用通用话术 */ }
+    return null;
+  }
+
+  // hash 路由 → 板块接待话术；null = 这个页面不打扰
+  function sectionTip(hash) {
+    var h = String(hash || '').replace(/^#/, '');
+    var seg = h.split('?')[0].split('/').filter(Boolean); // ['course','harmonic']
+    var id = seg[1] ? decodeURIComponent(seg[1]) : '';
+    switch (seg[0] || '') {
+      case 'course': {
+        var t = lookupName('courses', id, 'title');
+        return {
+          key: 'course',
+          text: t
+            ? '你正在看《' + t + '》这门拆解课。要我先用一分钟给你讲清它的原理，再陪你拆 3D 模型吗？'
+            : '这门拆解课有能旋转缩放的 3D 模型，还能点零件单独放大看。要我先用一分钟给你讲清原理吗？',
+          action: '好，讲讲原理',
+          q: t ? '用一分钟给我讲清《' + t + '》这门课的原理' : '用一分钟给我讲清这门拆解课的原理',
+        };
+      }
+      case 'courses':
+        return { key: 'courses', text: '拆解课都在这儿了，关节、灵巧手、传感器、减速器都有 3D 模型能拆开看。不知道先学哪门？我给你排个顺序。', action: '给我排顺序', q: '拆解课先学哪门好？给我推荐一个学习顺序' };
+      case 'reducers':
+        return { key: 'reducers', text: '这里是行星、谐波、RV 三大减速器的对比。它们到底差在哪、关节里该用哪个，要我给你讲清吗？', action: '讲讲区别', q: '行星、谐波、RV 三大减速器有什么区别？关节里分别用在哪？' };
+      case 'robots': {
+        if (id) {
+          var rn = lookupName('robots', id, 'name');
+          return {
+            key: 'robots',
+            text: rn ? '在看' + rn + '呀。要我给你讲讲它的亮点和关键参数吗？'
+                     : '这台机器人的档案在这儿。要我给你讲讲它的亮点和关键参数吗？',
+            action: '讲讲这台', q: rn ? '给我讲讲' + rn + '的亮点和关键参数' : '给我讲讲这台机器人的亮点和关键参数',
+          };
+        }
+        return { key: 'robots', text: '机器人图鉴在这儿。想找哪款机器人？我帮你挑，也可以给你对比两款。', action: '帮我挑一款', q: '帮我挑一款值得了解的人形机器人，说说为什么' };
+      }
+      case 'ai': {
+        if (id) {
+          var an = lookupName('aiCards', id, 'name');
+          return {
+            key: 'ai',
+            text: an ? '在看' + an + '呀。要我给你讲讲它强在哪、适合干什么吗？'
+                    : '这个大模型的卡片在这儿。要我给你讲讲它强在哪、适合干什么吗？',
+            action: '讲讲这个模型', q: an ? '给我讲讲' + an + '强在哪、适合干什么' : '给我讲讲这个大模型强在哪、适合干什么',
+          };
+        }
+        return { key: 'ai', text: 'AI 大模型都在这儿了。想了解哪个，或者不知道该用哪个？我帮你选。', action: '帮我选模型', q: '这么多 AI 大模型，我该用哪个？帮我选一下' };
+      }
+      case 'glossary':
+        return { key: 'glossary', text: '术语词典在这儿。哪个词看不懂，直接问我，我用大白话给你讲。', action: '举个例子讲讲', q: '举个例子，用大白话给我讲讲 VLA 是什么意思' };
+      case 'news':
+        return { key: 'news', text: '科技新闻每小时都在更新，页面顶部还有每周、每月大事件总结。要我给你讲讲这周的大事件吗？', action: '讲讲本周大事件', q: '这周具身智能和 AI 有什么大事件？' };
+      case 'dc':
+        return { key: 'dc', text: '这里是数据采集：遥操作、动捕、仿真数据怎么来。要我给你讲讲机器人是怎么"喂"数据的吗？', action: '讲讲数据采集', q: '人形机器人的训练数据是怎么采集的？' };
+      case 'qc':
+        return { key: 'qc', text: '这里是数据质检：采回来的数据怎么查、怎么筛。要我给你讲讲为什么数据质量比数量重要吗？', action: '讲讲数据质检', q: '为什么机器人训练数据质量比数量重要？' };
+      case 'article':
+        return { key: 'article', text: '这篇文章看不懂的地方，或者想让我用更简单的话讲一遍，随时喊我。', action: '简单讲一遍', q: '把这篇文章用简单的话给我讲一遍' };
+      default:
+        return null; // 首页（打招呼覆盖）、学习/账号/设置/搜索等工具页不打扰
+    }
+  }
+
+  function tipsShownToday() {
+    try {
+      var v = JSON.parse(lsGet(LS_TIPS) || 'null');
+      if (v && v.date === todayStr() && Array.isArray(v.sections)) return v.sections;
+    } catch (e) { /* 坏数据当没记过 */ }
+    return [];
+  }
+  function recordTip(key) {
+    var sections = tipsShownToday();
+    if (sections.indexOf(key) === -1) sections.push(key);
+    lsSet(LS_TIPS, JSON.stringify({ date: todayStr(), sections: sections }));
+  }
+
+  function buildTip(tip) {
+    var el = document.createElement('div');
+    el.className = 'eihk-ai-greet eihk-ai-tip';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'AI 助手提示');
+    el.innerHTML =
+      '<div class="hd"><span class="ava">' + ROBOT_SVG + '</span>' +
+      '<span class="tt">AI 接待员</span>' +
+      '<button class="x" aria-label="关闭提示">×</button></div>' +
+      '<div class="tx"></div>' +
+      '<button class="act"></button>' +
+      '<div class="ft"><button class="never">别再主动弹出</button></div>';
+    el.querySelector('.tx').textContent = tip.text;
+    var act = el.querySelector('.act');
+    act.textContent = tip.action;
+    act.addEventListener('click', function () { askFromProactive(tip.q); });
+    el.querySelector('.x').addEventListener('click', function () {
+      hideProactive();
+      if (++tipCloseCount >= 2) sessionQuiet = true; // 连关两次，本次访问安静
+    });
+    el.querySelector('.never').addEventListener('click', neverProactive);
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function maybeTip(delay) {
+    if (tipTimer) { clearTimeout(tipTimer); tipTimer = null; }
+    var tip = sectionTip(location.hash);
+    if (!tip) return;
+    if (tipsShownToday().indexOf(tip.key) !== -1) return; // 每板块每天最多一次
+    var hashAtSchedule = location.hash;
+    tipTimer = setTimeout(function () {
+      tipTimer = null;
+      if (location.hash !== hashAtSchedule) return; // 已经切走了
+      if (greetEl && greetEl.classList.contains('show')) return; // 接待卡在，不叠弹
+      if (!canPop()) return; // 聊天中/打字中/不可见：不弹，也不消耗今日名额
+      if (tipsShownToday().indexOf(tip.key) !== -1) return;
+      if (tipEl) tipEl.remove();
+      tipEl = buildTip(tip);
+      recordTip(tip.key);
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { if (tipEl) tipEl.classList.add('show'); });
+      });
+    }, delay || 1200);
+  }
+
+  window.addEventListener('hashchange', function () {
+    if (tipEl) tipEl.classList.remove('show');
+    maybeTip(1200);
+  });
+
+  // 启动：先打招呼；今天已打过招呼则直接看当前板块要不要接待提示
+  if (!maybeGreet()) maybeTip(2000);
+})();

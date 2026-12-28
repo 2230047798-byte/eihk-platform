@@ -1,8 +1,8 @@
 // 具身智能人形机器人知识平台 · 公开版 SPA
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
-import { Viewer } from './viewer.js?v=20261224board1'; // 板子不翻面+刚性锁定：viewer.js 加了 explodeLock，改版本参数强制各端取新版（云端浏览器硬刷新仍命中旧缓存）
-import { cloud } from './cloud.js?v=20261228newsfilter1'; // 新闻相关性过滤+分类修正，改版本参数强制取新版
+import { Viewer } from './viewer.js?v=20261228partfocus1'; // 零件清单点选隔离+相机居中框满小件，改版本参数强制取新版
+import { cloud } from './cloud.js?v=20261228newsfix1'; // 新闻标题中文翻译（title_zh），改版本参数强制取新版
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
 const D = window.SITE_DATA;
@@ -93,7 +93,7 @@ const I18N = {
     gripLabel: '开合', gripOpen: '张开', gripClose: '夹紧',
     spinRun: '▶ 电机运转', spinStop: '⏸ 停止运转', spinRotor: '转子', spinStopped: '已停止', spinRunReducer: '▶ 减速器运转', spinLabelWave: '波发生器', spinLabelInput: '输入轴', spinLabelSun: '太阳轮', spinLabelScrew: '丝杠', spinRunScrew: '▶ 丝杠运转',
     scanRun: '▶ 深度扫描', scanStop: '⏸ 停止扫描',
-    partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可高亮定位。', groupsTitle: '分组',
+    partsList: '零件清单', partsCount: '共 {n} 个零件', partsHint: '模型加载后显示全部零件，点零件名可单独放大查看，再点一次恢复。', groupsTitle: '分组',
     selected: '选中：', groupMulti: '分组「{g}」由多个零件组成，请在零件清单中点选。',
     seeInModel: '模型里看：', viewPart: '看{look} ↗', explodedAlt: '爆炸拆解图',
     lastBest: '上次最佳成绩：{score} / {total} 题',
@@ -243,7 +243,7 @@ const I18N = {
     gripLabel: 'Open / Close', gripOpen: 'Open', gripClose: 'Closed',
     spinRun: '▶ Run motor', spinStop: '⏸ Stop', spinRotor: 'Rotor', spinStopped: 'Stopped', spinRunReducer: '▶ Run reducer', spinLabelWave: 'Wave generator', spinLabelInput: 'Input shaft', spinLabelSun: 'Sun gear', spinLabelScrew: 'Screw', spinRunScrew: '▶ Run screw',
     scanRun: '▶ Depth scan', scanStop: '⏸ Stop scan',
-    partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to highlight it.', groupsTitle: 'Groups',
+    partsList: 'Parts list', partsCount: '{n} parts', partsHint: 'All parts appear here once the model loads — tap a name to view it enlarged on its own; tap again to restore.', groupsTitle: 'Groups',
     selected: 'Selected: ', groupMulti: 'Group “{g}” contains several parts — pick one from the parts list.',
     seeInModel: 'See in the model: ', viewPart: 'View {look} ↗', explodedAlt: 'Exploded view',
     lastBest: 'Last best score: {score} / {total}',
@@ -2046,10 +2046,14 @@ function viewArticle(id) {
 /* ---------------- 科技新闻 ---------------- */
 // 云端新闻缓存（接通 Supabase 后由定时任务每小时更新；未接通用本地快照）
 let cloudNews = [];
+// 显示标题：英文源新闻优先中文译题（云端 title_zh / 本地快照 title_zh），无译题退回原题。
+// 原英文题保留在 origTitle（云端映射）或 title（本地快照）里，详情页「英文原文」里展示，搜索也匹配。
+const newsTitle = (n) => n.title_zh || n.title;
+const newsOrigTitle = (n) => n.origTitle || (n.title_zh && n.title !== n.title_zh ? n.title : '');
 function newsItemHtml(n) {
   return `<a class="news-item" href="#/news/${esc(n.id)}">
       ${n.image_url ? `<img class="news-thumb" src="${esc(n.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-      <div class="news-text"><h3>${esc(n.title)}</h3><p>${esc(n.summary || '')}</p>
+      <div class="news-text"><h3>${esc(newsTitle(n))}</h3><p>${esc(n.summary || '')}</p>
       <div class="n-meta">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</div></div>
     </a>`;
 }
@@ -2075,10 +2079,10 @@ function newsTimeMatch(n, time) {
   if (time === '30d') return diff >= 0 && diff < 30;
   return true;
 }
-// 搜索：标题 + 摘要 + 正文（content / content_zh），大小写不敏感
+// 搜索：中英文标题 + 摘要 + 正文（content / content_zh），大小写不敏感
 function newsSearchMatch(n, q) {
   if (!q) return true;
-  const hay = [n.title, n.summary, n.content, n.content_zh].filter(Boolean).join(' ').toLowerCase();
+  const hay = [n.title, n.title_zh, n.origTitle, n.summary, n.content, n.content_zh].filter(Boolean).join(' ').toLowerCase();
   return hay.includes(String(q).toLowerCase());
 }
 let newsAll = [];   // 当前列表全部条目（云端 + 本地快照）
@@ -2266,6 +2270,8 @@ async function viewNewsDetail(id) {
       n = cloudNews.find(x => x.id === id) || byUrl(n && n.url) || n;
     }
   }
+  // 云端加载期间用户已跳去别的页面：别把新闻详情盖到当前页上
+  if (location.hash !== '#/news/' + id) return;
   if (!n) return viewNotFound();
   // 全文：英文源优先显示中文译文（content_zh），原文折叠在下方；中文源直接显示 content；
   // 老数据/本地快照没有全文时只显示摘要（"本页只含标题与摘要"那句提示已按要求删除）。
@@ -2300,13 +2306,15 @@ async function viewNewsDetail(id) {
     }
     return blocks.map(p => `<p>${esc(p)}</p>`).join('');
   };
-  app.innerHTML = `<div class="page">
+  const origTitle = newsOrigTitle(n);
+  const showOrig = (fullZh && fullEn && fullEn !== fullZh) || (origTitle && origTitle !== newsTitle(n));
+  app.innerHTML = `<div class="page news-detail">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/news">${t('news')}</a> / ${t('newsDetail')}</div>
-      <h1 style="font-size:24px">${esc(n.title)}</h1>
+      <h1 style="font-size:24px">${esc(newsTitle(n))}</h1>
       <p class="sub">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</p></div>
     ${n.image_url ? `<img class="news-hero" src="${esc(n.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
     <div class="article-body">${full ? paras(full) : `<p>${esc(n.summary || '')}</p>`}</div>
-    ${fullZh && fullEn && fullEn !== fullZh ? `<details class="news-orig"><summary>${t('newsOrigTitle')}</summary><div class="article-body">${paras(fullEn)}</div></details>` : ''}
+    ${showOrig ? `<details class="news-orig"><summary>${t('newsOrigTitle')}</summary>${origTitle && origTitle !== newsTitle(n) ? `<p class="news-orig-title">${esc(origTitle)}</p>` : ''}${fullEn && fullEn !== fullZh ? `<div class="article-body">${paras(fullEn)}</div>` : ''}</details>` : ''}
     <div class="news-source">
       ${n.url ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">${tf('readFull', { source: esc(n.source) || t('sourceFallback') })}</a>` : ''}
       <a class="btn ghost" href="#/news">${t('backToNews')}</a>
@@ -2767,7 +2775,7 @@ function viewSearch(q) {
     results.robots = [...D.robots, ...D.arms, ...(D.parts || [])].filter(r => (r.name + r.company + (r.companyShort || '')).toLowerCase().includes(ql));
     results.ai = D.aiCards.filter(a => (a.name + a.vendor + a.intro + a.kind).toLowerCase().includes(ql));
     results.articles = D.articles.filter(a => (a.title + a.body).toLowerCase().includes(ql));
-    results.news = D.news.filter(n => (n.title + (n.summary || '')).toLowerCase().includes(ql));
+    results.news = D.news.filter(n => (n.title + (n.title_zh || '') + (n.summary || '')).toLowerCase().includes(ql));
     results.glossary = (window.GLOSSARY ? GLOSSARY.terms : []).filter(tm => (tm.t + tm.en + tm.def).toLowerCase().includes(ql));
   }
   const total = Object.values(results).reduce((s, a) => s + a.length, 0);
@@ -2779,7 +2787,7 @@ function viewSearch(q) {
     ${results.robots.length ? `<section class="section"><h2>${t('robots')}</h2><div class="robot-grid">${results.robots.map(robotCard).join('')}</div></section>` : ''}
     ${results.ai.length ? `<section class="section"><h2>${t('ai')}</h2><div class="ai-grid">${results.ai.map(a => `<a class="ai-card" href="#/ai/${esc(a.id)}"><span class="ai-icon" style="background:${esc(a.color)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : esc(a.mono || a.name.slice(0, 2))}</span><span><h3>${esc(a.name)}</h3><span class="ai-vendor">${esc(a.vendor)} · ${esc(aiKindLabel(a))}</span><p>${esc(a.intro)}</p></span></a>`).join('')}</div></section>` : ''}
     ${results.articles.length ? `<section class="section"><h2>${t('industryArticles')}</h2><div class="article-list">${results.articles.map(a => `<a class="article-item" href="#/article/${esc(a.id)}"><h3>${esc(a.title)}</h3></a>`).join('')}</div></section>` : ''}
-    ${results.news.length ? `<section class="section"><h2>${t('news')}</h2><div class="news-list">${results.news.map(n => `<a class="news-item" href="#/news/${esc(n.id)}"><h3>${esc(n.title)}</h3><p>${esc(n.summary || '')}</p></a>`).join('')}</div></section>` : ''}
+    ${results.news.length ? `<section class="section"><h2>${t('news')}</h2><div class="news-list">${results.news.map(n => `<a class="news-item" href="#/news/${esc(n.id)}"><h3>${esc(newsTitle(n))}</h3><p>${esc(n.summary || '')}</p></a>`).join('')}</div></section>` : ''}
     ${results.glossary.length ? `<section class="section"><h2>${t('glossary')}</h2><div class="glossary-grid">${results.glossary.map(glossaryTermCard).join('')}</div></section>` : ''}
   </div>`;
   bindFavButtons(app);

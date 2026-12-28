@@ -41,7 +41,8 @@ export class Viewer {
     this.graspHidden = []; // 抓握时藏起来的刚性件：拇指对掌座（根部波纹管罩，固定在掌上不会跟拇指摆动）
     this.selected = null;
     this.hovered = null;
-    this.isolated = null; // 零件清单隔离态：只显示这一个单元，其余隐藏
+    this.isolated = null; // 零件清单隔离态：只显示这一个单元，其余隐藏，相机框满该零件居中
+    this._camAnim = null; // 相机平滑移动（隔离聚焦/恢复整机），_loop 驱动，用户拖动即取消
     // 点选高亮色：默认墨绿，可在设置里切换（opts.hlColor 传入 '#RRGGBB'）
     this.hlColor = Viewer.parseHex(opts.hlColor) || 0x1a5c46;
     // 高亮样式：'outline' 轮廓（默认）/ 'glow' 整体发光，可在设置里切换（opts.hlStyle）
@@ -49,6 +50,9 @@ export class Viewer {
     // 运转动画：opts.spin = { speed, axis, roles:[{ name, list:[名/组], ratio, dir, orbit? }] }
     // 每个角色自转角 = _spinAngle × ratio × dir（绕 axis 轴）；带 orbit 的角色几何中心
     // 还按 _spinAngle × orbit 绕主轴公转（行星轮 / RV 曲柄轴与摆线轮）。
+    // 带 slide 的角色不旋转，而是沿 spin 轴平移：位移 = 三角波(_spinAngle × slide)，
+    // 幅值 ±slideRange/2（行星滚柱丝杠课的螺母/推杆：丝杠转 → 螺母沿轴线往复平移）。
+    // slide 只在 spinOn 时生效，停转即由 _applyUnitPositions() 恢复原位。
     // 旧写法（电机课）{ speed, rotor:[...], planet:[...], carrier:[...] }仍兼容：
     // rotor → ratio 1，carrier → 0.25，planet → 自转 -0.5、公转 +0.25，轴 X。
     // 电机 4:1（内齿圈 54 齿、太阳轮 18 齿，1+54/18=4）：转子/太阳轮 ω，行星架/法兰 ω/4；
@@ -223,7 +227,7 @@ export class Viewer {
         q.multiply(this._toLocalQuat(u, this._tmpQ2, this._tmpQ3));
       }
     }
-    if (this.spinOn && u.spinRole) {
+    if (this.spinOn && u.spinRole && u.spinSlide == null) {
       const a = this._spinAngle;
       const sa = a * u.spinRatio * u.spinDir;
       this._tmpQ2.setFromAxisAngle(this._spinAxis, sa);
@@ -251,6 +255,24 @@ export class Viewer {
     const off = this._tmpV4.copy(u.orbitC).applyQuaternion(this._tmpQ2);
     const pw = cw.sub(off);
     u.obj.position.copy(pw.sub(u.parentPos)).applyQuaternion(this._tmpQ1.copy(u.parentQuat).invert());
+  }
+
+  // 带 slide 的角色：不旋转，沿 spin 轴方向平移，位移按三角波往复。
+  // phase = (angle × slide) mod (2 × range)，offset = phase < range ? phase − range/2 : 3 × range/2 − phase，
+  // 以装配位置为中心 ±range/2 往复。位置以 _pos0（含爆炸位移后的基准位置）为基准，
+  // 沿世界 spin 轴换算到局部坐标（与 _applyPlanetPos 同一套世界→局部换算写法）。
+  _applySlidePos(u) {
+    const a = this._spinAngle;
+    const range = u.spinSlideRange || 0;
+    const slide = u.spinSlide || 0;
+    if (!range || !slide) return;
+    const two = 2 * range;
+    let phase = (a * slide) % two;
+    if (phase < 0) phase += two;
+    const offset = phase < range ? phase - range / 2 : 3 * range / 2 - phase;
+    const wp = this._tmpV1.copy(u.parentPos).add(this._tmpV2.copy(u._pos0).applyQuaternion(u.parentQuat));
+    wp.addScaledVector(this._spinAxis, offset);
+    u.obj.position.copy(wp.sub(u.parentPos)).applyQuaternion(this._tmpQ1.copy(u.parentQuat).invert());
   }
 
   // 运转开关：点一下转起来，再点停下并恢复原位（位置与朝向都回装配态）。
@@ -484,15 +506,69 @@ export class Viewer {
     this._scanParts = null;
     this._scanAnchor = null;
   }
+  // 零件清单点选：只显示该零件，并把相机平滑移动到零件包围盒正前方居中框满。
+  // 旧版只隐藏其他零件、相机不动——内六角螺丝这类小件在整机画幅里只有几个像素，
+  // 用户 2026-12-28 反馈“点完根本看不到”。现在按零件尺寸算距离放大到占满视图，
+  // 相机目标点对准包围盒中心，零件位于画面正中央。
   isolateUnit(unit) {
     this.isolated = unit || null;
     for (const u of this.units) u.obj.visible = !unit || u === unit;
+    if (this.disc) this.disc.visible = !unit; // 隔离小件时地面圆盘会糊满背景，藏起来
     this._updateDisc();
+    if (unit) this._focusUnit(unit);
   }
-  showAllUnits() {
+  // 恢复全部显示；restoreCamera=true（点「显示全部零件」/再点同一芯片）时相机
+  // 平滑回到整机画幅。resetView 自己摆相机，传 false 并取消进行中的相机动画。
+  showAllUnits(restoreCamera = true) {
+    const wasIsolated = Boolean(this.isolated);
     this.isolated = null;
     for (const u of this.units) u.obj.visible = true;
+    if (this.disc) this.disc.visible = true;
     this._updateDisc();
+    if (!restoreCamera) { this._camAnim = null; return; }
+    if (wasIsolated) this._frameWholeModel();
+  }
+  // 相机平滑移动到 (toPos, toTarget)，650ms 缓入缓出；用户一拖动画布即取消（_bindPointer）。
+  _animateCamera(toPos, toTarget) {
+    this._camAnim = {
+      t0: performance.now(), dur: 650,
+      fromPos: this.camera.position.clone(), toPos: toPos.clone(),
+      fromTarget: this.controls.target.clone(), toTarget: toTarget.clone(),
+    };
+  }
+  _focusUnit(unit) {
+    if (!unit || !unit.obj) return;
+    unit.obj.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(unit.obj);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const radius = Math.max(size.length() / 2, (this.modelSize || 1) * 0.002);
+    const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (this.camera.aspect || 1));
+    // 包围球完整进画幅的距离，留 12% 边距；竖屏（手机）按水平视角算，不裁切
+    const dist = radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.12;
+    // 沿当前视线方向靠近（不突然换角度）；方向退化时用默认斜视角
+    let dir = this.camera.position.clone().sub(this.controls.target);
+    if (dir.lengthSq() < 1e-10) dir.set(0.75, 0.5, 0.85);
+    dir.normalize();
+    // 整机 minDistance 会把小件特写顶回去、near 平面会裁掉贴脸的小件，都按特写距离放宽
+    this.controls.minDistance = Math.min((this.modelSize || 1) * 0.35, dist * 0.35);
+    this.camera.near = Math.max(dist / 200, 1e-6);
+    this.camera.far = Math.max(100, dist * 50);
+    this.camera.updateProjectionMatrix();
+    this._animateCamera(center.clone().addScaledVector(dir, dist), center);
+  }
+  _frameWholeModel() {
+    const want = (this.fitDistance || (this.modelSize || 1) * 2.1) * (1 + 0.8 * (this.explodeFactor || 0));
+    let dir = this.camera.position.clone().sub(this.controls.target);
+    if (dir.lengthSq() < 1e-10) dir.set(0.75, 0.5, 0.85);
+    dir.normalize();
+    this.controls.minDistance = (this.modelSize || 1) * 0.35;
+    this.camera.near = 0.01;
+    this.camera.far = 100;
+    this.camera.updateProjectionMatrix();
+    this._animateCamera(dir.multiplyScalar(want), new THREE.Vector3(0, 0, 0));
   }
 
   _buildStage() {
@@ -587,7 +663,7 @@ export class Viewer {
     const el = this.renderer.domElement;
     let downAt = null;
     this._dragging = false;
-    el.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; this._dragging = true; this._clearHover(); });
+    el.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; this._dragging = true; this._camAnim = null; this._clearHover(); });
     el.addEventListener('pointerup', (e) => {
       this._dragging = false;
       if (!downAt) return;
@@ -860,7 +936,13 @@ export class Viewer {
     this.discBaseY = this.disc.position.y;
     this.disc.scale.setScalar(this.modelSize * 0.55);
 
-    // 相机适配
+    // 相机适配（换模型时清隔离态与特写放宽的相机参数）
+    this.isolated = null;
+    this._camAnim = null;
+    if (this.disc) this.disc.visible = true;
+    this.camera.near = 0.01;
+    this.camera.far = 100;
+    this.camera.updateProjectionMatrix();
     const dist = this.modelSize * 2.1;
     this.camera.position.set(dist * 0.75, dist * 0.5, dist * 0.85);
     this.controls.target.set(0, 0, 0);
@@ -967,6 +1049,8 @@ export class Viewer {
       u.spinRatio = 1;
       u.spinDir = 1;
       u.spinOrbit = null;
+      u.spinSlide = null;
+      u.spinSlideRange = null;
       if (this.spinCfg) {
         const roles = this.spinCfg.roles || [];
         for (let i = 0; i < roles.length; i++) {
@@ -976,6 +1060,8 @@ export class Viewer {
             u.spinRatio = (r.ratio === undefined ? 1 : r.ratio);
             u.spinDir = (r.dir === undefined ? 1 : r.dir);
             u.spinOrbit = (r.orbit === undefined || r.orbit === null) ? null : r.orbit;
+            u.spinSlide = (r.slide === undefined || r.slide === null) ? null : r.slide;
+            u.spinSlideRange = (r.slideRange === undefined || r.slideRange === null) ? null : r.slideRange;
             break;
           }
         }
@@ -1056,6 +1142,13 @@ export class Viewer {
     // 之前是所有零件移同样的距离，同侧零件的相对位置不变，
     // 所以整台电机只裂成前后两块。现在 19 组会沿轴向一节节散开。
     this._applyUnitPositions();
+    // 隔离态下零件位置随爆炸滑杆变：相机重新对准该零件居中框满，
+    // 不能走下面整机 fitDistance 的拉远逻辑（会把特写拽回整机画幅）。
+    if (this.isolated) {
+      this._focusUnit(this.isolated);
+      this._updateDisc();
+      return;
+    }
     // 拆解时把相机沿当前视线拉远，保证拆开的零件仍在画面内；
     // 复原时回到适配距离（RV 这类大外壳零件全拆后会超出原画幅）。
     if (this.fitDistance) {
@@ -1170,8 +1263,13 @@ export class Viewer {
   }
 
   resetView() {
-    // 复位视角同时恢复全部显示（零件清单隔离态也一起解除）
-    this.showAllUnits();
+    // 复位视角同时恢复全部显示（零件清单隔离态也一起解除）；相机这里直接摆，
+    // 不走 showAllUnits 的平滑恢复动画，并还原特写时放宽的 minDistance/near/far
+    this.showAllUnits(false);
+    this.controls.minDistance = (this.modelSize || 1) * 0.35;
+    this.camera.near = 0.01;
+    this.camera.far = 100;
+    this.camera.updateProjectionMatrix();
     const dist = this.modelSize * 2.1;
     this.camera.position.set(dist * 0.75, dist * 0.5, dist * 0.85);
     this.controls.target.set(0, 0, 0);
@@ -1301,6 +1399,17 @@ export class Viewer {
     if (this.disposed) return;
     requestAnimationFrame(() => this._loop());
     this.controls.update();
+    // 相机平滑移动（零件隔离聚焦/恢复整机）：挂钟进度，缓入缓出；
+    // 目标点对准零件包围盒中心，零件始终居中。用户拖动会取消（_bindPointer）。
+    if (this._camAnim) {
+      const a = this._camAnim;
+      const p = Math.min(1, (performance.now() - a.t0) / a.dur);
+      const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      this.camera.position.lerpVectors(a.fromPos, a.toPos, e);
+      this.controls.target.lerpVectors(a.fromTarget, a.toTarget, e);
+      this.camera.lookAt(this.controls.target);
+      if (p >= 1) this._camAnim = null;
+    }
     // 电机运转：转角按挂钟时间算（_spinT0 起算），与帧率无关。
     // 之前按帧累加 dt 且 dt 上限 0.05s：帧率一低（如 headless/切后台后节流）转速就按比例变慢，
     // 甚至 2.5 秒内一帧不跑、角度完全不动——这就是线上“点了运转却看不见转”的根因。
@@ -1310,7 +1419,8 @@ export class Viewer {
       for (const u of this.units) {
         if (!u.spinRole) continue;
         this._applyUnitQuat(u);
-        if (u.spinOrbit != null) this._applyPlanetPos(u);
+        if (u.spinSlide != null) this._applySlidePos(u);
+        else if (u.spinOrbit != null) this._applyPlanetPos(u);
       }
     }
     // 深度扫描：扫面/点阵/呼吸按挂钟走，与帧率无关

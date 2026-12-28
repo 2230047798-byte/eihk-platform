@@ -4,9 +4,9 @@
 // 200 with the whole file, which breaks seeking/scrubbing in browsers
 // (reported by the user 2026-12-28: summary videos would not play or scrub
 // on his phone). This function intercepts /assets/videos/* (see
-// _routes.json), fetches the asset, and streams back only the requested
-// byte range with a proper 206 response. Applies to every video on the
-// site, course lessons included.
+// _routes.json), fetches the asset, and returns only the requested byte
+// range with a proper 206 response. Applies to every video on the site,
+// course lessons included.
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -16,8 +16,8 @@ export async function onRequest(context) {
   const asset = await env.ASSETS.fetch(new Request(request.url, { method: 'GET' }));
   if (!asset.ok || !asset.body) return asset;
 
-  const total = Number(asset.headers.get('Content-Length'));
   const contentType = asset.headers.get('Content-Type') || 'video/mp4';
+  let total = Number(asset.headers.get('Content-Length'));
 
   const passthrough = () => {
     const headers = new Headers(asset.headers);
@@ -31,8 +31,14 @@ export async function onRequest(context) {
   if (!range) return passthrough();
 
   const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-  if (!m || (m[1] === '' && m[2] === '') || !Number.isFinite(total) || total <= 0) {
-    return passthrough();
+  if (!m || (m[1] === '' && m[2] === '')) return passthrough();
+
+  // The ASSETS binding may stream without Content-Length; if so, buffer
+  // the file once to learn its size (videos are < 25 MB).
+  let buffered = null;
+  if (!Number.isFinite(total) || total <= 0) {
+    buffered = await asset.arrayBuffer();
+    total = buffered.byteLength;
   }
 
   let start, end;
@@ -65,6 +71,10 @@ export async function onRequest(context) {
 
   if (request.method === 'HEAD') {
     return new Response(null, { status: 206, headers });
+  }
+
+  if (buffered) {
+    return new Response(buffered.slice(start, end + 1), { status: 206, headers });
   }
 
   // Stream-slice the asset body: skip `start` bytes, emit `length` bytes.

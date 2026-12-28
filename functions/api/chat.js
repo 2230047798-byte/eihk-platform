@@ -13,7 +13,7 @@
  * 可选 env：GEMINI_MODEL / ARK_MODEL 覆盖模型名；
  * ALLOW_ANY_ORIGIN=1 放开来源校验（仅本地测试用，线上不要开）。
  */
-import KNOWLEDGE from './_knowledge.json' with { type: 'json' };
+import KNOWLEDGE from './_knowledge.json';
 
 /* 免费档型号（2026-12 核实：gemini-2.5-flash 已于 12-01 退役并路由到
    3.5-flash-lite；flash-lite 系免费额度最高，约 500 次/天/项目。

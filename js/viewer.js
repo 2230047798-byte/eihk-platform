@@ -1096,7 +1096,7 @@ export class Viewer {
     return null;
   }
 
-  selectUnit(unit) {
+  selectUnit(unit, opts = {}) {
     // 选中悬停中的零件时先清悬停态：悬停的琥珀色不能残留，也不能在
     // 之后 pointerleave 时把选中高亮恢复掉
     if (this.hovered) {
@@ -1118,7 +1118,8 @@ export class Viewer {
       this._clearHighlight(old);
     }
     this.selected = unit;
-    if (unit) this._applyHighlight(unit, 0.9);
+    // 隔离查看时不高亮（用户 2026-12-29：别高亮，显示渲染原色；高亮会把零件洗成白色）
+    if (unit && opts.highlight !== false) this._applyHighlight(unit, 0.9);
     this.onPart(unit ? unit.name : '');
   }
 

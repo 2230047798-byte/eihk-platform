@@ -1,5 +1,5 @@
 /**
- * js/ai-assistant.js — 平台 AI 助手前端组件（自包含）
+ * js/ai-assistant.js — 小具 · 平台助手前端组件（自包含）
  *
  * 集成方式：在 index.html 里加一行
  *   <script defer src="js/ai-assistant.js?v=YYYYMMDD"></script>
@@ -8,8 +8,12 @@
  * 主动接待：进站约 1.5 秒主动打招呼（每天一次），切板块给贴合当前页的
  * 接待提示（每板块每天一次）；打招呼/提示全是本地文案，不调接口省额度。
  * 关掉接待气泡后本次访问不再主动弹；"别再主动弹出"记 localStorage 永久关。
- * 语音交互：麦克风语音输入（Web Speech API）+ 回复语音播报（speechSynthesis）
- * + 「语音聊天」连续对话（说完自动发、回复自动读、读完自动听下一句）。
+ * 语音交互：麦克风语音输入（Web Speech API）+ 回复语音播报
+ * + 「语音聊天」连续对话（说完自动发、回复自动读、读完自动听下一句）
+ * + 「语音唤醒」开关：喊「小具小具」应答进连续对话（只在本机匹配唤醒词，
+ *   不上传其他内容；页面开着才有效）。
+ * 播报自然度：语音模式优先云端神经语音（/api/tts，晓晓音色），失败回退
+ * speechSynthesis（整段预排队连贯朗读，不再逐句断读）。
  * 不支持语音识别的浏览器麦克风置灰并明示，不假装能用。
  * 本地测试可预先设置 window.EIHK_AI_ENDPOINT 指向 stub 接口。
  */
@@ -19,6 +23,7 @@
   window.__eihkAiAssistantMounted = true;
 
   var ENDPOINT = window.EIHK_AI_ENDPOINT || '/api/chat';
+  var TTS_ENDPOINT = window.EIHK_TTS_ENDPOINT || '/api/tts';
   var TYPE_LABEL = { course: '课程', part: '零部件', robot: '机器人', ai: 'AI 大模型', term: '术语', news: '新闻' };
   var PROVIDER_LABEL = { gemini: '由 Gemini 回答', doubao: '由豆包回答' };
   var QUICK_QUESTIONS = [
@@ -108,6 +113,11 @@
     '.eihk-ai-greet .voicebtn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;width:100%;padding:11px 10px;border-radius:12px;border:none;color:#fff;background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6));font-size:14.5px;font-weight:700;cursor:pointer;font-family:inherit}',
     '.eihk-ai-greet .voicebtn svg{width:19px;height:19px;flex:none}',
     '.eihk-ai-greet .voicebtn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(1)}',
+    '.eihk-ai-wakebar{display:flex;align-items:center;gap:8px;padding:7px 12px 0;background:var(--bg,#EFF3F6)}',
+    '.eihk-ai-wake{flex:none;border:1px solid var(--line,#D6E0E8);border-radius:999px;padding:5px 12px;font-family:inherit;font-size:12.5px;font-weight:600;background:var(--card,#fff);color:var(--ink-soft,#43566B);cursor:pointer}',
+    '.eihk-ai-wake[aria-pressed="true"]{border-color:var(--accent,#0B7C9C);color:#fff;background:var(--accent,#0B7C9C)}',
+    '.eihk-ai-wake:disabled{opacity:.45;cursor:not-allowed}',
+    '.eihk-ai-wakenote{flex:1;font-size:11px;line-height:1.45;color:var(--ink-faint,#7B8DA0)}',
     '@media (max-width:480px){.eihk-ai-panel{right:12px;left:12px;width:auto;height:min(620px,calc(100dvh - 104px))}.eihk-ai-fab{right:14px}.eihk-ai-greet{right:12px;left:12px;width:auto}}',
   ].join('\n');
   var style = document.createElement('style');
@@ -126,16 +136,16 @@
   /* ---------------- DOM ---------------- */
   var fab = document.createElement('button');
   fab.className = 'eihk-ai-fab';
-  fab.setAttribute('aria-label', '打开 AI 助手');
-  fab.innerHTML = ROBOT_SVG + '<span>AI 助手</span>';
+  fab.setAttribute('aria-label', '打开小具，平台助手');
+  fab.innerHTML = ROBOT_SVG + '<span>小具</span>';
 
   var panel = document.createElement('div');
   panel.className = 'eihk-ai-panel';
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', '平台 AI 助手');
+  panel.setAttribute('aria-label', '小具 · 平台助手');
   panel.innerHTML =
     '<div class="eihk-ai-head">' + ROBOT_SVG +
-    '<div><div class="t">平台 AI 助手</div><div class="s">具身智能 · AI 大模型 · 陪学监督</div></div>' +
+    '<div><div class="t">小具 · 平台助手</div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
     '<button class="eihk-ai-close" aria-label="关闭">×</button></div>' +
     '<div class="eihk-ai-msgs"></div>' +
     '<div class="eihk-ai-quick"></div>' +
@@ -144,6 +154,9 @@
     '<button class="eihk-ai-speak" type="button" aria-pressed="true">语音播报<br>开</button></div>' +
     '<div class="eihk-ai-voicestatus" aria-live="polite"><span class="dot"></span>' +
     '<span class="txt"></span><button class="stop" type="button">停止</button></div>' +
+    '<div class="eihk-ai-wakebar">' +
+    '<button class="eihk-ai-wake" type="button" aria-pressed="false">语音唤醒 关</button>' +
+    '<span class="eihk-ai-wakenote">开着时页面开着就会听「小具小具」，只在本机认唤醒词、不上传；关页面就不听了。需先授权麦克风，比较耗电。</span></div>' +
     '<div class="eihk-ai-inputrow">' +
     '<button class="eihk-ai-mic" type="button" aria-label="语音输入">' + MIC_SVG + '</button>' +
     '<textarea class="eihk-ai-input" rows="1" maxlength="500" placeholder="问课程、机器人、术语…"></textarea>' +
@@ -161,6 +174,8 @@
   var speakBtn = panel.querySelector('.eihk-ai-speak');
   var voiceStatusEl = panel.querySelector('.eihk-ai-voicestatus');
   var voiceStatusTxt = voiceStatusEl.querySelector('.txt');
+  var wakeBtn = panel.querySelector('.eihk-ai-wake');
+  var wakeNoteEl = panel.querySelector('.eihk-ai-wakenote');
 
   var history = []; // 只存内存：[{role:'user'|'assistant', content}]
   var busy = false;
@@ -188,6 +203,15 @@
   var voiceRetry = 0;       // 连续模式识别失败自动重试计数（最多 1 次）
   var speakToken = 0;       // 朗读代次：打断旧朗读时递增，旧回调失效
   var cachedVoice = null;
+  var cloudAudio = null;    // 云端 TTS 的 Audio 元素（打断时停掉）
+  var cloudAbort = null;    // 云端 TTS 请求的 AbortController
+  var keepAliveTimer = null; // Chrome 长朗读保活定时器
+  var LS_WAKE = 'eihk-ai-wake';
+  var wakeOn = false;       // 语音唤醒开关（默认关）
+  try { wakeOn = localStorage.getItem(LS_WAKE) === '1'; } catch (e) { /* 默认关 */ }
+  var wakeRecog = null;     // 唤醒常听识别器
+  var wakeArmed = false;    // 已获得用户手势/授权，可常听
+  var wakeRestartTimer = null;
 
   function setVoiceStatus(mode, text) {
     // mode: '' 隐藏 | listening 听你说 | thinking 思考中 | speaking 正在说 | info 提示
@@ -203,6 +227,8 @@
     voiceChatBtn.querySelector('span').textContent = voiceChat ? '停止语音聊天' : '语音聊天';
     speakBtn.setAttribute('aria-pressed', speakOn ? 'true' : 'false');
     speakBtn.innerHTML = '语音播报<br>' + (speakOn ? '开' : '关');
+    wakeBtn.setAttribute('aria-pressed', wakeOn ? 'true' : 'false');
+    wakeBtn.textContent = '语音唤醒 ' + (wakeOn ? (wakeRecog ? '听着呢' : '开') : '关');
   }
   function initVoiceUI() {
     if (!SR) {
@@ -219,7 +245,21 @@
       speakBtn.innerHTML = '语音播报<br>不可用';
       speakBtn.title = '当前浏览器不支持语音播报';
     }
+    if (!SR) {
+      wakeBtn.disabled = true;
+      wakeBtn.textContent = '语音唤醒 不可用';
+      wakeNoteEl.textContent = '当前浏览器不支持语音识别，唤醒用不了，可点「语音聊天」或打字。';
+    }
     refreshVoiceUI();
+    if (SR && wakeOn) {
+      // 上次开着唤醒：浏览器要求先有用户手势/麦克风授权，第一次点页面任意处再开始常听
+      wakeNoteEl.textContent = '唤醒开着，点一下页面任意处授权麦克风后开始听「小具小具」。只在本机认唤醒词、不上传；关页面就不听了，比较耗电。';
+      document.addEventListener('pointerdown', function armOnce() {
+        document.removeEventListener('pointerdown', armOnce);
+        wakeArmed = true;
+        startWakeListening();
+      });
+    }
     if (ttsOk && speechSynthesis.addEventListener) {
       speechSynthesis.addEventListener('voiceschanged', function () { cachedVoice = null; });
     }
@@ -231,11 +271,23 @@
     try { voices = speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
     var zh = voices.filter(function (v) { return /^zh/i.test(v.lang || ''); });
     if (!zh.length) return null;
-    var female = /xiaoxiao|晓晓|tingting|婷婷|meijia|美佳|yaoyao|瑶瑶|huihui|慧慧|female|女/i;
-    cachedVoice =
-      zh.filter(function (v) { return female.test(v.name || ''); })[0] ||
-      zh.filter(function (v) { return /^zh[-_]CN/i.test(v.lang || ''); })[0] ||
-      zh[0];
+    // 按自然度打分：神经/在线音色 > 晓晓/谷歌普通话/婷婷等 > 普通本地声
+    function score(v) {
+      var n = (v.name || '').toLowerCase();
+      var sc = 0;
+      if (/xiaoxiao|晓晓/.test(n)) sc += 100;
+      if (/google/.test(n) && /普通话|mandarin|中文/.test(n)) sc += 90;
+      if (/tingting|婷婷/.test(n)) sc += 80;
+      if (/meijia|美佳/.test(n)) sc += 70;
+      if (/yaoyao|瑶瑶|huihui|慧慧/.test(n)) sc += 60;
+      if (/natural|neural|online/.test(n)) sc += 50;
+      if (/female|女/.test(n)) sc += 10;
+      if (/^zh[-_]CN/i.test(v.lang || '')) sc += 10;
+      if (v.localService === false) sc += 5; // 在线声通常更自然
+      return sc;
+    }
+    zh.sort(function (a, b) { return score(b) - score(a); });
+    cachedVoice = zh[0];
     return cachedVoice;
   }
   function cleanForSpeech(s) {
@@ -248,41 +300,122 @@
       .replace(/\s+/g, ' ')
       .trim();
   }
-  // 朗读文本；onDone 在读完/被跳过时回调（连续模式靠它接下一句）
-  function speakReply(text, onDone) {
+  // 切成大段（约 120 字，在标点处断）：整段预排队连贯读，不再逐句断读。
+  // 旧版按句切块、读完一句才排下一句，句间停顿明显，像磕磕巴巴念稿。
+  function chunkForSpeech(clean) {
+    if (clean.length <= 140) return [clean];
+    var parts = clean.match(/[^。！？!?；;，、]+[。！？!?；;，、]?/g) || [clean];
+    var chunks = [];
+    var cur = '';
+    parts.forEach(function (part) {
+      if (cur && (cur + part).length > 120) { chunks.push(cur); cur = part; }
+      else cur += part;
+    });
+    if (cur) chunks.push(cur);
+    return chunks;
+  }
+  function stopKeepAlive() {
+    if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null; }
+  }
+  // 本地朗读（speechSynthesis）：全部段落一次排进队列无缝连读；
+  // Chrome 长文本会中途停住，用定时 pause/resume 保活（社区通用技巧）。
+  function speakLocal(clean, token, done) {
+    if (!ttsOk) { speaking = false; refreshVoiceUI(); done(); return; }
+    var chunks = chunkForSpeech(clean);
+    var v = pickVoice();
+    var finished = false;
+    function finish() {
+      if (finished || token !== speakToken) return;
+      finished = true;
+      stopKeepAlive();
+      speaking = false;
+      refreshVoiceUI();
+      done();
+    }
+    chunks.forEach(function (chunk, idx) {
+      var u = new SpeechSynthesisUtterance(chunk.trim());
+      u.lang = 'zh-CN';
+      u.rate = 1.0;
+      u.pitch = 1.0;
+      if (v) u.voice = v;
+      if (idx === chunks.length - 1) { u.onend = finish; u.onerror = finish; }
+      try { speechSynthesis.speak(u); } catch (e) { if (idx === chunks.length - 1) finish(); }
+    });
+    stopKeepAlive();
+    keepAliveTimer = setInterval(function () {
+      if (token !== speakToken) { stopKeepAlive(); return; }
+      try {
+        if (speechSynthesis.speaking && !speechSynthesis.paused) {
+          speechSynthesis.pause();
+          speechSynthesis.resume();
+        }
+      } catch (e) { /* 忽略 */ }
+    }, 10000);
+  }
+  // 云端朗读（/api/tts，晓晓神经音色）：拿到 mp3 播放；任何失败回退本地。
+  function speakCloud(clean, token, done) {
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    cloudAbort = ctrl;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
+    fetch(TTS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: clean.slice(0, 600) }),
+      signal: ctrl ? ctrl.signal : undefined,
+    }).then(function (res) {
+      clearTimeout(timer);
+      if (!res.ok) throw new Error('tts ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      if (token !== speakToken) return; // 已被打断
+      var url = URL.createObjectURL(blob);
+      var audio = new Audio(url);
+      cloudAudio = audio;
+      function finish() {
+        URL.revokeObjectURL(url);
+        if (cloudAudio === audio) cloudAudio = null;
+        if (token !== speakToken) return;
+        speaking = false;
+        refreshVoiceUI();
+        done();
+      }
+      audio.onended = finish;
+      audio.onerror = function () {
+        URL.revokeObjectURL(url);
+        if (cloudAudio === audio) cloudAudio = null;
+        if (token === speakToken) speakLocal(clean, token, done);
+      };
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () { audio.onerror(); });
+    }).catch(function () {
+      clearTimeout(timer);
+      if (token === speakToken) speakLocal(clean, token, done); // 云端不行就本地读，不哑巴
+    });
+  }
+  // 朗读文本；onDone 在读完/被跳过时回调（连续模式靠它接下一句）。
+  // opts.cloud=true（语音聊天/唤醒应答）优先云端神经语音，失败回退本地。
+  function speakReply(text, onDone, opts) {
     var done = typeof onDone === 'function' ? onDone : function () {};
-    if (!ttsOk || !speakOn) { done(); return; }
+    if (!speakOn || (!ttsOk && !(opts && opts.cloud))) { done(); return; }
     var clean = cleanForSpeech(text);
     if (!clean) { done(); return; }
     stopSpeaking(); // 新回复打断旧朗读
     var token = ++speakToken;
-    // 按句切块逐句读：避开 Chrome 长句朗读中途停住的毛病
-    var chunks = clean.match(/[^。！？!?；;\n]+[。！？!?；;]?/g) || [clean];
-    var i = 0;
     speaking = true;
     refreshVoiceUI();
-    if (voiceChat) setVoiceStatus('speaking', '正在说…（点停止可打断）');
-    (function next() {
-      if (token !== speakToken) return; // 已被打断
-      if (i >= chunks.length) {
-        speaking = false;
-        refreshVoiceUI();
-        done();
-        return;
-      }
-      var u = new SpeechSynthesisUtterance(chunks[i++].trim());
-      u.lang = 'zh-CN';
-      u.rate = 1.05;
-      var v = pickVoice();
-      if (v) u.voice = v;
-      u.onend = next;
-      u.onerror = next; // 单句出错跳过，不卡死连续对话
-      try { speechSynthesis.speak(u); } catch (e) { next(); }
-    })();
+    if (voiceChat) setVoiceStatus('speaking', '小具正在说…（点停止可打断）');
+    if (opts && opts.cloud) speakCloud(clean, token, done);
+    else speakLocal(clean, token, done);
   }
   function stopSpeaking() {
     speakToken++;
     speaking = false;
+    stopKeepAlive();
+    if (cloudAbort) { try { cloudAbort.abort(); } catch (e) { /* 忽略 */ } cloudAbort = null; }
+    if (cloudAudio) {
+      try { cloudAudio.pause(); cloudAudio.removeAttribute('src'); } catch (e) { /* 忽略 */ }
+      cloudAudio = null;
+    }
     if (ttsOk) { try { speechSynthesis.cancel(); } catch (e) { /* 忽略 */ } }
     refreshVoiceUI();
   }
@@ -373,34 +506,22 @@
       ? '还是没听清，先停一下。点「语音聊天」重新开始，或打字聊。'
       : '没听清，点麦克风再说一次，或打字聊。');
   }
-  function startVoiceChat() {
+  function startVoiceChat(ackText) {
     if (!SR) return;
     hideProactive();
     welcomed = true; // 语音开聊不再念长欢迎语
     openPanel(true);
+    stopWakeListening(); // 进连续对话先停唤醒常听，免得听见自己的声音
     voiceChat = true;
     voiceRetry = 0;
     refreshVoiceUI();
-    // 借这次点击手势解锁 speechSynthesis（浏览器策略），之后朗读才出声
-    if (ttsOk && speakOn) {
-      try {
-        var warm = new SpeechSynthesisUtterance('你好，我是平台接待员，你说，我听着。');
-        warm.lang = 'zh-CN';
-        warm.rate = 1.05;
-        var v = pickVoice();
-        if (v) warm.voice = v;
-        speaking = true;
-        setVoiceStatus('speaking', '正在说…');
-        var token = ++speakToken;
-        warm.onend = warm.onerror = function () {
-          if (token !== speakToken) return;
-          speaking = false;
-          refreshVoiceUI();
-          if (voiceChat) startListening();
-        };
-        speechSynthesis.speak(warm);
-        return;
-      } catch (e) { speaking = false; }
+    // 借这次点击/唤醒手势解锁音频，之后朗读才出声；应答语云端优先
+    if (speakOn) {
+      setVoiceStatus('speaking', '小具正在说…');
+      speakReply(ackText || '你好，我是小具，你说，我听着。', function () {
+        if (voiceChat) startListening();
+      }, { cloud: true });
+      return;
     }
     startListening();
   }
@@ -410,15 +531,95 @@
     stopListening(true);
     stopSpeaking();
     refreshVoiceUI();
+    if (wakeOn && wakeArmed) startWakeListening(); // 退出连续对话，唤醒继续常听
     if (!quiet) setVoiceStatus('info', '语音聊天已停止，打字或点「语音聊天」继续。');
     else setVoiceStatus(SR ? '' : 'info', SR ? '' : '当前浏览器不支持语音输入，可打字聊。');
   }
+
+  /* ---------------- 语音唤醒 ----------------
+   * 开关默认关、记 localStorage。开启后 continuous 识别常听，只在本机
+   * 匹配唤醒词（识别可能听成近音字，匹配放宽），其他内容不发送不上传。
+   * 听到 → 应答「哎，我在，你说」→ 进连续对话。识别被 Chrome 自动停掉
+   * 就自动重启。诚实限制：需先点一次授权麦克风，页面开着才有效，
+   * 关页面不监听，比较耗电（UI 小字已明示）。 */
+  var WAKE_RE = /小(具|橘|菊|句|据)/;
+  function startWakeListening() {
+    if (!SR || !wakeOn || wakeRecog || voiceChat || listening || speaking || busy) return;
+    var r;
+    try { r = new SR(); } catch (e) { return; }
+    wakeRecog = r;
+    r.lang = 'zh-CN';
+    r.continuous = true;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    r.onresult = function (ev) {
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var transcript = ev.results[i][0].transcript || '';
+        if (WAKE_RE.test(transcript)) {
+          stopWakeListening();
+          startVoiceChat('哎，我在，你说。');
+          return;
+        }
+      }
+    };
+    r.onerror = function (ev) {
+      var kind = ev && ev.error ? ev.error : '';
+      if (kind === 'not-allowed' || kind === 'service-not-allowed') {
+        wakeOn = false;
+        try { localStorage.setItem(LS_WAKE, '0'); } catch (e) { /* 忽略 */ }
+        wakeNoteEl.textContent = '麦克风没开权限，唤醒已关。允许麦克风后点「语音唤醒」再开。';
+        refreshVoiceUI();
+      }
+      // 其他错误（no-speech/network 等）交给 onend 自动重启
+    };
+    r.onend = function () {
+      if (wakeRecog === r) wakeRecog = null;
+      refreshVoiceUI();
+      if (wakeOn && wakeArmed && !voiceChat) {
+        // Chrome 常听会自动停，稍等一下自动重启接着听
+        if (wakeRestartTimer) clearTimeout(wakeRestartTimer);
+        wakeRestartTimer = setTimeout(startWakeListening, 400);
+      }
+    };
+    try {
+      r.start();
+      refreshVoiceUI();
+    } catch (e) {
+      wakeRecog = null;
+      if (wakeRestartTimer) clearTimeout(wakeRestartTimer);
+      wakeRestartTimer = setTimeout(startWakeListening, 1000);
+    }
+  }
+  function stopWakeListening() {
+    if (wakeRestartTimer) { clearTimeout(wakeRestartTimer); wakeRestartTimer = null; }
+    if (wakeRecog) {
+      var r = wakeRecog;
+      wakeRecog = null;
+      r.onend = null; // 主动停不触发自动重启
+      try { r.stop(); } catch (e) { /* 已停 */ }
+    }
+    refreshVoiceUI();
+  }
+  wakeBtn.addEventListener('click', function () {
+    if (!SR) return;
+    wakeOn = !wakeOn;
+    try { localStorage.setItem(LS_WAKE, wakeOn ? '1' : '0'); } catch (e) { /* 忽略 */ }
+    if (wakeOn) {
+      wakeArmed = true; // 这次点击就是授权手势
+      wakeNoteEl.textContent = '唤醒开着，喊「小具小具」我就应答。只在本机认唤醒词、不上传；关页面就不听了，比较耗电。';
+      startWakeListening();
+    } else {
+      stopWakeListening();
+      wakeNoteEl.textContent = '开着时页面开着就会听「小具小具」，只在本机认唤醒词、不上传；关页面就不听了。需先授权麦克风，比较耗电。';
+    }
+    refreshVoiceUI();
+  });
 
   micBtn.addEventListener('click', function () {
     if (!SR) return;
     if (voiceChat) { stopVoiceChat(); return; }
     if (listening) { stopListening(true); setVoiceStatus('', ''); return; }
-    stopSpeaking(); // 开口前先让接待员闭嘴
+    stopSpeaking(); // 开口前先让小具闭嘴
     startListening();
   });
   voiceChatBtn.addEventListener('click', function () {
@@ -516,24 +717,24 @@
     if (welcomed) return;
     welcomed = true;
     addBubble('bot',
-      '你好，我是平台 AI 助手，脑子里装着整个平台的知识：12 门拆解课、81 台机器人和零部件档案、' +
+      '你好，我是小具，平台助手。脑子里装着整个平台的知识：12 门拆解课、81 台机器人和零部件档案、' +
       '25 张 AI 大模型卡片、77 条术语，还有每周大事件。\n' +
       '可以问我原理和参数，让我带你规划学习路径，或者说"考考我"，我来出题监督你学。\n' +
-      (SR ? '想语音聊就点下面「语音聊天」，对着我说就行。' : ''));
+      (SR ? '想语音聊就点下面「语音聊天」，对着我说就行；也可以开「语音唤醒」，喊我「小具小具」。' : ''));
     showQuick();
   }
 
   function openPanel(noFocus) {
     hideProactive();
     panel.classList.add('open');
-    fab.setAttribute('aria-label', '关闭 AI 助手');
+    fab.setAttribute('aria-label', '关闭小具');
     welcome();
     if (!noFocus) setTimeout(function () { inputEl.focus(); }, 60);
   }
   function closePanel() {
     if (voiceChat || listening || speaking) stopVoiceChat(true); // 关面板即停语音
     panel.classList.remove('open');
-    fab.setAttribute('aria-label', '打开 AI 助手');
+    fab.setAttribute('aria-label', '打开小具，平台助手');
     if (document.activeElement === inputEl) inputEl.blur(); // 否则主动提示误判"正在打字"
   }
   fab.addEventListener('click', function () {
@@ -579,7 +780,7 @@
     fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: q, history: history.slice(-10) }),
+      body: JSON.stringify({ message: q, history: history.slice(-10), voice: !!voiceChat }),
     })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
@@ -597,7 +798,7 @@
           history.push({ role: 'assistant', content: r.data.reply });
           if (history.length > 20) history = history.slice(-20);
         } else if (r.status === 503 || r.data.code === 'not_configured') {
-          replyText = 'AI 助手正在配置中，马上就好，稍后再来试试。';
+          replyText = '小具正在配置中，马上就好，稍后再来试试。';
           addBubble('bot', replyText, true);
         } else {
           replyText = r.data.error || '出了点小问题，稍后再试。';
@@ -615,10 +816,10 @@
         busy = false;
         sendBtn.disabled = false;
         if (voiceChat) {
-          // 连续对话：读完回复自动开麦听下一句（播报关则直接听）
+          // 连续对话：云端神经语音读回复，读完自动开麦听下一句（播报关则直接听）
           speakReply(replyText, function () {
             if (voiceChat && !busy) startListening();
-          });
+          }, { cloud: true });
         } else {
           if (speakOn) speakReply(replyText);
           inputEl.focus();
@@ -694,14 +895,14 @@
     var el = document.createElement('div');
     el.className = 'eihk-ai-greet';
     el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'AI 助手接待');
+    el.setAttribute('aria-label', '小具打招呼');
     var opts = GREET_OPTIONS.map(function (o, i) {
       return '<button data-i="' + i + '">' + esc(o.label) + '</button>';
     }).join('');
     el.innerHTML =
       '<div class="hd"><span class="ava">' + ROBOT_SVG + '</span>' +
-      '<span class="tt">你好，我是平台 AI 接待员</span>' +
-      '<button class="x" aria-label="关闭接待">×</button></div>' +
+      '<span class="tt">你好，我是小具</span>' +
+      '<button class="x" aria-label="关闭">×</button></div>' +
       '<div class="tx">欢迎来到具身智能人形机器人知识平台。' +
       '你是刚入门，还是行业里的？想学什么、找什么，跟我说，我带你逛，全程陪学。</div>' +
       '<div class="opts">' + opts + '</div>' +
@@ -848,10 +1049,10 @@
     var el = document.createElement('div');
     el.className = 'eihk-ai-greet eihk-ai-tip';
     el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'AI 助手提示');
+    el.setAttribute('aria-label', '小具提示');
     el.innerHTML =
       '<div class="hd"><span class="ava">' + ROBOT_SVG + '</span>' +
-      '<span class="tt">AI 接待员</span>' +
+      '<span class="tt">小具 · 平台助手</span>' +
       '<button class="x" aria-label="关闭提示">×</button></div>' +
       '<div class="tx"></div>' +
       '<button class="act"></button>' +

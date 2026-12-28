@@ -148,3 +148,98 @@ html[data-theme="dark"] .status-badge.st-concept { color: #A9BFD0; }
 html[data-theme="dark"] .chip.on { background: #0A6E8C; border-color: #0A6E8C; }
 /* 对比栏主按钮是 <a>，会被上面的 #app a 电光青盖掉（压渐变只有 3.2–3.7:1），指回白字 */
 html[data-theme="dark"] #app .compare-bar .btn:not(.ghost) { color: #fff; }
+
+/* ---------- 科幻升级层 · 深色主战场（2026-12-29） ----------
+   与 style.css 同名段配套：深色下星点更亮、卡片真玻璃霓虹、
+   标题发光。只加光效与底纹，不动文字色（对比按钮等已修配色不回退）。 */
+html[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 22%, rgba(165, 243, 252, .85) 50%, transparent 51%),
+    radial-gradient(1px 1px at 68% 12%, rgba(196, 181, 253, .75) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 84% 46%, rgba(103, 232, 249, .70) 50%, transparent 51%),
+    radial-gradient(1px 1px at 32% 64%, rgba(165, 243, 252, .55) 50%, transparent 51%),
+    radial-gradient(1px 1px at 52% 84%, rgba(196, 181, 253, .50) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 6% 88%, rgba(103, 232, 249, .55) 50%, transparent 51%),
+    radial-gradient(720px 460px at 92% -6%, rgba(34, 211, 238, .16), transparent 62%),
+    radial-gradient(640px 520px at -8% 30%, rgba(109, 93, 246, .15), transparent 62%),
+    radial-gradient(560px 420px at 55% 112%, rgba(34, 211, 238, .10), transparent 62%);
+  background-size: 340px 340px, 460px 460px, 520px 520px, 400px 400px, 300px 300px, 560px 560px, 100% 100%, 100% 100%, 100% 100%;
+}
+/* 卡片玻璃拟态：半透深蓝 + 霓虹描边 + 内发光（不用 backdrop-filter，防列表页卡顿） */
+html[data-theme="dark"] .module-card,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .robot-card,
+html[data-theme="dark"] .ai-card,
+html[data-theme="dark"] .news-item,
+html[data-theme="dark"] .glossary-card,
+html[data-theme="dark"] .article-item,
+html[data-theme="dark"] .sum-card,
+html[data-theme="dark"] .today-quiz,
+html[data-theme="dark"] .settings-card,
+html[data-theme="dark"] .parts-panel,
+html[data-theme="dark"] .step,
+html[data-theme="dark"] .quiz-q,
+html[data-theme="dark"] .chapter,
+html[data-theme="dark"] .learn-row,
+html[data-theme="dark"] .progress-ring {
+  background-color: rgba(13, 24, 38, .82);
+  border-color: rgba(103, 232, 249, .22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 24px rgba(34, 211, 238, .05), 0 6px 22px rgba(0, 0, 0, .42);
+}
+html[data-theme="dark"] .module-card:hover,
+html[data-theme="dark"] .card:hover,
+html[data-theme="dark"] .robot-card:hover,
+html[data-theme="dark"] .ai-card:hover,
+html[data-theme="dark"] .news-item:hover,
+html[data-theme="dark"] .glossary-card:hover,
+html[data-theme="dark"] .article-item:hover {
+  border-color: rgba(103, 232, 249, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 1px rgba(34, 211, 238, .30), 0 10px 32px rgba(34, 211, 238, .20);
+}
+/* 标题发光（深色） */
+html[data-theme="dark"] .page-head h1,
+html[data-theme="dark"] .detail-info h1 {
+  color: #F2FAFF;
+  text-shadow: 0 0 22px rgba(34, 211, 238, .38), 0 0 54px rgba(109, 93, 246, .25);
+}
+html[data-theme="dark"] .section > h2,
+html[data-theme="dark"] .sum-bar > h2,
+html[data-theme="dark"] .company-group > h2 {
+  text-shadow: 0 0 16px rgba(34, 211, 238, .35);
+}
+html[data-theme="dark"] .brand-name { text-shadow: 0 0 14px rgba(103, 232, 249, .45); }
+/* 芯片/按钮全息边（深色）：只加光，不改已修好的对比按钮配色 */
+html[data-theme="dark"] .chip,
+html[data-theme="dark"] .part-chip,
+html[data-theme="dark"] .group-chip {
+  border-color: rgba(103, 232, 249, .30);
+  box-shadow: inset 0 0 12px rgba(34, 211, 238, .06);
+}
+html[data-theme="dark"] .chip.on {
+  box-shadow: 0 0 18px rgba(34, 211, 238, .45), inset 0 0 12px rgba(255, 255, 255, .12);
+}
+html[data-theme="dark"] .cmp-btn { box-shadow: inset 0 0 12px rgba(34, 211, 238, .08); }
+html[data-theme="dark"] .cmp-btn:hover { box-shadow: 0 0 16px rgba(34, 211, 238, .35), inset 0 0 12px rgba(34, 211, 238, .10); }
+html[data-theme="dark"] .cmp-btn.on { box-shadow: 0 0 16px rgba(47, 163, 124, .40), inset 0 0 12px rgba(143, 227, 198, .12); }
+html[data-theme="dark"] .compare-bar {
+  background: rgba(13, 24, 38, .88);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, .25), 0 12px 34px rgba(0, 0, 0, .55), 0 0 24px rgba(34, 211, 238, .18);
+}
+html[data-theme="dark"] .tab.active { color: #A5F3FC; }
+html[data-theme="dark"] .viewer {
+  border-color: rgba(103, 232, 249, .35);
+  box-shadow: 0 0 30px rgba(34, 211, 238, .14), 0 16px 40px rgba(0, 0, 0, .5);
+}
+html[data-theme="dark"] .lab-panel,
+html[data-theme="dark"] .lab-model-box { background-color: rgba(13, 24, 38, .82); }
+@media (max-width: 640px) {
+  html[data-theme="dark"] body {
+    background-image:
+      radial-gradient(1.5px 1.5px at 18% 16%, rgba(165, 243, 252, .80) 50%, transparent 51%),
+      radial-gradient(1px 1px at 78% 38%, rgba(196, 181, 253, .65) 50%, transparent 51%),
+      radial-gradient(420px 300px at 100% -4%, rgba(34, 211, 238, .16), transparent 62%);
+    background-size: 300px 300px, 380px 380px, 100% 100%;
+  }
+  html[data-theme="dark"] .compare-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

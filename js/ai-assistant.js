@@ -19,10 +19,9 @@
  * 站内搜索、打开测验）用 window.SITE_DATA 直接匹配导航，不等模型；
  * 匹配不到才走 /api/chat，服务端返回 action 时同样执行跳转。
  * 跳转后小具面板保持打开，语音模式继续聊。
- * 贾维斯音波光球：语音聊天时面板中央显示发光光球+环形音波，
- * 听用户说话随麦克风真实电平跳动（WebAudio AnalyserNode），
- * 小具说话随云端播放音频跳动（本地朗读无音频流用合成律动），
- * 思考时旋转光环；无麦克风权限降级静态光环。文字界面同步
+ * 粒子音波：语音聊天时面板中央数千细小粒子组成球面波纹，
+ * 随真实音频频谱分频段细腻起伏（AnalyserNode），单色冰蓝微光、
+ * 阻尼平滑、克制高级；无麦克风权限合成频谱呼吸降级。文字界面同步
  * 科幻化：网格背景 + 气泡描边发光。
  * 本地测试可预先设置 window.EIHK_AI_ENDPOINT 指向 stub 接口。
  */
@@ -57,11 +56,11 @@
     '.eihk-ai-close:hover{background:rgba(255,255,255,.32)}',
     '.eihk-ai-panel{border-color:rgba(34,211,238,.45);box-shadow:0 0 0 1px rgba(34,211,238,.18),0 0 32px rgba(14,165,233,.28),var(--shadow-lg,0 14px 34px rgba(7,18,36,.25))}',
     '.eihk-ai-msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;background-color:var(--bg,#EFF3F6);background-image:linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px);background-size:26px 26px}',
-    '.eihk-ai-orbwrap{display:none;flex:none;flex-direction:column;align-items:center;padding:10px 0 2px;background:radial-gradient(ellipse 90% 100% at 50% 42%,rgba(8,47,73,.92),rgba(2,12,27,.96));border-bottom:1px solid rgba(34,211,238,.35)}',
+    '.eihk-ai-orbwrap{display:none;flex:none;flex-direction:column;align-items:center;padding:10px 0 2px;background:radial-gradient(ellipse 75% 88% at 50% 44%,rgba(10,32,52,.88),rgba(3,9,18,.97) 78%);border-bottom:1px solid rgba(147,197,253,.14)}',
     '.eihk-ai-panel.voice-on .eihk-ai-orbwrap{display:flex}',
     '.eihk-ai-panel.voice-on .eihk-ai-quick{display:none!important}',
     '.eihk-ai-orb{width:196px;height:196px;display:block}',
-    '.eihk-ai-orblabel{margin-top:-8px;padding-bottom:10px;font-size:13px;letter-spacing:.14em;color:#7DD3FC;text-shadow:0 0 12px rgba(56,189,248,.8);font-weight:600}',
+    '.eihk-ai-orblabel{margin-top:-8px;padding-bottom:10px;font-size:13px;letter-spacing:.14em;color:rgba(203,230,255,.82);text-shadow:0 0 10px rgba(147,197,253,.35);font-weight:500}',
     '@media (max-width:640px){.eihk-ai-orb{width:168px;height:168px}}',
     '.eihk-ai-row{display:flex;flex-direction:column;max-width:88%}',
     '.eihk-ai-row.me{align-self:flex-end;align-items:flex-end}',
@@ -161,7 +160,7 @@
   panel.setAttribute('aria-label', '小具 · 平台助手');
   panel.innerHTML =
     '<div class="eihk-ai-head">' + ROBOT_SVG +
-    '<div><div class="t">小具 · 平台助手 <span class="eihk-ai-ver" style="font-size:10px;font-weight:400;opacity:.75">voice4</span></div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
+    '<div><div class="t">小具 · 平台助手 <span class="eihk-ai-ver" style="font-size:10px;font-weight:400;opacity:.75">voice5</span></div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
     '<button class="eihk-ai-close" aria-label="关闭">×</button></div>' +
     '<div class="eihk-ai-orbwrap"><canvas class="eihk-ai-orb" width="392" height="392"></canvas><div class="eihk-ai-orblabel">小具</div></div>' +
     '<div class="eihk-ai-msgs"></div>' +
@@ -441,22 +440,62 @@
   }
 
 
-  /* ---------------- 贾维斯音波光球 ----------------
-   * 语音聊天时面板中央显示发光光球 + 环形音波（Canvas 2D）：
-   * 听用户说话 → 麦克风真实电平（getUserMedia + AnalyserNode）；
-   * 小具说话 → 云端 mp3 播放音频分析，本地朗读无音频流用合成律动；
-   * 思考 → 旋转光环。无麦克风权限/不支持 WebAudio → 静态光环降级。
-   * rAF 只在语音模式且面板打开时跑，停语音即停，省电。 */
+  /* ---------------- 小具粒子音波（克制高级版） ----------------
+   * 数千细小粒子分布在球面上，径向位移/亮度/大小随真实音频频谱
+   * 分频段细腻起伏（AnalyserNode frequency data）；单色系冷白/冰蓝
+   * 微光，辉光用预渲染贴图（不用 shadowBlur），帧间淡出留拖尾。
+   * 动效全部带阻尼平滑：频段包络快攻慢放、转速/半径缓动趋近目标，
+   * 无夸张弹跳。思考=粒子汇聚缓转；聆听=微青白；说话=冰蓝。
+   * 无麦克风权限/本地朗读 → 合成频谱呼吸降级，不报错不打扰。
+   * 粒子数按屏幕宽度自适应，帧率不够自动降档，保流畅优先。 */
   var orbCtx = null;        // AudioContext（懒创建，借用户手势解锁）
   var orbMicAnalyser = null;
   var orbMicStream = null;
   var orbPlayAnalyser = null;
   var orbRaf = 0;
   var orbLevel = 0;         // 平滑后的当前电平 0..1
+  var ORB_BANDS = 48;
+  var orbBands = new Float32Array(ORB_BANDS);   // 平滑后的频段包络
+  var orbFreqBuf = null;
+  var orbRot = 0, orbSpinVel = 0.06;            // 球面旋转角 / 当前角速度（缓动）
+  var orbShell = 1;                              // 球壳半径系数（思考汇聚 <1，缓动）
+  var orbLastT = 0, orbFrameMs = 16, orbActive = 0;
+  // 粒子：球面均匀分布（黄金角螺旋），三层球壳错开半径
   var orbParticles = [];
-  for (var _pi = 0; _pi < 42; _pi++) {
-    orbParticles.push({ a: Math.random() * Math.PI * 2, r: 0.62 + Math.random() * 0.34,
-      sp: 0.15 + Math.random() * 0.5, sz: 0.8 + Math.random() * 1.8 });
+  (function () {
+    var N = 2600, GA = Math.PI * (3 - Math.sqrt(5));
+    for (var i = 0; i < N; i++) {
+      var y = 1 - (i / (N - 1)) * 2;                 // -1..1
+      var rad = Math.sqrt(Math.max(0, 1 - y * y));
+      var th = GA * i;
+      orbParticles.push({
+        x: Math.cos(th) * rad, y: y, z: Math.sin(th) * rad,
+        layer: i % 3,                                 // 0 内 / 1 中 / 2 外
+        band: Math.min(ORB_BANDS - 1, Math.floor(Math.abs(y) * ORB_BANDS * 0.999)),
+        phase: Math.random() * Math.PI * 2,
+        sz: 0.55 + Math.random() * 0.9
+      });
+    }
+  })();
+  function orbParticleBudget() {
+    var w = window.innerWidth || 1024;
+    var cores = navigator.hardwareConcurrency || 4;
+    var n = w < 640 ? 1100 : 2000;
+    if (cores <= 4) n = Math.floor(n * 0.75);
+    return n;
+  }
+  // 预渲染辉光贴图：冷白芯 → 冰蓝柔边，一张图全粒子共用
+  var orbSprite = null;
+  function orbMakeSprite() {
+    var s = document.createElement('canvas'); s.width = s.height = 32;
+    var g = s.getContext('2d');
+    var grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.25, 'rgba(226,242,255,.85)');
+    grad.addColorStop(0.55, 'rgba(147,197,253,.28)');
+    grad.addColorStop(1, 'rgba(96,165,250,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+    return s;
   }
   function orbAudioCtx() {
     if (orbCtx) { if (orbCtx.state === 'suspended') orbCtx.resume(); return orbCtx; }
@@ -475,11 +514,11 @@
         orbMicStream = stream;
         var src = ctx.createMediaStreamSource(stream);
         orbMicAnalyser = ctx.createAnalyser();
-        orbMicAnalyser.fftSize = 256;
-        orbMicAnalyser.smoothingTimeConstant = 0.55;
+        orbMicAnalyser.fftSize = 512;
+        orbMicAnalyser.smoothingTimeConstant = 0.62;
         src.connect(orbMicAnalyser); // 只分析不回放，避免啸叫
       })
-      .catch(function () { /* 无权限：静态光环降级，不打扰 */ });
+      .catch(function () { /* 无权限：合成频谱呼吸降级，不打扰 */ });
   }
   function orbStopMic() {
     if (orbMicStream) { orbMicStream.getTracks().forEach(function (t) { t.stop(); }); orbMicStream = null; }
@@ -492,19 +531,28 @@
     try {
       var src = ctx.createMediaElementSource(audio);
       orbPlayAnalyser = ctx.createAnalyser();
-      orbPlayAnalyser.fftSize = 256;
-      orbPlayAnalyser.smoothingTimeConstant = 0.5;
+      orbPlayAnalyser.fftSize = 512;
+      orbPlayAnalyser.smoothingTimeConstant = 0.58;
       src.connect(orbPlayAnalyser);
       orbPlayAnalyser.connect(ctx.destination);
     } catch (e) { orbPlayAnalyser = null; }
   }
-  function orbAnalyserLevel(an) {
+  // 读真实频谱 → 48 个对数频段（人声能量区），返回平均电平；无分析器返回 -1
+  function orbReadSpectrum(an, out) {
     if (!an) return -1;
-    var buf = new Uint8Array(an.frequencyBinCount);
-    an.getByteFrequencyData(buf);
-    var sum = 0, n = Math.min(buf.length, 48); // 人声主要在低中频
-    for (var i = 2; i < n; i++) sum += buf[i];
-    return Math.min(1, (sum / Math.max(1, n - 2)) / 150);
+    if (!orbFreqBuf || orbFreqBuf.length !== an.frequencyBinCount)
+      orbFreqBuf = new Uint8Array(an.frequencyBinCount);
+    an.getByteFrequencyData(orbFreqBuf);
+    var bins = orbFreqBuf.length, sum = 0;
+    for (var b = 0; b < ORB_BANDS; b++) {
+      var f0 = Math.floor(2 * Math.pow(90, b / ORB_BANDS));       // 2..~180 bin 对数分布
+      var f1 = Math.max(f0 + 1, Math.floor(2 * Math.pow(90, (b + 1) / ORB_BANDS)));
+      var s = 0, n = 0;
+      for (var i = f0; i < Math.min(f1, bins); i++) { s += orbFreqBuf[i]; n++; }
+      out[b] = Math.min(1, (n ? s / n : 0) / 165);
+      sum += out[b];
+    }
+    return Math.min(1, sum / ORB_BANDS * 1.6);
   }
   function orbState() {
     if (busy) return 'thinking';
@@ -512,93 +560,98 @@
     if (listening) return 'listening';
     return 'idle';
   }
+  var orbRawBands = new Float32Array(ORB_BANDS);
   function orbDraw(now) {
     if (!voiceChat) { orbRaf = 0; return; }
     orbRaf = requestAnimationFrame(orbDraw);
     var c = orbCanvas.getContext('2d');
     var W = orbCanvas.width, H = orbCanvas.height, cx = W / 2, cy = H / 2;
     var t = now / 1000;
+    var dt = orbLastT ? Math.min(0.05, (now - orbLastT) / 1000) : 0.016;
+    orbLastT = now;
+    // 帧率自适应：持续掉帧就降粒子数，流畅优先
+    orbFrameMs += ((now - (orbDraw._p || now)) - orbFrameMs) * 0.05;
+    orbDraw._p = now;
+    if (!orbActive) orbActive = orbParticleBudget();
+    if (orbFrameMs > 26 && orbActive > 650) { orbActive = Math.floor(orbActive * 0.8); orbFrameMs = 16; }
     var state = orbState();
-    // 目标电平：真实分析优先，本地朗读/无权限用合成律动，思考/待机呼吸
-    var target = -1;
-    if (state === 'listening') target = orbAnalyserLevel(orbMicAnalyser);
-    else if (state === 'speaking') target = orbAnalyserLevel(orbPlayAnalyser);
-    if (target < 0) {
-      if (state === 'speaking') target = 0.42 + 0.3 * Math.abs(Math.sin(t * 7.3)) * (0.6 + 0.4 * Math.sin(t * 2.1));
-      else if (state === 'listening') target = 0.16 + 0.07 * Math.sin(t * 2.4);
-      else if (state === 'thinking') target = 0.3 + 0.12 * Math.sin(t * 3.2);
-      else target = 0.14 + 0.05 * Math.sin(t * 1.6);
-    }
-    orbLevel += (target - orbLevel) * 0.32;
-    var lvl = Math.max(0.04, Math.min(1, orbLevel));
-    var baseR = W * 0.21;
-    var R = baseR * (1 + lvl * 0.34);
-    c.clearRect(0, 0, W, H);
-    // 外圈刻度环
-    c.save(); c.translate(cx, cy);
-    for (var i = 0; i < 72; i++) {
-      var a = (i / 72) * Math.PI * 2 + t * 0.05;
-      var long = i % 6 === 0;
-      c.strokeStyle = 'rgba(56,189,248,' + (long ? 0.55 : 0.22) + ')';
-      c.lineWidth = long ? 2.4 : 1.2;
-      c.beginPath();
-      c.moveTo(Math.cos(a) * W * 0.465, Math.sin(a) * W * 0.465);
-      c.lineTo(Math.cos(a) * W * (long ? 0.435 : 0.45), Math.sin(a) * W * (long ? 0.435 : 0.45));
-      c.stroke();
-    }
-    // 思考：旋转光环弧
-    if (state === 'thinking') {
-      for (var k = 0; k < 3; k++) {
-        c.strokeStyle = 'rgba(125,211,252,' + (0.9 - k * 0.28) + ')';
-        c.lineWidth = 4 - k;
-        c.shadowColor = 'rgba(56,189,248,.9)'; c.shadowBlur = 16;
-        c.beginPath();
-        c.arc(0, 0, W * (0.40 - k * 0.035), t * (2.2 - k * 0.5) + k * 2.1,
-          t * (2.2 - k * 0.5) + k * 2.1 + Math.PI * 0.85);
-        c.stroke();
+    // 频谱：真实分析优先；本地朗读/无权限用合成频谱（平滑起伏，不跳）
+    var lvl = -1;
+    if (state === 'listening') lvl = orbReadSpectrum(orbMicAnalyser, orbRawBands);
+    else if (state === 'speaking') lvl = orbReadSpectrum(orbPlayAnalyser, orbRawBands);
+    if (lvl < 0) {
+      var amp = state === 'speaking' ? 0.5 : state === 'thinking' ? 0.22
+        : state === 'listening' ? 0.13 : 0.1;
+      lvl = amp * (0.75 + 0.25 * Math.sin(t * 1.7));
+      for (var b = 0; b < ORB_BANDS; b++) {
+        var fall = Math.exp(-b / 26);   // 低频能量多、高频少，像真人声
+        orbRawBands[b] = amp * fall *
+          (0.55 + 0.45 * Math.sin(t * (2.1 + b * 0.11) + b * 0.85) *
+                  Math.sin(t * 1.3 - b * 0.37));
       }
-      c.shadowBlur = 0;
     }
-    // 环形音波柱
-    var bars = 64;
-    for (var b = 0; b < bars; b++) {
-      var ba = (b / bars) * Math.PI * 2 - Math.PI / 2;
-      var wave = 0.5 + 0.5 * Math.sin(ba * 3 + t * 4.2) * Math.sin(ba * 5 - t * 2.7);
-      var bh = W * 0.028 + lvl * W * 0.13 * (0.35 + 0.65 * wave);
-      var r0 = R + W * 0.045;
-      c.strokeStyle = state === 'listening' ? 'rgba(45,212,191,.95)' : 'rgba(56,189,248,.95)';
-      c.lineWidth = 3.4; c.lineCap = 'round';
-      c.shadowColor = 'rgba(56,189,248,.85)'; c.shadowBlur = 10;
-      c.beginPath();
-      c.moveTo(Math.cos(ba) * r0, Math.sin(ba) * r0);
-      c.lineTo(Math.cos(ba) * (r0 + bh), Math.sin(ba) * (r0 + bh));
-      c.stroke();
+    // 频段包络阻尼：快攻慢放，物理感
+    for (var b2 = 0; b2 < ORB_BANDS; b2++) {
+      var cur = orbBands[b2], tgt = Math.max(0, orbRawBands[b2]);
+      orbBands[b2] = cur + (tgt - cur) * (tgt > cur ? 0.42 : 0.085);
     }
-    c.shadowBlur = 0;
-    // 粒子轨道
-    orbParticles.forEach(function (pt) {
-      var pa = pt.a + t * pt.sp * (state === 'thinking' ? 2.2 : 1);
-      var pr = W * 0.5 * pt.r * (1 + lvl * 0.1);
-      c.fillStyle = 'rgba(165,243,252,' + (0.35 + 0.5 * lvl) + ')';
-      c.beginPath();
-      c.arc(Math.cos(pa) * pr, Math.sin(pa) * pr, pt.sz, 0, Math.PI * 2);
-      c.fill();
-    });
-    // 核心光球
-    var grad = c.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R);
-    grad.addColorStop(0, 'rgba(224,242,254,.98)');
-    grad.addColorStop(0.35, 'rgba(56,189,248,.92)');
-    grad.addColorStop(0.78, 'rgba(2,132,199,.55)');
-    grad.addColorStop(1, 'rgba(2,132,199,.06)');
+    orbLevel += (lvl - orbLevel) * 0.14;
+    var level = Math.max(0.03, Math.min(1, orbLevel));
+    // 转速与球壳半径缓动趋近（思考汇聚缓转，其余舒展慢转）
+    var spinTgt = state === 'thinking' ? 0.34 : state === 'speaking' ? 0.1 : 0.055;
+    orbSpinVel += (spinTgt - orbSpinVel) * 0.03;
+    orbRot += orbSpinVel * dt;
+    var shellTgt = state === 'thinking' ? 0.8 : 1 + level * 0.07;
+    orbShell += (shellTgt - orbShell) * 0.045;
+    // 拖尾：上一帧淡出而非清空
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = 'rgba(0,0,0,0.34)';
+    c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'lighter';
+    if (!orbSprite) orbSprite = orbMakeSprite();
+    var baseR = W * 0.335 * orbShell;
+    // 核心柔光（克制，不霓虹）
+    var coreR = baseR * (0.52 + level * 0.16);
+    var grad = c.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+    grad.addColorStop(0, 'rgba(240,249,255,' + (0.5 + level * 0.3) + ')');
+    grad.addColorStop(0.45, 'rgba(186,222,253,' + (0.2 + level * 0.16) + ')');
+    grad.addColorStop(1, 'rgba(147,197,253,0)');
     c.fillStyle = grad;
-    c.shadowColor = 'rgba(14,165,233,.95)'; c.shadowBlur = 42 + lvl * 46;
-    c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
-    c.shadowBlur = 0;
-    // 内环
-    c.strokeStyle = 'rgba(186,230,253,.75)'; c.lineWidth = 1.6;
-    c.beginPath(); c.arc(0, 0, R * 0.72, t * 0.7, t * 0.7 + Math.PI * 1.5); c.stroke();
-    c.beginPath(); c.arc(0, 0, R * 0.55, -t * 1.1, -t * 1.1 + Math.PI * 1.2); c.stroke();
-    c.restore();
+    c.beginPath(); c.arc(cx, cy, coreR, 0, Math.PI * 2); c.fill();
+    // 一道发丝细环，留白呼吸
+    c.strokeStyle = 'rgba(191,224,255,0.16)';
+    c.lineWidth = 1;
+    c.beginPath(); c.arc(cx, cy, W * 0.455, 0, Math.PI * 2); c.stroke();
+    // 粒子球面：绕 Y 轴缓转 + 固定俯角，深度决定大小与明暗
+    var cosR = Math.cos(orbRot), sinR = Math.sin(orbRot);
+    var tilt = 0.16, cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+    var tint = state === 'listening' ? 0.92 : 1;   // 聆听微青白（贴图偏蓝，压一点）
+    var layerR = [0.86, 1, 1.13];
+    var layerSp = [1.25, 1, 0.8];
+    var stride = orbParticles.length / orbActive;   // 跨步采样，降档也均匀覆盖球面
+    for (var i = 0; i < orbActive; i++) {
+      var pt = orbParticles[Math.floor(i * stride)];
+      var band = orbBands[pt.band];
+      var breathe = 0.012 * Math.sin(t * 0.9 + pt.phase);
+      var rr = baseR * layerR[pt.layer] *
+        (1 + band * 0.24 + breathe + level * 0.05);
+      // 层间差速旋转
+      var a = layerSp[pt.layer] - 1;
+      var ca = Math.cos(orbRot * a), sa = Math.sin(orbRot * a);
+      var x0 = pt.x * ca + pt.z * sa, z0 = -pt.x * sa + pt.z * ca;
+      var x = x0 * cosR + z0 * sinR;
+      var z = -x0 * sinR + z0 * cosR;
+      var y = pt.y * cosT - z * sinT;
+      var depth = (pt.y * sinT + z * cosT + 1) / 2;   // 0 背面 .. 1 正面
+      var px = cx + x * rr, py = cy + y * rr;
+      var size = pt.sz * (1.7 + depth * 2.6) * (1 + band * 0.8);
+      var alpha = (0.34 + depth * 0.42) * (0.4 + band * 0.8 + level * 0.22) * tint;
+      if (alpha > 0.95) alpha = 0.95;
+      c.globalAlpha = alpha;
+      c.drawImage(orbSprite, px - size, py - size, size * 2, size * 2);
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
     var label = state === 'listening' ? '听 你 说' : state === 'thinking' ? '思 考 中'
       : state === 'speaking' ? '小 具 正 在 说' : '小 具';
     if (orbLabel.textContent !== label) orbLabel.textContent = label;
@@ -607,6 +660,9 @@
     panel.classList.add('voice-on');
     orbAudioCtx();
     orbStartMic();
+    orbActive = 0; orbLastT = 0; orbFrameMs = 16;
+    var c = orbCanvas.getContext('2d');
+    c.clearRect(0, 0, orbCanvas.width, orbCanvas.height);
     if (!orbRaf) orbRaf = requestAnimationFrame(orbDraw);
     scrollDown();
   }
@@ -615,6 +671,7 @@
     if (orbRaf) { cancelAnimationFrame(orbRaf); orbRaf = 0; }
     orbStopMic();
     orbLevel = 0;
+    orbBands.fill(0);
   }
 
   function startListening() {

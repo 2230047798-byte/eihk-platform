@@ -227,6 +227,121 @@ const ACTION_STYLE = `
 规则：只有用户明确要求打开/去看/对比/搜索/做测验时才输出指令，单纯提问、闲聊、你主动推荐时不要输出。输出指令时回复正文先确认一句，比如"好，带你去看宇树 G1 的介绍。"页面目录里没有的机器人/课程、或你做不到的事（登录、购买、改设置、操作真机），明说做不到或平台还没收录，不要输出指令、不要假装已经打开。
 【页面目录】${pageDirectory()}`;
 
+/* ---------------- 确定性意图解析（服务端兜底，不依赖模型） ----------------
+ * 2026-12-29 用户实测：模型经常只回文字不输出 ACTION。消息含导航动词 +
+ * 知识库条目标题/板块别名时，服务端直接附 action；模型 ACTION 保留作补充。
+ * 归一化与前端一致：去空格标点 + 语音识别变体（G一/鸡一→g1、玉树→宇树）。 */
+function normIntent(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/玉树|预树|羽树/g, '宇树')
+    .replace(/跨父|夸付/g, '夸父')
+    .replace(/鸡一|机一|积一/g, 'g1')
+    .replace(/([a-z])一/g, '$11').replace(/([a-z])二/g, '$12')
+    .replace(/([a-z])三/g, '$13').replace(/([a-z])四/g, '$14')
+    .replace(/([a-z])五/g, '$15').replace(/([a-z])六/g, '$16')
+    .replace(/[\s·・\-_/（）()【】\[\]，。！？、:：;；'"“”‘’]/g, '');
+}
+const SECTION_ALIASES = [
+  [['首页', '主页', '回到首页'], '#/'],
+  [['拆解课程', '拆解课', '三维课堂', '课程列表'], '#/courses/teardown'],
+  [['减速器对比', '三大减速器', '减速器'], '#/reducers'],
+  [['认识人形机器人', '机器人列表', '机器人档案', '机器人图鉴', '机器人页面', '机器人页', '人形机器人页面', '人形机器人'], '#/robots'],
+  [['了解ai大模型', 'ai大模型', '大模型列表'], '#/ai'],
+  [['术语词典', '术语'], '#/glossary'],
+  [['科技新闻', '新闻', '大事件'], '#/news'],
+  [['数据采集'], '#/dc'],
+  [['数据质检'], '#/qc'],
+  [['编程实验室', '编程', '终端'], '#/lab'],
+  [['我的学习', '学习中心'], '#/learning'],
+];
+// 别名索引：板块 + 知识库条目主标题（去掉「 · 步骤/测验」后缀），同 link 只留一条
+const INTENT_INDEX = (() => {
+  const idx = [];
+  const add = (alias, route, type) => {
+    const a = normIntent(alias);
+    if (a.length >= 2) idx.push({ alias: a, route, type });
+  };
+  for (const [aliases, route] of SECTION_ALIASES) {
+    for (const a of aliases) { add(a, route, 'section'); add(a + '页面', route, 'section'); }
+  }
+  const seen = new Set();
+  for (const e of ENTRIES) {
+    if (!['robot', 'part', 'course', 'ai', 'term'].includes(e.type)) continue;
+    if (seen.has(e.link)) continue;
+    seen.add(e.link);
+    const base = e.title.split(' · ')[0].replace(/（三大减速器对比）$/, '');
+    add(base, e.link, e.type);
+    add(base.replace(/拆解$/, ''), e.link, e.type);
+    // 机器人中文简称 + 公司名组合：「夸父」「宇树G1」（标题常只有 G1）
+    const cjkHead = base.match(/^[一-鿿]{2,}/);
+    if (cjkHead && e.type === 'robot') add(cjkHead[0], e.link, e.type);
+  }
+  // 宇树 G1：知识库标题只有「G1」，口头必带公司名
+  add('宇树G1', '#/robots/unitree-g1', 'robot');
+  add('宇树H1', '#/robots/unitree-h1', 'robot');
+  add('夸父', '#/robots/leju-kuavo-4pro', 'robot');
+  return idx.filter((e) => SECTION_ROUTES.has(e.route) || KB_LINKS.has(e.route.split('?')[0]));
+})();
+
+export function detectIntent(message) {
+  const text = String(message || '').replace(/^小(具|橘|菊|句|据)[，,、\s]*/, '');
+  const qn = normIntent(text);
+  if (!qn) return null;
+  const match = (types) => {
+    const byRoute = new Map();
+    for (const e of INTENT_INDEX) {
+      if (types && !types.includes(e.type)) continue;
+      const pos = qn.indexOf(e.alias);
+      if (pos === -1) continue;
+      const score = e.alias.length * 10 + (e.alias === qn ? 100 : 0);
+      const old = byRoute.get(e.route);
+      if (!old || score > old.score) byRoute.set(e.route, { ...e, pos, score });
+    }
+    return [...byRoute.values()].sort((a, b) => b.score - a.score);
+  };
+  // 对比两款机器人
+  if (/对比|比较/.test(text)) {
+    const bots = match(['robot']).sort((a, b) => a.pos - b.pos).slice(0, 3);
+    if (bots.length >= 2) {
+      const ids = bots.map((b) => b.route.slice('#/robots/'.length));
+      if (ids.every((id) => ROBOT_IDS.has(id))) {
+        return { type: 'compare', route: `#/robots/compare?ids=${ids.join(',')}`, ids };
+      }
+    }
+  }
+  // 打开测验
+  if (/(测验|练习题|做题)/.test(text) && /(打开|去|带我|做|开始|进入)/.test(text)) {
+    if (/数据采集/.test(text)) return { type: 'quiz', route: '#/dc/quiz' };
+    const course = match(['course'])[0];
+    if (course && course.route.startsWith('#/course/')) {
+      return { type: 'quiz', route: course.route + '?tab=quiz', course: course.route.slice('#/course/'.length) };
+    }
+  }
+  // 站内搜索
+  const sm = text.match(/(?:帮我|帮忙|请)?(?:站内)?(?:搜索|搜一下|搜一搜)\s*(.+)/);
+  if (sm) {
+    const kw = sm[1].replace(/(的内容|一下|。|！|？|\?)+$/, '').trim();
+    if (kw.length >= 2 && kw.length <= 30) {
+      return { type: 'search', route: `#/search?q=${encodeURIComponent(kw)}`, keyword: kw };
+    }
+  }
+  // 打开某页：强动词无条件，弱动词遇纯提问不跳，无动词整句=目标名+介绍/页面也跳
+  const strongNav = /(打开|点开|进入|进到|跳转|跳到|带我|去看|去到|导航)/.test(text);
+  const weakNav = /(我想看|想看|看一下|看看|查看|去|看)/.test(text);
+  const isQuestion = /(是什么|多少钱|价格|参数|为什么|怎么|区别|哪个|哪些|多少|吗[。？?]?$|[？?])/.test(text);
+  if (strongNav || (weakNav && !isQuestion)) {
+    const best = match()[0];
+    if (best) return { type: 'navigate', route: best.route };
+  }
+  if (!isQuestion) {
+    const core = qn.replace(/(的)?(介绍|页面|详情页|详情|主页)$/, '');
+    const exact = INTENT_INDEX.find((e) => e.alias === qn) || INTENT_INDEX.find((e) => e.alias === core);
+    if (exact && core.length >= 2) return { type: 'navigate', route: exact.route };
+  }
+  return null;
+}
+
 /* 语音模式（voice:true）：回复要被读出来听，必须像真人聊天，
    不能是书面语念稿。用户实测反馈旧版"磕磕巴巴、断句子太明显"。 */
 const VOICE_STYLE = `
@@ -419,6 +534,7 @@ export async function onRequestPost({ request, env }) {
   const voice = body?.voice === true;
   const system = SYSTEM_PROMPT + ACTION_STYLE + (voice ? VOICE_STYLE : '');
   const opts = voice ? { temperature: 0.7, maxTokens: 500 } : { temperature: 0.7 };
+  const detAction = detectIntent(message); // 服务端确定性导航意图，不依赖模型输出
   const hits = retrieve(message);
   const userContent = buildUserContent(message, hits);
   const sources = hits.map((e) => ({ title: e.title, link: e.link, type: e.type }));
@@ -428,7 +544,8 @@ export async function onRequestPost({ request, env }) {
     try {
       const raw = await callGemini(env, system, history, userContent, opts);
       const { reply, action } = parseAction(raw);
-      return jsonResponse(200, { reply, provider: 'gemini', sources, ...(action ? { action } : {}) });
+      const finalAction = detAction || action; // 确定性意图优先，模型 ACTION 补充
+      return jsonResponse(200, { reply, provider: 'gemini', sources, ...(finalAction ? { action: finalAction } : {}) });
     } catch (e) {
       lastErr = e;
       // 密钥/请求类错误（400/401/403）也切豆包兜底，不让访客看到内部错误
@@ -438,7 +555,8 @@ export async function onRequestPost({ request, env }) {
     try {
       const raw = await callDoubao(env, system, history, userContent, opts);
       const { reply, action } = parseAction(raw);
-      return jsonResponse(200, { reply, provider: 'doubao', sources, ...(action ? { action } : {}) });
+      const finalAction = detAction || action;
+      return jsonResponse(200, { reply, provider: 'doubao', sources, ...(finalAction ? { action: finalAction } : {}) });
     } catch (e) {
       lastErr = e;
     }

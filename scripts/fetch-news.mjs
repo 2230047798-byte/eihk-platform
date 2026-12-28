@@ -2,7 +2,9 @@
 // 位置：仓库 scripts/fetch-news.mjs（配合 .github/workflows/news-hourly.yml 每小时跑）
 // 环境变量：SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY（GitHub Secrets 里放，不要写进代码）
 //           TRANSLATE：google（默认，用 Google 免费端点把英文全文译成中文）或 off（不翻译，只存原文）
-// 行为：从下面 FEEDS 逐个抓 RSS → 按关键词过滤到具身智能/人形机器人/AI 相关 →
+// 行为：从下面 FEEDS 逐个抓 RSS → 按相关性门槛过滤（标题信号优先，消费品/无关标题排除，
+//       见 assessNews；机器人专业源与 Hugging Face Blog 不过门槛）→ 分类同样标题优先 →
+//       每轮顺带清理库里已有新闻（删无关条目、修正分类，待删超一半时保险丝跳过删除）→
 //       只处理库里还没有的新文章（先查已有 id，避免每小时重复抓文章页、重复调翻译；
 //       已入库但缺译文的旧文章每轮顺带补译）→
 //       取图（media:content 取最大 → 文章页 og:image 原图 → media:thumbnail（BBC 的
@@ -32,9 +34,61 @@ const TRANSLATE_MODE = (process.env.TRANSLATE || 'google').toLowerCase() === 'of
 // 平时不要开，否则每小时重复抓文章页、重复调翻译）。
 const BACKFILL = process.env.BACKFILL === '1';
 
-// 关键词：标题或摘要命中任一才收录（综合源需要过滤；机器人专业源不过滤）
-const ROBOT_KW = ['机器人', '人形', '具身', '灵巧手', '机械臂', '仿人', '四足', '双足', 'robot', 'humanoid', 'embodied', 'dexterous', 'manipulator', 'quadruped', 'biped'];
-const AI_KW = ['大模型', '人工智能', 'AI ', 'AI，', 'AI。', 'LLM', 'VLA', 'multimodal', '多模态', 'agent', '智能体', 'GPT', 'Claude', 'Gemini', 'DeepSeek', 'Qwen', '通义', '豆包', 'Kimi', '智谱', '阶跃', 'openai', 'anthropic', 'google deepmind'];
+// ---------- 相关性门槛 + 分类 ----------
+// 2026-12-28 用户指出九号电摩被标成「AI 大模型」：旧规则是标题或摘要任一关键词命中即收录、
+// 任一命中即定类，且「智能体验」会误命中「智能体」。新规则（与 js/cloud.js 的前端过滤保持一致，
+// 改一处要同步另一处）：
+//   标题信号优先——标题命中强词才直接收录；标题只有弱信号（裸 AI）需摘要有强词配合；
+//   标题无信号需摘要 ≥2 个不同强词。消费品/无关标题（电摩、游戏本、手机官宣等）直接排除，
+//   除非标题含核心主题词（机器人/具身/大模型/智能体/多模态/人工智能/模型）。
+//   分类同样标题优先：标题有机器人强词 → 具身智能；标题有 AI 强词 → AI 大模型
+//   （摘要机器人强词明显占优时归具身，如智能体控制机器人）；无标题信号看摘要。
+// 机器人专业源（The Robot Report）与 Hugging Face Blog 不过门槛（整源相关），但分类照此规则。
+const ROBOT_STRONG = ['机器人', '人形', '具身', '灵巧手', '机械臂', '四足', '双足', '仿人',
+  '运动控制', '遥操作', '宇树', '智元', '优必选', '波士顿动力', '擎天柱',
+  'humanoid', 'embodied', 'quadruped', 'biped', 'dexterous', 'manipulator', 'robot',
+  'isaac', 'mujoco', 'sim-to-real', 'sim2real', 'teleoperation', 'boston dynamics',
+  'optimus', 'agility robotics', 'apptronik'];
+const AI_STRONG = ['大模型', '大语言模型', '语言模型', '多模态', '智能体', '人工智能', '生成式',
+  '神经网络', '深度学习', '机器学习', '推理模型', '开源模型', '通义', '豆包', '月之暗面',
+  '智谱', '阶跃', '混元', '文心', '讯飞星火', '腾讯元宝', '百川', '零一万物', '可灵', '即梦',
+  'ai模型', 'ai 模型', 'ai芯片', 'ai 芯片', 'ai搜索', 'ai 搜索', 'ai数据中心', 'ai 数据中心',
+  'ai安全', '算力', '火山引擎', '奥特曼', '英伟达', '预训练', '微调', '文生图', '文生视频', '编程助手',
+  'llm', 'vla', 'multimodal', 'agent', 'gpt', 'claude', 'gemini', 'deepseek', 'qwen', 'kimi',
+  'glm', 'openai', 'anthropic', 'deepmind', 'grok', 'llama', 'mistral', 'chatgpt', 'aigc',
+  'altman', 'amodei', 'hassabis', 'lecun', 'karpathy', 'nvidia', 'ai model', 'ai chip',
+  'ai safety', 'ai lab', 'model', 'inference', 'fine-tuning', 'moe', 'parameters', 'benchmark',
+  'transformer', 'diffusion', 'embedding', 'speech model', 'vision-language', 'open-weight',
+  'open weight', 'tokenizer', 'language model', 'foundation model', 'chatbot', 'copilot',
+  'sora', 'cursor', 'windsurf', 'devin', 'manus', 'runway', 'midjourney'];
+const EXCLUDE_TITLE = ['电摩', '电动摩托', '电动车', '汽车', '新车', '轿车', 'suv', '手机发布',
+  '手机官宣', '系列手机', '游戏本', '笔记本', '平板电脑', '内存条', 'lpdimm', 'dram', '迷你主机',
+  '游戏', '电竞', '蛋白粉', '劲酒', '白酒', '电视', '耳机', '智能手表', '手环', '冰箱', '空调',
+  '洗衣机', 'ipod'];
+const CORE_TITLE = ['机器人', '具身', '大模型', '智能体', '多模态', '人工智能', '模型'];
+const EXEMPT_SOURCES = ['The Robot Report', 'Hugging Face Blog'];
+const normText = (s) => String(s || '').toLowerCase()
+  .replace(/智能体验|智能体育/g, '智能').replace(/聊天机器人/g, '聊天模型');
+const kwHits = (text, kws) => kws.filter((k) => text.includes(k));
+function assessNews(title, summary) {
+  const t = normText(title), s = normText(summary);
+  const tRobot = kwHits(t, ROBOT_STRONG), tAI = kwHits(t, AI_STRONG);
+  const tWeak = /(^|[^a-z])ai([^a-z]|$)/.test(t);
+  const sRobot = kwHits(s, ROBOT_STRONG), sAI = kwHits(s, AI_STRONG);
+  const excluded = EXCLUDE_TITLE.some((k) => t.includes(k));
+  const core = CORE_TITLE.some((k) => t.includes(k));
+  let keep = false;
+  if (excluded && !core) keep = false;
+  else if (tRobot.length || tAI.length) keep = true;
+  else if (tWeak && (sRobot.length || sAI.length)) keep = true;
+  else if (sRobot.length + sAI.length >= 2) keep = true;
+  let category = '科技新闻';
+  if (tRobot.length) category = '具身智能';
+  else if (tAI.length) category = (sRobot.length >= 2 && sRobot.length > sAI.length) ? '具身智能' : 'AI 大模型';
+  else if (sRobot.length && sRobot.length >= sAI.length) category = '具身智能';
+  else if (sAI.length) category = 'AI 大模型';
+  return { keep, category };
+}
 const FEEDS = [
   { name: 'IT之家', url: 'https://www.ithome.com/rss/', filter: true, fullTextInRss: true },
   { name: 'The Robot Report', url: 'https://www.therobotreport.com/feed/', filter: false },
@@ -224,18 +278,18 @@ async function tryTranslate(content) {
   }
 }
 
-const hit = (text, kws) => { const t = ' ' + text.toLowerCase() + ' '; return kws.some(k => t.includes(k.toLowerCase())); };
-const categoryOf = (text) => (hit(text, ROBOT_KW) ? '具身智能' : hit(text, AI_KW) ? 'AI 大模型' : '科技新闻');
-
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 // 只处理新文章：先查库里已有的 id，已入库的跳过（避免每小时重复抓文章页、重复调翻译）。
 // 同时记下“已有英文全文但还没译文”的旧文章，本轮顺带补译（翻译失败/预算用完的下轮继续补）。
+// 已有行全量留一份给下面的清理环节（删无关、修分类）。
 let existingIds = new Set();
+let existingRows = [];
 const needsTranslation = new Map(); // id -> 英文全文
 try {
-  const { data } = await supabase.from('news').select('id,content,content_zh,content_lang').limit(500);
+  const { data } = await supabase.from('news').select('id,title,summary,category,source_name,content,content_zh,content_lang').limit(1000);
   if (data) {
+    existingRows = data;
     for (const r of data) {
       existingIds.add(String(r.id));
       if (r.content_lang === 'en' && r.content && !r.content_zh) needsTranslation.set(String(r.id), r.content);
@@ -244,6 +298,42 @@ try {
   console.log(`库里已有 ${existingIds.size} 条，其中 ${needsTranslation.size} 条待补译，${BACKFILL ? '回填模式：已入库文章也重新抓取' : '将跳过已入库文章'}`);
 } catch (e) {
   console.log('查询已有 id 失败，本次不过滤（可能重复抓页/重复翻译）: ' + e.message);
+}
+
+// 清理已有新闻：按新门槛删除无关条目、修正分类（每小时跑，旧噪声一轮清掉）。
+// 保险丝：待删超过已有行数一半说明规则可能误伤，跳过删除只修分类并大声日志。
+// 清理失败只日志、不阻塞抓取写入。返回已删 id 集合（补译名单要同步剔除）。
+async function cleanupExisting() {
+  const deleted = new Set();
+  if (!existingRows.length) return deleted;
+  try {
+    const toDelete = [], toRecat = [];
+    for (const r of existingRows) {
+      const a = assessNews(r.title, r.summary || '');
+      if (!a.keep && !EXEMPT_SOURCES.includes(r.source_name)) toDelete.push(String(r.id));
+      else if (a.category !== r.category) toRecat.push({ id: String(r.id), category: a.category });
+    }
+    if (toDelete.length > existingRows.length / 2) {
+      console.log(`清理保险丝触发：待删 ${toDelete.length}/${existingRows.length} 条超过一半，疑似规则误伤，本轮跳过删除（分类修正照常）。`);
+    } else if (toDelete.length) {
+      for (let i = 0; i < toDelete.length; i += 100) {
+        const chunk = toDelete.slice(i, i + 100);
+        const { error } = await supabase.from('news').delete().in('id', chunk);
+        if (error) throw new Error('删除无关新闻失败：' + error.message);
+        chunk.forEach((id) => deleted.add(id));
+      }
+    }
+    if (toRecat.length) {
+      for (let i = 0; i < toRecat.length; i += 100) {
+        const { error } = await supabase.from('news').upsert(toRecat.slice(i, i + 100), { onConflict: 'id' });
+        if (error) throw new Error('修正新闻分类失败：' + error.message);
+      }
+    }
+    if (deleted.size || toRecat.length) console.log(`清理已有新闻：删除无关 ${deleted.size} 条，修正分类 ${toRecat.length} 条。`);
+  } catch (e) {
+    console.log('清理已有新闻失败（不阻塞本轮抓取）: ' + e.message);
+  }
+  return deleted;
 }
 
 const rows = [];
@@ -258,8 +348,8 @@ for (const feed of FEEDS) {
       const url = (item.link || '').trim();
       if (!title || !url || seen.has(url)) continue;
       const summary = stripHtml(item.contentSnippet || item.content || '').slice(0, 300);
-      const text = title + ' ' + summary;
-      if (feed.filter && !hit(text, [...ROBOT_KW, ...AI_KW])) continue;
+      const assessed = assessNews(title, summary);
+      if (feed.filter && !assessed.keep) continue;
       seen.add(url);
       const id = createHash('sha256').update(url).digest('hex').slice(0, 16);
       if (existingIds.has(id) && !BACKFILL) { skippedExisting++; continue; }
@@ -300,7 +390,7 @@ for (const feed of FEEDS) {
         url: url.slice(0, 500),
         image_url: imageUrl,
         source_name: feed.name,
-        category: categoryOf(text),
+        category: assessed.category,
         published_at: published ? new Date(published).toISOString() : new Date().toISOString(),
         content,
         content_zh: contentZh,
@@ -313,6 +403,10 @@ for (const feed of FEEDS) {
     console.log(`[${feed.name}] 抓取失败，跳过：${e.message}`);
   }
 }
+
+// 清理已有新闻（删无关、修分类）；已删条目从补译名单剔除，避免补译 upsert 复活残行
+const deletedIds = await cleanupExisting();
+for (const id of deletedIds) needsTranslation.delete(id);
 
 if (!rows.length && !needsTranslation.size) {
   console.log(`本次无新文章（已入库跳过 ${skippedExisting} 条），无需写入，退出码 0。`);

@@ -113,8 +113,36 @@
         EXAMPLES.map(function (e, i) { return '<button type="button" class="lab-tab' + (i === 0 ? ' on' : '') + '" data-ex="' + e.id + '">' + esc(e.name) + '</button>'; }).join('') +
       '</div>' +
       '<div class="lab-editor-wrap"><textarea id="lab-editor" aria-label="Python 代码编辑器"></textarea></div>' +
-      '<div class="lab-term-head"><span>终端</span><span class="lab-session-tabs" id="lab-session-tabs"></span></div>' +
-      '<div class="lab-term-host" id="lab-term-host"></div>' +
+      '<div class="lab-term-wrap" id="lab-term-wrap">' +
+      '<div class="lab-term-head"><span class="lab-term-title">终端</span><span class="lab-session-tabs" id="lab-session-tabs"></span>' +
+        '<span class="lab-term-tools">' +
+          '<button type="button" class="lab-tbtn" id="t-new" title="新建一个本地练习会话">＋ 新建</button>' +
+          '<button type="button" class="lab-tbtn" id="t-split" title="两个会话并排看">分屏</button>' +
+          '<button type="button" class="lab-tbtn" id="t-cmdlib" title="常用命令，点一下就执行">📚 命令库</button>' +
+          '<button type="button" class="lab-tbtn" id="t-find" title="在终端输出里查找 (Ctrl+F)">🔍 查找</button>' +
+          '<button type="button" class="lab-tbtn" id="t-copy" title="复制选中的文字">复制</button>' +
+          '<button type="button" class="lab-tbtn" id="t-clear" title="清屏 (Ctrl+L)">清屏</button>' +
+          '<button type="button" class="lab-tbtn" id="t-font-dec" title="字号减小">A−</button>' +
+          '<button type="button" class="lab-tbtn" id="t-font-inc" title="字号加大">A＋</button>' +
+          '<button type="button" class="lab-tbtn" id="t-theme" title="切换终端配色">🎨 主题</button>' +
+          '<button type="button" class="lab-tbtn" id="t-full" title="终端全屏">⛶ 全屏</button>' +
+        '</span></div>' +
+      '<div class="lab-findbar" id="lab-findbar" hidden>' +
+        '<input id="find-input" type="text" placeholder="查找终端里的文字…" autocomplete="off" aria-label="查找终端内容">' +
+        '<span class="lab-find-count" id="find-count"></span>' +
+        '<button type="button" class="lab-tbtn" id="find-prev" title="上一个">↑</button>' +
+        '<button type="button" class="lab-tbtn" id="find-next" title="下一个">↓</button>' +
+        '<button type="button" class="lab-tbtn" id="find-close" title="关闭查找">×</button>' +
+      '</div>' +
+      '<div class="lab-term-main">' +
+        '<div class="lab-term-host" id="lab-term-host"></div>' +
+        '<aside class="lab-cmdlib" id="lab-cmdlib" hidden aria-label="常用命令库"></aside>' +
+      '</div>' +
+      '<div class="lab-complete" id="lab-complete" hidden></div>' +
+      '<div class="lab-ctxmenu" id="lab-ctxmenu" hidden></div>' +
+      '<div class="lab-vkeys" id="lab-vkeys" aria-label="虚拟键盘工具条"></div>' +
+      '<div class="lab-term-status" id="lab-term-status" role="status"></div>' +
+      '</div>' +
     '</div>' +
 
     '<section class="lab-ssh" id="lab-ssh">' +
@@ -148,9 +176,64 @@
     '</section>' +
     '</div>';
 
-    /* ---------- 终端会话（xterm.js 多标签） ---------- */
+    /* ---------- 终端会话（xterm.js 多标签 + 工具栏/命令库/历史/查找） ---------- */
     var termHost = root.querySelector('#lab-term-host');
     var tabsHost = root.querySelector('#lab-session-tabs');
+    var termWrap = root.querySelector('#lab-term-wrap');
+    var statusBar = root.querySelector('#lab-term-status');
+    var PROMPT = 'lab@robot:~$ ';
+    var THEMES = [
+      { id: 'black', name: '经典黑', bg: '#010409', theme: { background: '#010409', foreground: '#d6deeb', cursor: '#7ee787', cursorAccent: '#010409', selectionBackground: 'rgba(56,139,253,.45)', green: '#7ee787', blue: '#79c0ff', yellow: '#e3b341', red: '#ff7b72' } },
+      { id: 'blue', name: '深蓝', bg: '#0a1628', theme: { background: '#0a1628', foreground: '#cfe3ff', cursor: '#ffb454', cursorAccent: '#0a1628', selectionBackground: 'rgba(255,180,84,.35)', green: '#7ee787', blue: '#79c0ff', yellow: '#e3b341', red: '#ff7b72' } },
+      { id: 'green', name: '护眼绿', bg: '#0c1a12', theme: { background: '#0c1a12', foreground: '#c8e6c9', cursor: '#a5d6a7', cursorAccent: '#0c1a12', selectionBackground: 'rgba(129,199,132,.4)', green: '#a5d6a7', blue: '#81d4fa', yellow: '#dce775', red: '#ef9a9a' } }
+    ];
+    var themeIdx = Math.max(0, THEMES.findIndex(function (t) { return t.id === localStorage.getItem('eihk-lab-term-theme'); }));
+    var termFont = Math.min(20, Math.max(10, Number(localStorage.getItem('eihk-lab-term-font')) || 13));
+    var splitSession = null;
+    var cmdHistory = [];
+    try { cmdHistory = JSON.parse(localStorage.getItem('eihk-lab-history') || '[]'); } catch (e) { cmdHistory = []; }
+    function pushHistory(cmd) {
+      if (!cmd || cmdHistory[cmdHistory.length - 1] === cmd) return;
+      cmdHistory.push(cmd);
+      if (cmdHistory.length > 200) cmdHistory = cmdHistory.slice(-200);
+      try { localStorage.setItem('eihk-lab-history', JSON.stringify(cmdHistory)); } catch (e) {}
+    }
+
+    /* 常用命令库：点一下执行（SSH 会话发真机，本地练习给人话说明），✎ 只填入不执行 */
+    var CMDLIB = [
+      { cat: '系统', items: [
+        { cmd: 'uname -a', desc: '看系统版本信息' },
+        { cmd: 'uptime', desc: '机器开机运行了多久、忙不忙' },
+        { cmd: 'df -h', desc: '磁盘还剩多少空间' },
+        { cmd: 'free -h', desc: '内存用了多少' },
+        { cmd: 'top', desc: '谁在吃资源（按 q 退出）' },
+        { cmd: 'date', desc: '看机器上的时间对不对' }
+      ] },
+      { cat: '文件', items: [
+        { cmd: 'ls -la', desc: '列出当前文件夹所有文件' },
+        { cmd: 'pwd', desc: '我现在在哪个文件夹' },
+        { cmd: 'cd ..', desc: '回到上一层文件夹' },
+        { cmd: 'cd ~', desc: '回到自己的家目录' },
+        { cmd: 'cat ', desc: '看文件内容（后面填文件名）', fill: true },
+        { cmd: 'tail -f ', desc: '实时盯着日志文件（后面填文件名）', fill: true }
+      ] },
+      { cat: '网络', items: [
+        { cmd: 'hostname -I', desc: '看这台机器的 IP 地址' },
+        { cmd: 'ip a', desc: '看所有网卡和 IP' },
+        { cmd: 'ping -c 4 8.8.8.8', desc: '测网络通不通' },
+        { cmd: 'ss -tlnp', desc: '看哪些端口在监听' }
+      ] },
+      { cat: '机器人', items: [
+        { cmd: 'ros2 topic list', desc: 'ROS2 现在有哪些话题在发数据' },
+        { cmd: 'ros2 node list', desc: 'ROS2 哪些程序在运行' },
+        { cmd: 'nvidia-smi', desc: '显卡状态（跑模型前先看）' },
+        { cmd: 'ls /dev/tty*', desc: '看串口设备（电机/传感器常走串口）' },
+        { cmd: 'dmesg | tail -20', desc: '最近的硬件日志（插拔设备后看）' },
+        { cmd: 'systemctl --failed', desc: '哪些系统服务挂了' }
+      ] }
+    ];
+    var LOCAL_KNOWN = ['help', 'ls', 'cat', 'run', 'clear', 'echo', 'uname', 'ssh', 'pwd', 'whoami', 'date', 'history', 'hostname', 'cd'];
+
     var xtermReady = null;
     function ensureXterm() {
       if (xtermReady) return xtermReady;
@@ -159,26 +242,104 @@
         .then(function () { return loadScript('vendor/xterm-addon-fit.min.js'); });
       return xtermReady;
     }
+    var statusFlash = '';
+    function stateDot(s) {
+      var c = s.state === 'connected' ? '#3fb950' : s.state === 'connecting' ? '#e3b341' : s.state === 'closed' ? '#f85149' : '#8b949e';
+      var t = s.state === 'connected' ? '已连接' : s.state === 'connecting' ? '连接中' : s.state === 'closed' ? '已断开' : '本地练习';
+      return '<span class="lab-dot-state" style="background:' + c + '" title="' + t + '"></span>';
+    }
+    function updateStatus() {
+      var s = activeSession;
+      if (!s) { statusBar.textContent = ''; return; }
+      var st = s.state === 'connected' ? '🟢 已连接' : s.state === 'connecting' ? '🟡 连接中' :
+               s.state === 'closed' ? '🔴 已断开（点标签上的 ⟳ 重连）' : '⚪ 本地练习（模拟终端）';
+      var size = s.term ? s.term.cols + '×' + s.term.rows : '';
+      statusBar.innerHTML = '<span>' + esc(s.title) + '</span><span>' + st + '</span><span>UTF-8</span>' +
+        (size ? '<span>' + size + '</span>' : '') + '<span>' + THEMES[themeIdx].name + ' · ' + termFont + 'px</span>' +
+        (statusFlash ? '<span class="lab-status-flash">' + esc(statusFlash) + '</span>' : '');
+    }
+    function flash(msg) {
+      statusFlash = msg; updateStatus();
+      setTimeout(function () { if (statusFlash === msg) { statusFlash = ''; updateStatus(); } }, 2600);
+    }
     function renderTabs() {
       tabsHost.innerHTML = sessions.map(function (s) {
-        return '<button type="button" class="lab-stab' + (s === activeSession ? ' on' : '') + '" data-sid="' + s.id + '">' +
-          esc(s.title) + (s.kind === 'ssh' ? ' <span class="lab-stab-x" data-close="' + s.id + '">×</span>' : '') + '</button>';
+        return '<span class="lab-stab' + (s === activeSession ? ' on' : '') + '" data-sid="' + s.id + '" title="单击切换 · 双击关闭 · ✎ 重命名">' +
+          stateDot(s) + '<span class="lab-stab-name">' + esc(s.title) + '</span>' +
+          '<span class="lab-stab-x" data-rename="' + s.id + '" title="重命名">✎</span>' +
+          (s.kind === 'ssh' && s.state === 'closed' ? '<span class="lab-stab-x" data-reconnect="' + s.id + '" title="一键重连">⟳</span>' : '') +
+          (s.closable ? '<span class="lab-stab-x" data-close="' + s.id + '" title="关闭会话">×</span>' : '') + '</span>';
       }).join('');
       tabsHost.querySelectorAll('.lab-stab').forEach(function (b) {
+        var s = sessions.find(function (x) { return x.id === Number(b.dataset.sid); });
         b.addEventListener('click', function (ev) {
-          var closeId = ev.target.getAttribute && ev.target.getAttribute('data-close');
-          if (closeId) { closeSession(Number(closeId)); return; }
-          activateSession(sessions.find(function (s) { return s.id === Number(b.dataset.sid); }));
+          var a = ev.target.getAttribute && (ev.target.getAttribute('data-close') || ev.target.getAttribute('data-rename') || ev.target.getAttribute('data-reconnect'));
+          if (ev.target.getAttribute && ev.target.getAttribute('data-close')) { closeSession(Number(a)); return; }
+          if (ev.target.getAttribute && ev.target.getAttribute('data-rename')) { renameSession(s, b); return; }
+          if (ev.target.getAttribute && ev.target.getAttribute('data-reconnect')) { reconnectSession(s); return; }
+          activateSession(s);
+        });
+        b.addEventListener('dblclick', function () { if (s && s.closable) closeSession(s.id); });
+        b.addEventListener('contextmenu', function (ev) {
+          ev.preventDefault();
+          showCtxMenu(ev, [
+            { label: '重命名', fn: function () { renameSession(s, b); } },
+            { label: '分屏显示', fn: function () { setSplit(s); } },
+            s.kind === 'ssh' && s.state === 'closed' ? { label: '⟳ 一键重连', fn: function () { reconnectSession(s); } } : null,
+            s.closable ? { label: '关闭会话', fn: function () { closeSession(s.id); } } : null
+          ].filter(Boolean));
         });
       });
+      updateStatus();
+    }
+    function renameSession(s, tabEl) {
+      if (!s) return;
+      var nameEl = tabEl.querySelector('.lab-stab-name');
+      var input = document.createElement('input');
+      input.className = 'lab-stab-input'; input.value = s.title;
+      nameEl.replaceWith(input);
+      input.focus(); input.select();
+      var done = false;
+      function commit() {
+        if (done) return; done = true;
+        var v = input.value.trim();
+        if (v) s.title = v;
+        renderTabs();
+      }
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { done = true; renderTabs(); }
+        e.stopPropagation();
+      });
+      input.addEventListener('click', function (e) { e.stopPropagation(); });
+      input.addEventListener('dblclick', function (e) { e.stopPropagation(); });
+    }
+    function layoutSessions() {
+      sessions.forEach(function (x) {
+        var show = x === activeSession || x === splitSession;
+        x.el.style.display = show ? 'block' : 'none';
+        x.el.style.flex = show && splitSession ? '1 1 0' : '1 1 auto';
+        x.el.classList.toggle('lab-term-split-on', !!splitSession && show);
+      });
+      termHost.classList.toggle('lab-term-split', !!splitSession);
+      sessions.forEach(function (x) { if (x.fit && x.el.style.display !== 'none') { try { x.fit.fit(); } catch (e) {} } });
     }
     function activateSession(s) {
       if (!s) return;
       activeSession = s;
-      sessions.forEach(function (x) { x.el.style.display = x === s ? 'block' : 'none'; });
+      if (splitSession === s) splitSession = null;
+      layoutSessions();
       renderTabs();
-      if (s.fit) { try { s.fit.fit(); } catch (e) {} }
       if (s.term) s.term.focus();
+    }
+    function setSplit(s) {
+      if (!s || s === activeSession) {
+        splitSession = splitSession ? null : sessions.find(function (x) { return x !== activeSession; }) || null;
+        if (!splitSession) flash('只有一个会话，先新建或连接一个再分屏');
+      } else splitSession = (splitSession === s) ? null : s;
+      layoutSessions(); renderTabs();
+      if (activeSession && activeSession.term) activeSession.term.focus();
     }
     function closeSession(id) {
       var i = sessions.findIndex(function (s) { return s.id === id; });
@@ -188,24 +349,70 @@
       if (s.term) s.term.dispose();
       s.el.remove();
       sessions.splice(i, 1);
-      activateSession(sessions[Math.max(0, i - 1)]);
+      if (splitSession === s) splitSession = null;
+      if (activeSession === s) activeSession = sessions[Math.max(0, i - 1)] || null;
+      layoutSessions(); renderTabs();
+      if (activeSession && activeSession.term) activeSession.term.focus();
     }
-    function newSession(title, kind) {
+    function applyThemeFont() {
+      var t = THEMES[themeIdx];
+      termHost.style.background = t.bg;
+      sessions.forEach(function (s) {
+        if (!s.term) return;
+        s.term.options.theme = t.theme;
+        s.term.options.fontSize = termFont;
+        if (s.fit) { try { s.fit.fit(); } catch (e) {} }
+      });
+      try {
+        localStorage.setItem('eihk-lab-term-theme', t.id);
+        localStorage.setItem('eihk-lab-term-font', String(termFont));
+      } catch (e) {}
+      updateStatus();
+    }
+    function copyText(text, okMsg) {
+      if (!text) { flash('先用鼠标选中要复制的文字'); return; }
+      function fallback() {
+        var ta2 = document.createElement('textarea');
+        ta2.value = text; ta2.style.position = 'fixed'; ta2.style.opacity = '0';
+        document.body.appendChild(ta2); ta2.select();
+        try { document.execCommand('copy'); flash(okMsg || '已复制'); } catch (e) { flash('复制失败，请手动选中复制'); }
+        ta2.remove();
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { flash(okMsg || '已复制'); }, fallback);
+      } else fallback();
+    }
+    function newSession(title, kind, closable) {
       var el = document.createElement('div');
       el.className = 'lab-term-el';
       termHost.appendChild(el);
-      var s = { id: ++sessionSeq, title: title, kind: kind, el: el, term: null, fit: null, ssh: null, line: '' };
+      var s = { id: ++sessionSeq, title: title, kind: kind, el: el, term: null, fit: null, ssh: null,
+                line: '', pos: 0, histIdx: -1, draft: '', state: kind === 'ssh' ? 'connecting' : 'local',
+                closable: !!closable, conn: null, search: null };
       sessions.push(s);
       return ensureXterm().then(function () {
         s.term = new window.Terminal({
-          cursorBlink: true, fontSize: 13, scrollback: 2000,
-          fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
-          theme: { background: '#010409', foreground: '#d6deeb', cursor: '#7ee787' }
+          cursorBlink: true, cursorStyle: 'bar', cursorWidth: 2, fontSize: termFont, scrollback: 5000,
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace',
+          theme: THEMES[themeIdx].theme, allowTransparency: false
         });
         if (window.FitAddon) { s.fit = new window.FitAddon.FitAddon(); s.term.loadAddon(s.fit); }
         s.term.open(el);
         if (s.fit) { try { s.fit.fit(); } catch (e) {} }
-        s.term.onResize(function (size) { if (s.ssh) s.ssh.resize(size.cols, size.rows); });
+        s.term.onResize(function (size) { if (s.ssh) s.ssh.resize(size.cols, size.rows); if (s === activeSession) updateStatus(); });
+        var selTimer = null;
+        s.term.onSelectionChange(function () {
+          clearTimeout(selTimer);
+          selTimer = setTimeout(function () {
+            var sel = s.term.getSelection();
+            if (sel && sel.trim()) copyText(sel, '已复制选中文字');
+          }, 450);
+        });
+        s.term.attachCustomKeyEventHandler(function (e) {
+          if (e.type !== 'keydown') return true;
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); openFind(); return false; }
+          return true;
+        });
         return s;
       });
     }
@@ -214,35 +421,144 @@
       if (s && s.term) s.term.write(String(text).replace(/\n/g, '\r\n') + '\r\n');
     }
 
-    var localSessionP = newSession('本地练习', 'local').then(function (s) {
+    var localSessionP = newSession('本地练习', 'local', false).then(function (s) {
       activateSession(s);
       s.term.writeln('编程实验室终端。点上方按钮操作，或直接敲命令（help 查看）。');
-      s.term.write('lab@robot:~$ ');
+      s.term.writeln('小技巧：↑↓ 翻历史 · Tab 补全 · Ctrl+R 搜历史 · Ctrl+F 查找 · 右键有菜单 · 📚命令库点一下就执行');
+      s.term.write(PROMPT);
       s.term.onData(function (data) { localInput(s, data); });
       return s;
     }).catch(function () {
       termHost.innerHTML = '<p class="lab-term-fallback">终端组件加载失败，请刷新重试。</p>';
     });
 
+    /* ----- 本地练习 shell：行编辑 / 历史 / Ctrl+R / 补全 ----- */
+    function redrawLine(s) {
+      var prompt = s.search ? "(reverse-i-search)`" + s.search.q + "': " : PROMPT;
+      var shown = s.search ? (s.search.match || '') : s.line;
+      s.term.write('\r\x1b[K' + prompt + shown);
+      var back = s.search ? 0 : (s.line.length - s.pos);
+      if (back > 0) s.term.write('\x1b[' + back + 'D');
+    }
+    function setLine(s, text) { s.line = text; s.pos = text.length; redrawLine(s); updateComplete(s); }
+    function insertText(s, text) {
+      text = text.replace(/[\r\n]+/g, ' ');
+      s.line = s.line.slice(0, s.pos) + text + s.line.slice(s.pos);
+      s.pos += text.length;
+      redrawLine(s); updateComplete(s);
+    }
     function localInput(s, data) {
-      for (var i = 0; i < data.length; i++) {
+      var i = 0;
+      while (i < data.length) {
         var ch = data[i];
+        if (ch === '\x1b' && data[i + 1] === '[') {
+          var code = data[i + 2];
+          if (code === 'A') { histNav(s, -1); i += 3; continue; }
+          if (code === 'B') { histNav(s, 1); i += 3; continue; }
+          if (code === 'C') { if (!s.search && s.pos < s.line.length) { s.pos++; redrawLine(s); } i += 3; continue; }
+          if (code === 'D') { if (!s.search && s.pos > 0) { s.pos--; redrawLine(s); } i += 3; continue; }
+          if (code === 'H') { s.pos = 0; redrawLine(s); i += 3; continue; }
+          if (code === 'F') { s.pos = s.line.length; redrawLine(s); i += 3; continue; }
+          if (code === '3' && data[i + 3] === '~') {
+            if (s.pos < s.line.length) { s.line = s.line.slice(0, s.pos) + s.line.slice(s.pos + 1); redrawLine(s); updateComplete(s); }
+            i += 4; continue;
+          }
+          i += 3; continue;
+        }
+        i++;
+        if (s.search) { searchInput(s, ch); continue; }
         if (ch === '\r' || ch === '\n') {
+          hideComplete();
           s.term.write('\r\n');
-          var cmd = s.line.trim(); s.line = '';
+          var cmd = s.line.trim(); s.line = ''; s.pos = 0; s.histIdx = -1;
+          pushHistory(cmd);
           runLocalCommand(cmd, s);
         } else if (ch === '\x7f') {
-          if (s.line.length) { s.line = s.line.slice(0, -1); s.term.write('\b \b'); }
-        } else if (ch === '\x03') {
-          s.line = ''; s.term.write('^C\r\nlab@robot:~$ ');
-        } else if (ch >= ' ') { s.line += ch; s.term.write(ch); }
+          if (s.pos > 0) { s.line = s.line.slice(0, s.pos - 1) + s.line.slice(s.pos); s.pos--; redrawLine(s); updateComplete(s); }
+        } else if (ch === '\x03') { s.line = ''; s.pos = 0; hideComplete(); s.term.write('^C\r\n' + PROMPT); }
+        else if (ch === '\x12') { s.search = { q: '', match: '', from: cmdHistory.length }; redrawLine(s); }
+        else if (ch === '\x06') { openFind(); }
+        else if (ch === '\x0c') { s.term.clear(); redrawLine(s); }
+        else if (ch === '\x01') { s.pos = 0; redrawLine(s); }
+        else if (ch === '\x05') { s.pos = s.line.length; redrawLine(s); }
+        else if (ch === '\x15') { s.line = s.line.slice(s.pos); s.pos = 0; redrawLine(s); updateComplete(s); }
+        else if (ch === '\x0b') { s.line = s.line.slice(0, s.pos); redrawLine(s); updateComplete(s); }
+        else if (ch === '\t') { completeTab(s); }
+        else if (ch === '\x1b') { hideComplete(); }
+        else if (ch >= ' ') { insertText(s, ch); }
       }
     }
+    function histNav(s, dir) {
+      if (s.search) return;
+      if (!cmdHistory.length) return;
+      if (s.histIdx === -1) { if (dir > 0) return; s.draft = s.line; s.histIdx = cmdHistory.length; }
+      s.histIdx += dir;
+      if (s.histIdx >= cmdHistory.length) { s.histIdx = -1; setLine(s, s.draft); return; }
+      if (s.histIdx < 0) s.histIdx = 0;
+      setLine(s, cmdHistory[s.histIdx]);
+    }
+    function searchInput(s, ch) {
+      var sr = s.search;
+      function findMatch() {
+        sr.match = '';
+        for (var j = Math.min(sr.from, cmdHistory.length) - 1; j >= 0; j--) {
+          if (cmdHistory[j].indexOf(sr.q) >= 0) { sr.match = cmdHistory[j]; sr.at = j; return; }
+        }
+      }
+      if (ch === '\r' || ch === '\n' || ch === '\x1b') {
+        var m = sr.match; s.search = null;
+        setLine(s, m || '');
+      } else if (ch === '\x03') { s.search = null; s.line = ''; s.pos = 0; s.term.write('^C\r\n' + PROMPT); }
+      else if (ch === '\x12') { sr.from = (sr.at !== undefined ? sr.at : cmdHistory.length); findMatch(); redrawLine(s); }
+      else if (ch === '\x7f') { sr.q = sr.q.slice(0, -1); sr.from = cmdHistory.length; findMatch(); redrawLine(s); }
+      else if (ch >= ' ') { sr.q += ch; sr.from = cmdHistory.length; findMatch(); redrawLine(s); }
+    }
+    /* 自动补全下拉：常用命令 + 历史，Tab 补全，点选填入 */
+    var completeEl = root.querySelector('#lab-complete');
+    var completeItems = [], completeSel = 0;
+    function completeCandidates(prefix) {
+      if (!prefix) return [];
+      var pool = [];
+      CMDLIB.forEach(function (g) { g.items.forEach(function (it) { pool.push(it.cmd.trim()); }); });
+      LOCAL_KNOWN.forEach(function (c) { pool.push(c); });
+      cmdHistory.slice().reverse().forEach(function (c) { pool.push(c); });
+      var seen = {}, out = [];
+      pool.forEach(function (c) {
+        if (c.length > prefix.length && c.indexOf(prefix) === 0 && !seen[c]) { seen[c] = 1; out.push(c); }
+      });
+      return out.slice(0, 6);
+    }
+    function updateComplete(s) {
+      if (s !== activeSession || s.kind !== 'local' || s.search) { hideComplete(); return; }
+      completeItems = completeCandidates(s.line);
+      completeSel = 0;
+      if (!completeItems.length) { hideComplete(); return; }
+      completeEl.innerHTML = completeItems.map(function (c, i) {
+        return '<button type="button" class="lab-complete-item' + (i === completeSel ? ' on' : '') + '" data-c="' + esc(c) + '">' +
+          '<b>' + esc(s.line) + '</b>' + esc(c.slice(s.line.length)) + '</button>';
+      }).join('') + '<div class="lab-complete-hint">Tab 补全 · 点一条填入</div>';
+      completeEl.hidden = false;
+      completeEl.querySelectorAll('.lab-complete-item').forEach(function (b) {
+        b.addEventListener('mousedown', function (ev) {
+          ev.preventDefault();
+          setLine(s, b.dataset.c);
+          hideComplete();
+          s.term.focus();
+        });
+      });
+    }
+    function hideComplete() { completeEl.hidden = true; completeItems = []; }
+    function completeTab(s) {
+      if (!completeItems.length) { updateComplete(s); return; }
+      setLine(s, completeItems[completeSel % completeItems.length]);
+      completeSel++;
+      updateComplete(s);
+    }
     function runLocalCommand(cmd, s) {
-      var done = function () { s.term.write('lab@robot:~$ '); };
+      var done = function () { s.term.write(PROMPT); };
       if (!cmd) return done();
       var parts = cmd.split(/\s+/), c = parts[0];
-      if (c === 'help') { s.term.writeln('可用命令：help / ls / cat <文件> / run / clear / echo <文字> / uname'); done(); }
+      if (c === 'help') { s.term.writeln('可用命令：help / ls / cat <文件> / run / clear / echo <文字> / pwd / whoami / date / history'); s.term.writeln('真机命令（df、ros2 等）在 📚命令库 里，SSH 连上机器人后点一下就执行。'); done(); }
       else if (c === 'ls') { s.term.writeln(EXAMPLES.map(function (e) { return e.name; }).join('  ')); done(); }
       else if (c === 'cat') {
         var ex = EXAMPLES.find(function (e) { return e.name === parts[1]; });
@@ -253,20 +569,237 @@
       else if (c === 'clear') { s.term.clear(); done(); }
       else if (c === 'echo') { s.term.writeln(parts.slice(1).join(' ')); done(); }
       else if (c === 'uname') { s.term.writeln('EIHK-Lab browser-python (Pyodide)'); done(); }
+      else if (c === 'pwd') { s.term.writeln('/home/lab/robot'); done(); }
+      else if (c === 'whoami') { s.term.writeln('lab'); done(); }
+      else if (c === 'hostname') { s.term.writeln('robot-lab'); done(); }
+      else if (c === 'date') { s.term.writeln(new Date().toString()); done(); }
+      else if (c === 'cd') { s.term.writeln('（本地练习里文件夹是固定的，SSH 连真机后 cd 才真的走）'); done(); }
+      else if (c === 'history') {
+        cmdHistory.forEach(function (h, i) { s.term.writeln('  ' + (i + 1) + '  ' + h); });
+        done();
+      }
       else if (c === 'ssh') { s.term.writeln('在下方「连接我的机器人」填地址点连接即可。'); done(); }
-      else { s.term.writeln(c + ': 命令未找到（输入 help）'); done(); }
+      else {
+        var known = null;
+        CMDLIB.forEach(function (g) { g.items.forEach(function (it) { if (it.cmd.trim() === cmd) known = it; }); });
+        if (known) s.term.writeln('「' + cmd + '」是真机命令：' + known.desc + '。SSH 连上机器人后，在命令库点它就执行。');
+        else s.term.writeln(c + ': 命令未找到（输入 help，或点 📚命令库）');
+        done();
+      }
     }
     /* 可视化按钮：先把命令原文打进当前终端，再执行（顺便学命令） */
     function panelCommand(localCmd, sshCmd) {
       var s = activeSession;
       if (!s) return;
-      if (s.kind === 'ssh' && s.ssh) { s.ssh.write((sshCmd || localCmd) + '\r'); return; }
+      if (s.kind === 'ssh' && s.ssh && s.state === 'connected') { s.ssh.write((sshCmd || localCmd) + '\r'); pushHistory(sshCmd || localCmd); return; }
       localSessionP.then(function (ls) {
         activateSession(ls);
         ls.term.write(localCmd + '\r\n');
+        pushHistory(localCmd);
         runLocalCommand(localCmd, ls);
       });
     }
+    /* 命令库点击：SSH 已连→真机执行；本地→填入并执行（本地会给人话说明） */
+    function execFromLib(item) {
+      var s = activeSession;
+      if (!s) return;
+      if (item.fill) {
+        if (s.kind === 'ssh' && s.ssh && s.state === 'connected') { s.ssh.write(item.cmd); }
+        else if (s.kind === 'local') setLine(s, item.cmd);
+        flash('已填入，补上后面再按回车');
+        if (s.term) s.term.focus();
+        return;
+      }
+      if (s.kind === 'ssh' && s.ssh && s.state === 'connected') {
+        s.ssh.write(item.cmd + '\r'); pushHistory(item.cmd);
+      } else if (s.kind === 'local') {
+        s.term.write(item.cmd + '\r\n'); pushHistory(item.cmd);
+        runLocalCommand(item.cmd, s);
+      } else flash('会话未连接，先连接或切到本地练习');
+      if (s.term) s.term.focus();
+    }
+    function fillFromLib(item) {
+      var s = activeSession;
+      if (!s) return;
+      if (s.kind === 'ssh' && s.ssh && s.state === 'connected') s.ssh.write(item.cmd);
+      else if (s.kind === 'local') setLine(s, item.cmd);
+      flash('已填入，按回车执行');
+      if (s.term) s.term.focus();
+    }
+    (function renderCmdLib() {
+      var lib = root.querySelector('#lab-cmdlib');
+      lib.innerHTML = '<div class="lab-cmdlib-head">常用命令 <span>点命令直接执行 · ✎ 只填入</span></div>' +
+        CMDLIB.map(function (g) {
+          return '<div class="lab-cmdlib-cat">' + esc(g.cat) + '</div>' + g.items.map(function (it) {
+            return '<div class="lab-cmdlib-item"><button type="button" class="lab-cmdlib-run" data-cmd="' + esc(it.cmd) + '">' +
+              '<code>' + esc(it.cmd.trim()) + '</code><span>' + esc(it.desc) + '</span></button>' +
+              '<button type="button" class="lab-cmdlib-fill" data-cmd="' + esc(it.cmd) + '" title="只填入终端，不执行">✎</button></div>';
+          }).join('');
+        }).join('');
+      function findItem(cmd) {
+        var found = null;
+        CMDLIB.forEach(function (g) { g.items.forEach(function (it) { if (it.cmd === cmd) found = it; }); });
+        return found;
+      }
+      lib.querySelectorAll('.lab-cmdlib-run').forEach(function (b) {
+        b.addEventListener('click', function () { var it = findItem(b.dataset.cmd); if (it) execFromLib(it); });
+      });
+      lib.querySelectorAll('.lab-cmdlib-fill').forEach(function (b) {
+        b.addEventListener('click', function () { var it = findItem(b.dataset.cmd); if (it) fillFromLib(it); });
+      });
+    })();
+
+    /* ----- 终端内查找（Ctrl+F）：扫 buffer 定位高亮 ----- */
+    var findbar = root.querySelector('#lab-findbar');
+    var findInput = root.querySelector('#find-input');
+    var findCount = root.querySelector('#find-count');
+    var findMatches = [], findIdx = -1;
+    function openFind() {
+      findbar.hidden = false;
+      findInput.focus(); findInput.select();
+      if (findInput.value) doFind(0);
+    }
+    function closeFind() {
+      findbar.hidden = true;
+      if (activeSession && activeSession.term) { activeSession.term.clearSelection(); activeSession.term.focus(); }
+    }
+    function doFind(step) {
+      var s = activeSession, q = findInput.value;
+      findMatches = [];
+      if (!s || !s.term || !q) { findCount.textContent = q ? '没找到' : ''; return; }
+      var buf = s.term.buffer.active;
+      for (var y = 0; y < buf.length; y++) {
+        var line = buf.getLine(y);
+        if (!line) continue;
+        var text = line.translateToString(true);
+        var at = text.indexOf(q);
+        while (at >= 0) { findMatches.push({ x: at, y: y }); at = text.indexOf(q, at + 1); }
+      }
+      if (!findMatches.length) { findCount.textContent = '没找到'; findIdx = -1; return; }
+      findIdx = ((findIdx + step) % findMatches.length + findMatches.length) % findMatches.length;
+      if (step === 0 && findIdx < 0) findIdx = 0;
+      var m = findMatches[findIdx];
+      s.term.scrollToLine(Math.max(0, m.y - 3));
+      s.term.select(m.x, m.y, q.length);
+      findCount.textContent = (findIdx + 1) + ' / ' + findMatches.length;
+    }
+    findInput.addEventListener('input', function () { findIdx = -1; doFind(1); });
+    findInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); doFind(e.shiftKey ? -1 : 1); }
+      if (e.key === 'Escape') closeFind();
+    });
+    root.querySelector('#find-next').addEventListener('click', function () { doFind(1); });
+    root.querySelector('#find-prev').addEventListener('click', function () { doFind(-1); });
+    root.querySelector('#find-close').addEventListener('click', closeFind);
+
+    /* ----- 右键菜单 ----- */
+    var ctxMenu = root.querySelector('#lab-ctxmenu');
+    function hideCtxMenu() { ctxMenu.hidden = true; }
+    function showCtxMenu(ev, items) {
+      ctxMenu.innerHTML = items.map(function (it, i) {
+        return '<button type="button" class="lab-ctx-item" data-i="' + i + '">' + esc(it.label) + '</button>';
+      }).join('');
+      var wrapRect = termWrap.getBoundingClientRect();
+      ctxMenu.hidden = false;
+      ctxMenu.style.left = Math.min(ev.clientX - wrapRect.left, wrapRect.width - 170) + 'px';
+      ctxMenu.style.top = (ev.clientY - wrapRect.top) + 'px';
+      ctxMenu.querySelectorAll('.lab-ctx-item').forEach(function (b) {
+        b.addEventListener('click', function () { hideCtxMenu(); items[Number(b.dataset.i)].fn(); });
+      });
+    }
+    document.addEventListener('click', function (e) { if (!ctxMenu.contains(e.target)) hideCtxMenu(); });
+    function pasteInto(s) {
+      function insert(text) {
+        if (!text) return;
+        if (s.kind === 'ssh' && s.ssh && s.state === 'connected') s.ssh.write(text);
+        else if (s.kind === 'local') insertText(s, text);
+        if (s.term) s.term.focus();
+      }
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(insert, function () { flash('浏览器不让读剪贴板，用 Ctrl+V 粘贴'); });
+      } else flash('用 Ctrl+V 粘贴');
+    }
+    termHost.addEventListener('contextmenu', function (ev) {
+      ev.preventDefault();
+      var s = activeSession;
+      showCtxMenu(ev, [
+        { label: '复制选中文字', fn: function () { if (s && s.term) copyText(s.term.getSelection()); } },
+        { label: '粘贴', fn: function () { if (s) pasteInto(s); } },
+        { label: '全选', fn: function () { if (s && s.term) s.term.selectAll(); } },
+        { label: '🔍 查找 (Ctrl+F)', fn: openFind },
+        { label: '清屏 (Ctrl+L)', fn: function () { if (s && s.term) s.term.clear(); } }
+      ]);
+    });
+    termHost.addEventListener('paste', function (ev) {
+      var s = activeSession;
+      if (!s || s.kind !== 'local') return;
+      var text = ev.clipboardData && ev.clipboardData.getData('text');
+      if (text) { ev.preventDefault(); insertText(s, text); }
+    });
+
+    /* ----- 工具栏 ----- */
+    root.querySelector('#t-new').addEventListener('click', function () {
+      newSession('练习 ' + (sessions.filter(function (x) { return x.kind === 'local'; }).length + 1), 'local', true).then(function (s) {
+        activateSession(s);
+        s.term.writeln('新练习会话。敲 help 看命令，↑ 翻历史。');
+        s.term.write(PROMPT);
+        s.term.onData(function (data) { localInput(s, data); });
+      });
+    });
+    root.querySelector('#t-split').addEventListener('click', function () { setSplit(activeSession); });
+    root.querySelector('#t-cmdlib').addEventListener('click', function () {
+      var lib = root.querySelector('#lab-cmdlib');
+      lib.hidden = !lib.hidden;
+      setTimeout(layoutSessions, 30);
+    });
+    root.querySelector('#t-find').addEventListener('click', openFind);
+    root.querySelector('#t-copy').addEventListener('click', function () {
+      if (activeSession && activeSession.term) copyText(activeSession.term.getSelection());
+    });
+    root.querySelector('#t-clear').addEventListener('click', function () {
+      if (activeSession && activeSession.term) { activeSession.term.clear(); activeSession.term.focus(); }
+    });
+    root.querySelector('#t-font-dec').addEventListener('click', function () { termFont = Math.max(10, termFont - 1); applyThemeFont(); flash('字号 ' + termFont + 'px'); });
+    root.querySelector('#t-font-inc').addEventListener('click', function () { termFont = Math.min(20, termFont + 1); applyThemeFont(); flash('字号 ' + termFont + 'px'); });
+    root.querySelector('#t-theme').addEventListener('click', function () {
+      themeIdx = (themeIdx + 1) % THEMES.length;
+      applyThemeFont();
+      flash('主题：' + THEMES[themeIdx].name);
+    });
+    root.querySelector('#t-full').addEventListener('click', function () {
+      function after() { setTimeout(layoutSessions, 120); }
+      if (document.fullscreenElement) { document.exitFullscreen().then(after, after); return; }
+      if (termWrap.classList.contains('lab-term-full')) { termWrap.classList.remove('lab-term-full'); after(); return; }
+      if (termWrap.requestFullscreen) {
+        termWrap.requestFullscreen().then(after, function () { termWrap.classList.add('lab-term-full'); after(); });
+      } else { termWrap.classList.add('lab-term-full'); after(); }
+    });
+    document.addEventListener('fullscreenchange', function () { setTimeout(layoutSessions, 120); });
+    window.addEventListener('resize', function () { layoutSessions(); });
+
+    /* ----- 手机虚拟键盘工具条 ----- */
+    var VKEYS = [
+      { label: 'Esc', send: '\x1b' }, { label: 'Tab', send: '\t' }, { label: 'Ctrl+C', send: '\x03' },
+      { label: 'Ctrl+R', send: '\x12' }, { label: '↑', send: '\x1b[A' }, { label: '↓', send: '\x1b[B' },
+      { label: '←', send: '\x1b[D' }, { label: '→', send: '\x1b[C' },
+      { label: '|', send: '|' }, { label: '/', send: '/' }, { label: '-', send: '-' },
+      { label: '_', send: '_' }, { label: '~', send: '~' }, { label: '.', send: '.' }, { label: '回车', send: '\r' }
+    ];
+    var vkeys = root.querySelector('#lab-vkeys');
+    vkeys.innerHTML = VKEYS.map(function (k, i) {
+      return '<button type="button" class="lab-vkey" data-i="' + i + '">' + esc(k.label) + '</button>';
+    }).join('');
+    vkeys.querySelectorAll('.lab-vkey').forEach(function (b) {
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function () {
+        var s = activeSession, data = VKEYS[Number(b.dataset.i)].send;
+        if (!s) return;
+        if (s.kind === 'ssh' && s.ssh && s.state === 'connected') s.ssh.write(data);
+        else if (s.kind === 'local') localInput(s, data);
+        if (s.term) s.term.focus();
+      });
+    });
+    applyThemeFont();
 
     /* ---------- 编辑器 ---------- */
     var ta = root.querySelector('#lab-editor');
@@ -380,6 +913,45 @@
       st.textContent = '已保存主机（密码不会保存）。';
     });
 
+    function connectSsh(s, params, pass) {
+      var st = root.querySelector('#ssh-status');
+      s.conn = params;
+      s.state = 'connecting';
+      renderTabs();
+      st.textContent = '正在连接 ' + params.user + '@' + params.host + ':' + params.port + ' …';
+      return loadScript('js/ssh-client.js?v=20261229lab2').then(function () {
+        var wsProto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+        s.ssh = new window.EihkSshClient({
+          wsUrl: wsProto + location.host + '/api/ssh',
+          host: params.host, port: params.port, username: params.user, password: pass,
+          cols: s.term.cols, rows: s.term.rows,
+          onData: function (d) { s.term.write(d); },
+          onStatus: function (m) {
+            st.textContent = m;
+            s.term.writeln('\x1b[90m' + m + '\x1b[0m');
+            if (/成功|已连接|authenticated/i.test(m)) { s.state = 'connected'; renderTabs(); }
+          },
+          onHostKey: function (fp) { s.term.writeln('\x1b[90m主机指纹 ' + fp + '（请与设备上核对一致）\x1b[0m'); },
+          onClose: function () {
+            s.state = 'closed'; s.ssh = null;
+            s.term.writeln('\r\n\x1b[90m— 连接已关闭，点标签上的 ⟳ 可一键重连 —\x1b[0m');
+            renderTabs();
+          }
+        });
+        s.ssh.connect();
+      }).catch(function (e) {
+        s.state = 'closed'; renderTabs();
+        st.textContent = '连接组件加载失败：' + (e && e.message || e);
+      });
+    }
+    function reconnectSession(s) {
+      if (!s || !s.conn) return;
+      var pass = window.prompt('重新连接 ' + s.conn.user + '@' + s.conn.host + '，输入密码（不保存）：');
+      if (pass === null) return;
+      activateSession(s);
+      s.term.writeln('\x1b[90m— 重新连接中… —\x1b[0m');
+      connectSsh(s, s.conn, pass);
+    }
     root.querySelector('#ssh-connect').addEventListener('click', function () {
       var host = root.querySelector('#ssh-host').value.trim();
       var port = Number(root.querySelector('#ssh-port').value || 22);
@@ -391,25 +963,12 @@
         st.textContent = '这是内网地址，公网代理连不到。请填公网 IP/域名（路由器端口映射或隧道地址）。';
         return;
       }
-      st.textContent = '正在连接 ' + user + '@' + host + ':' + port + ' …';
-      loadScript('js/ssh-client.js?v=20261229lab1').then(function () {
-        return newSession(user + '@' + host, 'ssh');
-      }).then(function (s) {
+      root.querySelector('#ssh-pass').value = '';
+      newSession(user + '@' + host, 'ssh', true).then(function (s) {
         activateSession(s);
-        var wsProto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-        s.ssh = new window.EihkSshClient({
-          wsUrl: wsProto + location.host + '/api/ssh',
-          host: host, port: port, username: user, password: pass,
-          cols: s.term.cols, rows: s.term.rows,
-          onData: function (d) { s.term.write(d); },
-          onStatus: function (m) { st.textContent = m; s.term.writeln('\x1b[90m' + m + '\x1b[0m'); },
-          onHostKey: function (fp) { s.term.writeln('\x1b[90m主机指纹 ' + fp + '（请与设备上核对一致）\x1b[0m'); },
-          onClose: function () { s.term.writeln('\r\n\x1b[90m— 连接已关闭 —\x1b[0m'); }
-        });
-        root.querySelector('#ssh-pass').value = '';
-        s.term.onData(function (data) { if (s.ssh) s.ssh.write(data); });
-        s.ssh.connect();
-      }).catch(function (e) { st.textContent = '连接组件加载失败：' + (e && e.message || e); });
+        s.term.onData(function (data) { if (s.ssh && s.state === 'connected') s.ssh.write(data); });
+        connectSsh(s, { host: host, port: port, user: user }, pass);
+      });
     });
 
     /* ---------- 小模型运行台：Transformers.js + YOLOS-tiny ---------- */

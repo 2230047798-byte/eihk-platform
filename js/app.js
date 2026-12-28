@@ -1,7 +1,7 @@
 // 具身智能人形机器人知识平台 · 公开版 SPA
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
-import { Viewer } from './viewer.js?v=20261228partfocus1'; // 零件清单点选隔离+相机居中框满小件，改版本参数强制取新版
+import { Viewer } from './viewer.js?v=20261229nohl1'; // 零件清单点选隔离+相机居中框满小件，改版本参数强制取新版
 import { cloud } from './cloud.js?v=20261228newsfix1'; // 新闻标题中文翻译（title_zh），改版本参数强制取新版
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
@@ -846,7 +846,7 @@ function bindPartIsolation(listEl, viewer, showAllBtn) {
     $$('.part-chip', listEl).forEach(x => x.classList.remove('sel'));
     ch.classList.add('sel');
     viewer.isolateUnit(u);
-    viewer.selectUnit(u);
+    viewer.selectUnit(u, { highlight: false }); // 隔离放大显示原色，不高亮洗白
     if (showAllBtn) showAllBtn.hidden = false;
   }));
   if (showAllBtn) showAllBtn.addEventListener('click', clear);
@@ -3074,7 +3074,7 @@ function viewLab() {
   const start = () => { if (window.initLab) window.initLab(app); };
   if (window.initLab) { start(); return; }
   const s = document.createElement('script');
-  s.src = 'js/lab.js?v=20261229lab1';
+  s.src = 'js/lab.js?v=20261229lab2';
   s.onload = start;
   s.onerror = () => { app.innerHTML = '<div class="page"><p class="sub" style="padding:28px 0">编程实验室加载失败，请刷新重试。</p></div>'; };
   document.head.appendChild(s);

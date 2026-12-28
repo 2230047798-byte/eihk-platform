@@ -15,6 +15,15 @@
  * 播报自然度：语音模式优先云端神经语音（/api/tts，晓晓音色），失败回退
  * speechSynthesis（整段预排队连贯朗读，不再逐句断读）。
  * 不支持语音识别的浏览器麦克风置灰并明示，不假装能用。
+ * 动手能力：本地意图（打开/去看/带我去+机器人/课程/板块名、对比两款、
+ * 站内搜索、打开测验）用 window.SITE_DATA 直接匹配导航，不等模型；
+ * 匹配不到才走 /api/chat，服务端返回 action 时同样执行跳转。
+ * 跳转后小具面板保持打开，语音模式继续聊。
+ * 贾维斯音波光球：语音聊天时面板中央显示发光光球+环形音波，
+ * 听用户说话随麦克风真实电平跳动（WebAudio AnalyserNode），
+ * 小具说话随云端播放音频跳动（本地朗读无音频流用合成律动），
+ * 思考时旋转光环；无麦克风权限降级静态光环。文字界面同步
+ * 科幻化：网格背景 + 气泡描边发光。
  * 本地测试可预先设置 window.EIHK_AI_ENDPOINT 指向 stub 接口。
  */
 (function () {
@@ -46,13 +55,20 @@
     '.eihk-ai-head .s{font-size:12px;opacity:.85;line-height:1.3}',
     '.eihk-ai-close{margin-left:auto;flex:none;width:32px;height:32px;border:none;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:17px;line-height:1;cursor:pointer}',
     '.eihk-ai-close:hover{background:rgba(255,255,255,.32)}',
-    '.eihk-ai-msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;background:var(--bg,#EFF3F6)}',
+    '.eihk-ai-panel{border-color:rgba(34,211,238,.45);box-shadow:0 0 0 1px rgba(34,211,238,.18),0 0 32px rgba(14,165,233,.28),var(--shadow-lg,0 14px 34px rgba(7,18,36,.25))}',
+    '.eihk-ai-msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;background-color:var(--bg,#EFF3F6);background-image:linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px);background-size:26px 26px}',
+    '.eihk-ai-orbwrap{display:none;flex:none;flex-direction:column;align-items:center;padding:10px 0 2px;background:radial-gradient(ellipse 90% 100% at 50% 42%,rgba(8,47,73,.92),rgba(2,12,27,.96));border-bottom:1px solid rgba(34,211,238,.35)}',
+    '.eihk-ai-panel.voice-on .eihk-ai-orbwrap{display:flex}',
+    '.eihk-ai-panel.voice-on .eihk-ai-quick{display:none!important}',
+    '.eihk-ai-orb{width:196px;height:196px;display:block}',
+    '.eihk-ai-orblabel{margin-top:-8px;padding-bottom:10px;font-size:13px;letter-spacing:.14em;color:#7DD3FC;text-shadow:0 0 12px rgba(56,189,248,.8);font-weight:600}',
+    '@media (max-width:640px){.eihk-ai-orb{width:168px;height:168px}}',
     '.eihk-ai-row{display:flex;flex-direction:column;max-width:88%}',
     '.eihk-ai-row.me{align-self:flex-end;align-items:flex-end}',
     '.eihk-ai-row.bot{align-self:flex-start;align-items:flex-start}',
     '.eihk-ai-bubble{padding:10px 13px;border-radius:14px;font-size:14.5px;line-height:1.65;word-break:break-word;white-space:normal}',
-    '.eihk-ai-row.me .eihk-ai-bubble{background:var(--accent,#0B7C9C);color:#fff;border-bottom-right-radius:4px}',
-    '.eihk-ai-row.bot .eihk-ai-bubble{background:var(--card,#fff);color:var(--ink,#0E1B26);border:1px solid var(--line,#D6E0E8);border-bottom-left-radius:4px}',
+    '.eihk-ai-row.me .eihk-ai-bubble{background:linear-gradient(135deg,var(--accent,#0B7C9C),var(--accent-2,#6D5DF6));color:#fff;border:1px solid rgba(125,211,252,.55);box-shadow:0 0 14px rgba(56,189,248,.35);border-bottom-right-radius:4px}',
+    '.eihk-ai-row.bot .eihk-ai-bubble{background:var(--card,#fff);color:var(--ink,#0E1B26);border:1px solid rgba(34,211,238,.5);box-shadow:0 0 12px rgba(34,211,238,.22),inset 0 0 18px rgba(34,211,238,.06);border-bottom-left-radius:4px}',
     '.eihk-ai-bubble.err{color:var(--warn,#B45309)}',
     '.eihk-ai-srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}',
     '.eihk-ai-src{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid var(--accent,#0B7C9C);background:var(--accent-soft,#DFF4FA);color:var(--accent,#0B7C9C);font-size:12px;cursor:pointer;font-family:inherit;max-width:100%}',
@@ -147,6 +163,7 @@
     '<div class="eihk-ai-head">' + ROBOT_SVG +
     '<div><div class="t">小具 · 平台助手</div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
     '<button class="eihk-ai-close" aria-label="关闭">×</button></div>' +
+    '<div class="eihk-ai-orbwrap"><canvas class="eihk-ai-orb" width="392" height="392"></canvas><div class="eihk-ai-orblabel">小具</div></div>' +
     '<div class="eihk-ai-msgs"></div>' +
     '<div class="eihk-ai-quick"></div>' +
     '<div class="eihk-ai-voicebar">' +
@@ -166,6 +183,8 @@
   document.body.appendChild(panel);
 
   var msgsEl = panel.querySelector('.eihk-ai-msgs');
+  var orbCanvas = panel.querySelector('.eihk-ai-orb');
+  var orbLabel = panel.querySelector('.eihk-ai-orblabel');
   var quickEl = panel.querySelector('.eihk-ai-quick');
   var inputEl = panel.querySelector('.eihk-ai-input');
   var sendBtn = panel.querySelector('.eihk-ai-send');
@@ -371,6 +390,7 @@
       var url = URL.createObjectURL(blob);
       var audio = new Audio(url);
       cloudAudio = audio;
+      if (voiceChat) orbHookPlayback(audio); // 光球随播放音频跳动
       function finish() {
         URL.revokeObjectURL(url);
         if (cloudAudio === audio) cloudAudio = null;
@@ -418,6 +438,183 @@
     }
     if (ttsOk) { try { speechSynthesis.cancel(); } catch (e) { /* 忽略 */ } }
     refreshVoiceUI();
+  }
+
+
+  /* ---------------- 贾维斯音波光球 ----------------
+   * 语音聊天时面板中央显示发光光球 + 环形音波（Canvas 2D）：
+   * 听用户说话 → 麦克风真实电平（getUserMedia + AnalyserNode）；
+   * 小具说话 → 云端 mp3 播放音频分析，本地朗读无音频流用合成律动；
+   * 思考 → 旋转光环。无麦克风权限/不支持 WebAudio → 静态光环降级。
+   * rAF 只在语音模式且面板打开时跑，停语音即停，省电。 */
+  var orbCtx = null;        // AudioContext（懒创建，借用户手势解锁）
+  var orbMicAnalyser = null;
+  var orbMicStream = null;
+  var orbPlayAnalyser = null;
+  var orbRaf = 0;
+  var orbLevel = 0;         // 平滑后的当前电平 0..1
+  var orbParticles = [];
+  for (var _pi = 0; _pi < 42; _pi++) {
+    orbParticles.push({ a: Math.random() * Math.PI * 2, r: 0.62 + Math.random() * 0.34,
+      sp: 0.15 + Math.random() * 0.5, sz: 0.8 + Math.random() * 1.8 });
+  }
+  function orbAudioCtx() {
+    if (orbCtx) { if (orbCtx.state === 'suspended') orbCtx.resume(); return orbCtx; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { orbCtx = new AC(); } catch (e) { orbCtx = null; }
+    return orbCtx;
+  }
+  function orbStartMic() {
+    if (orbMicStream || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    var ctx = orbAudioCtx();
+    if (!ctx) return;
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      .then(function (stream) {
+        if (!voiceChat) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+        orbMicStream = stream;
+        var src = ctx.createMediaStreamSource(stream);
+        orbMicAnalyser = ctx.createAnalyser();
+        orbMicAnalyser.fftSize = 256;
+        orbMicAnalyser.smoothingTimeConstant = 0.55;
+        src.connect(orbMicAnalyser); // 只分析不回放，避免啸叫
+      })
+      .catch(function () { /* 无权限：静态光环降级，不打扰 */ });
+  }
+  function orbStopMic() {
+    if (orbMicStream) { orbMicStream.getTracks().forEach(function (t) { t.stop(); }); orbMicStream = null; }
+    orbMicAnalyser = null;
+  }
+  // 云端 mp3 播放时把 Audio 元素接进分析器（同源 blob，无 CORS 问题）
+  function orbHookPlayback(audio) {
+    var ctx = orbAudioCtx();
+    if (!ctx || !audio) return;
+    try {
+      var src = ctx.createMediaElementSource(audio);
+      orbPlayAnalyser = ctx.createAnalyser();
+      orbPlayAnalyser.fftSize = 256;
+      orbPlayAnalyser.smoothingTimeConstant = 0.5;
+      src.connect(orbPlayAnalyser);
+      orbPlayAnalyser.connect(ctx.destination);
+    } catch (e) { orbPlayAnalyser = null; }
+  }
+  function orbAnalyserLevel(an) {
+    if (!an) return -1;
+    var buf = new Uint8Array(an.frequencyBinCount);
+    an.getByteFrequencyData(buf);
+    var sum = 0, n = Math.min(buf.length, 48); // 人声主要在低中频
+    for (var i = 2; i < n; i++) sum += buf[i];
+    return Math.min(1, (sum / Math.max(1, n - 2)) / 150);
+  }
+  function orbState() {
+    if (busy) return 'thinking';
+    if (speaking) return 'speaking';
+    if (listening) return 'listening';
+    return 'idle';
+  }
+  function orbDraw(now) {
+    if (!voiceChat) { orbRaf = 0; return; }
+    orbRaf = requestAnimationFrame(orbDraw);
+    var c = orbCanvas.getContext('2d');
+    var W = orbCanvas.width, H = orbCanvas.height, cx = W / 2, cy = H / 2;
+    var t = now / 1000;
+    var state = orbState();
+    // 目标电平：真实分析优先，本地朗读/无权限用合成律动，思考/待机呼吸
+    var target = -1;
+    if (state === 'listening') target = orbAnalyserLevel(orbMicAnalyser);
+    else if (state === 'speaking') target = orbAnalyserLevel(orbPlayAnalyser);
+    if (target < 0) {
+      if (state === 'speaking') target = 0.42 + 0.3 * Math.abs(Math.sin(t * 7.3)) * (0.6 + 0.4 * Math.sin(t * 2.1));
+      else if (state === 'listening') target = 0.16 + 0.07 * Math.sin(t * 2.4);
+      else if (state === 'thinking') target = 0.3 + 0.12 * Math.sin(t * 3.2);
+      else target = 0.14 + 0.05 * Math.sin(t * 1.6);
+    }
+    orbLevel += (target - orbLevel) * 0.32;
+    var lvl = Math.max(0.04, Math.min(1, orbLevel));
+    var baseR = W * 0.21;
+    var R = baseR * (1 + lvl * 0.34);
+    c.clearRect(0, 0, W, H);
+    // 外圈刻度环
+    c.save(); c.translate(cx, cy);
+    for (var i = 0; i < 72; i++) {
+      var a = (i / 72) * Math.PI * 2 + t * 0.05;
+      var long = i % 6 === 0;
+      c.strokeStyle = 'rgba(56,189,248,' + (long ? 0.55 : 0.22) + ')';
+      c.lineWidth = long ? 2.4 : 1.2;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * W * 0.465, Math.sin(a) * W * 0.465);
+      c.lineTo(Math.cos(a) * W * (long ? 0.435 : 0.45), Math.sin(a) * W * (long ? 0.435 : 0.45));
+      c.stroke();
+    }
+    // 思考：旋转光环弧
+    if (state === 'thinking') {
+      for (var k = 0; k < 3; k++) {
+        c.strokeStyle = 'rgba(125,211,252,' + (0.9 - k * 0.28) + ')';
+        c.lineWidth = 4 - k;
+        c.shadowColor = 'rgba(56,189,248,.9)'; c.shadowBlur = 16;
+        c.beginPath();
+        c.arc(0, 0, W * (0.40 - k * 0.035), t * (2.2 - k * 0.5) + k * 2.1,
+          t * (2.2 - k * 0.5) + k * 2.1 + Math.PI * 0.85);
+        c.stroke();
+      }
+      c.shadowBlur = 0;
+    }
+    // 环形音波柱
+    var bars = 64;
+    for (var b = 0; b < bars; b++) {
+      var ba = (b / bars) * Math.PI * 2 - Math.PI / 2;
+      var wave = 0.5 + 0.5 * Math.sin(ba * 3 + t * 4.2) * Math.sin(ba * 5 - t * 2.7);
+      var bh = W * 0.028 + lvl * W * 0.13 * (0.35 + 0.65 * wave);
+      var r0 = R + W * 0.045;
+      c.strokeStyle = state === 'listening' ? 'rgba(45,212,191,.95)' : 'rgba(56,189,248,.95)';
+      c.lineWidth = 3.4; c.lineCap = 'round';
+      c.shadowColor = 'rgba(56,189,248,.85)'; c.shadowBlur = 10;
+      c.beginPath();
+      c.moveTo(Math.cos(ba) * r0, Math.sin(ba) * r0);
+      c.lineTo(Math.cos(ba) * (r0 + bh), Math.sin(ba) * (r0 + bh));
+      c.stroke();
+    }
+    c.shadowBlur = 0;
+    // 粒子轨道
+    orbParticles.forEach(function (pt) {
+      var pa = pt.a + t * pt.sp * (state === 'thinking' ? 2.2 : 1);
+      var pr = W * 0.5 * pt.r * (1 + lvl * 0.1);
+      c.fillStyle = 'rgba(165,243,252,' + (0.35 + 0.5 * lvl) + ')';
+      c.beginPath();
+      c.arc(Math.cos(pa) * pr, Math.sin(pa) * pr, pt.sz, 0, Math.PI * 2);
+      c.fill();
+    });
+    // 核心光球
+    var grad = c.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R);
+    grad.addColorStop(0, 'rgba(224,242,254,.98)');
+    grad.addColorStop(0.35, 'rgba(56,189,248,.92)');
+    grad.addColorStop(0.78, 'rgba(2,132,199,.55)');
+    grad.addColorStop(1, 'rgba(2,132,199,.06)');
+    c.fillStyle = grad;
+    c.shadowColor = 'rgba(14,165,233,.95)'; c.shadowBlur = 42 + lvl * 46;
+    c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    // 内环
+    c.strokeStyle = 'rgba(186,230,253,.75)'; c.lineWidth = 1.6;
+    c.beginPath(); c.arc(0, 0, R * 0.72, t * 0.7, t * 0.7 + Math.PI * 1.5); c.stroke();
+    c.beginPath(); c.arc(0, 0, R * 0.55, -t * 1.1, -t * 1.1 + Math.PI * 1.2); c.stroke();
+    c.restore();
+    var label = state === 'listening' ? '听 你 说' : state === 'thinking' ? '思 考 中'
+      : state === 'speaking' ? '小 具 正 在 说' : '小 具';
+    if (orbLabel.textContent !== label) orbLabel.textContent = label;
+  }
+  function orbOn() {
+    panel.classList.add('voice-on');
+    orbAudioCtx();
+    orbStartMic();
+    if (!orbRaf) orbRaf = requestAnimationFrame(orbDraw);
+    scrollDown();
+  }
+  function orbOff() {
+    panel.classList.remove('voice-on');
+    if (orbRaf) { cancelAnimationFrame(orbRaf); orbRaf = 0; }
+    orbStopMic();
+    orbLevel = 0;
   }
 
   function startListening() {
@@ -515,6 +712,7 @@
     voiceChat = true;
     voiceRetry = 0;
     refreshVoiceUI();
+    orbOn(); // 贾维斯光球登场
     // 借这次点击/唤醒手势解锁音频，之后朗读才出声；应答语云端优先
     if (speakOn) {
       setVoiceStatus('speaking', '小具正在说…');
@@ -527,6 +725,7 @@
   }
   function stopVoiceChat(quiet) {
     voiceChat = false;
+    orbOff();
     voiceRetry = 0;
     stopListening(true);
     stopSpeaking();
@@ -719,7 +918,7 @@
     addBubble('bot',
       '你好，我是小具，平台助手。脑子里装着整个平台的知识：12 门拆解课、81 台机器人和零部件档案、' +
       '25 张 AI 大模型卡片、77 条术语，还有每周大事件。\n' +
-      '可以问我原理和参数，让我带你规划学习路径，或者说"考考我"，我来出题监督你学。\n' +
+      '可以问我原理和参数，让我规划学习路径，说"考考我"我来出题；也可以直接让我动手，比如"打开宇树 G1 介绍""对比 G1 和夸父"。\n' +
       (SR ? '想语音聊就点下面「语音聊天」，对着我说就行；也可以开「语音唤醒」，喊我「小具小具」。' : ''));
     showQuick();
   }
@@ -758,9 +957,167 @@
   });
   sendBtn.addEventListener('click', function () { send(inputEl.value); });
 
+
+  /* ---------------- 动手能力：本地意图导航 ----------------
+   * 用户说「打开宇树 G1 介绍」这类明确指令时，不等模型回复，
+   * 直接用站内数据匹配目标页并跳转；匹配不到才走 /api/chat
+   * （服务端 action 协议兜底）。跳转后小具面板保持打开，
+   * 语音模式读完确认语继续听下一句。 */
+  function normName(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[\s·・\-_/（）()【】\[\]，。！？、:：;；'"“”‘’]/g, '');
+  }
+  var SECTION_INTENTS = [
+    { aliases: ['首页', '主页', '回到首页'], route: '#/', label: '首页' },
+    { aliases: ['拆解课程', '拆解课', '三维课堂', '课程列表'], route: '#/courses/teardown', label: '拆解课程' },
+    { aliases: ['减速器对比', '三大减速器', '减速器'], route: '#/reducers', label: '减速器对比' },
+    { aliases: ['认识人形机器人', '机器人列表', '机器人档案', '机器人图鉴'], route: '#/robots', label: '认识人形机器人' },
+    { aliases: ['了解ai大模型', 'ai大模型', '大模型列表'], route: '#/ai', label: '了解 AI 大模型' },
+    { aliases: ['术语词典', '术语'], route: '#/glossary', label: '术语词典' },
+    { aliases: ['科技新闻', '新闻', '大事件'], route: '#/news', label: '科技新闻' },
+    { aliases: ['数据采集'], route: '#/dc', label: '数据采集' },
+    { aliases: ['数据质检'], route: '#/qc', label: '数据质检' },
+    { aliases: ['编程实验室', '编程', '终端'], route: '#/lab', label: '编程实验室' },
+    { aliases: ['我的学习', '学习中心'], route: '#/learning', label: '我的学习' },
+  ];
+  function intentIndex() {
+    var idx = [];
+    function add(alias, route, label, kind, id) {
+      var a = normName(alias);
+      if (a.length >= 2) idx.push({ alias: a, route: route, label: label, kind: kind, id: id || '' });
+    }
+    SECTION_INTENTS.forEach(function (sec) {
+      sec.aliases.forEach(function (a) { add(a, sec.route, sec.label, 'section'); });
+    });
+    var D = window.SITE_DATA || {};
+    ['robots', 'arms', 'parts'].forEach(function (list) {
+      (D[list] || []).forEach(function (r) {
+        if (!r || !r.id || !r.name) return;
+        var route = '#/robots/' + r.id;
+        add(r.name, route, r.name, 'robot', r.id);
+        if (r.companyShort) add(r.companyShort + r.name, route, r.name, 'robot', r.id);
+        // 中文简称：「夸父 KUAVO 4Pro」→「夸父」，用户口头只说简称
+        var cjkHead = String(r.name).match(/^[\u4e00-\u9fff]{2,}/);
+        if (cjkHead) add(cjkHead[0], route, r.name, 'robot', r.id);
+      });
+    });
+    (D.courses || []).forEach(function (c) {
+      if (!c || !c.id || !c.title) return;
+      if (c.status && c.status !== 'live') return; // 未上线课程不导航（如滚柱丝杠）
+      var route = '#/course/' + c.id;
+      add(c.title, route, c.title, 'course', c.id);
+      add(c.title.replace(/拆解$/, ''), route, c.title, 'course', c.id);
+      if (c.en) add(c.en, route, c.title, 'course', c.id);
+    });
+    (D.aiCards || []).forEach(function (a) {
+      if (a && a.id && a.name) add(a.name, '#/ai/' + a.id, a.name, 'ai', a.id);
+    });
+    (D.articles || []).forEach(function (a) {
+      if (a && a.id && a.title) add(a.title, '#/article/' + a.id, a.title, 'article', a.id);
+    });
+    var terms = (window.GLOSSARY && window.GLOSSARY.terms) || [];
+    terms.forEach(function (t) {
+      if (t && t.id && t.t) add(t.t, '#/glossary/' + t.id, t.t, 'term', t.id);
+    });
+    return idx;
+  }
+  // 在归一化问句里找命中的实体：别名越长越优先（宇树G1 胜过 G1），
+  // 同一页面只保留最佳别名；返回按得分排序、带出现位置的列表。
+  function matchEntities(qn, kinds) {
+    var byRoute = {};
+    intentIndex().forEach(function (e) {
+      if (kinds && kinds.indexOf(e.kind) === -1) return;
+      var pos = qn.indexOf(e.alias);
+      if (pos === -1) return;
+      var score = e.alias.length * 10 + (e.alias === qn ? 100 : 0);
+      var old = byRoute[e.route];
+      if (!old || score > old.score) {
+        byRoute[e.route] = { route: e.route, label: e.label, kind: e.kind, id: e.id, alias: e.alias, pos: pos, score: score };
+      }
+    });
+    return Object.keys(byRoute).map(function (k) { return byRoute[k]; })
+      .sort(function (a, b) { return b.score - a.score; });
+  }
+  function localIntent(q) {
+    var text = String(q || '').replace(/^小(具|橘|菊|句|据)[，,、\s]*/, '');
+    var qn = normName(text);
+    if (!qn) return null;
+    // 对比两款机器人：「对比宇树G1和夸父」「把G1和H1对比一下」
+    if (/对比|比较/.test(text)) {
+      var bots = matchEntities(qn, ['robot'])
+        .sort(function (a, b) { return a.pos - b.pos; }).slice(0, 3);
+      if (bots.length >= 2) {
+        var names = bots.map(function (b) { return b.label; }).join(' 和 ');
+        return {
+          type: 'compare',
+          route: '#/robots/compare?ids=' + bots.map(function (b) { return b.id; }).join(','),
+          reply: '好，把 ' + names + ' 放到对比页了，参数差异高亮标出来了。',
+        };
+      }
+    }
+    // 打开测验：「打开谐波减速器测验」「去做数据采集练习题」
+    if (/(测验|练习题|做题)/.test(text) && /(打开|去|带我|做|开始)/.test(text)) {
+      if (/数据采集/.test(text)) {
+        return { type: 'quiz', route: '#/dc/quiz', reply: '好，带你去做数据采集的测验。' };
+      }
+      var course = matchEntities(qn, ['course'])[0];
+      if (course) {
+        return { type: 'quiz', route: course.route + '?tab=quiz', reply: '好，带你去做《' + course.label + '》的测验。' };
+      }
+    }
+    // 站内搜索：「搜一下谐波减速器」「帮我搜索灵巧手」
+    var sm = text.match(/(?:帮我|帮忙|请)?(?:站内)?(?:搜索|搜一下|搜一搜)\s*(.+)/);
+    if (sm) {
+      var kw = sm[1].replace(/(的内容|一下|。|！|？|\?)+$/, '').trim();
+      if (kw.length >= 2 && kw.length <= 30) {
+        return { type: 'search', route: '#/search?q=' + encodeURIComponent(kw), reply: '好，帮你在站内搜「' + kw + '」。' };
+      }
+    }
+    // 打开某页：「打开宇树G1介绍」「带我去看谐波减速器课」「去看新闻」
+    if (/(打开|点开|去看|带我去|带我看|跳到|进入)/.test(text)) {
+      var best = matchEntities(qn)[0];
+      if (best) {
+        return { type: 'navigate', route: best.route, reply: '好，带你去看「' + best.label + '」。' };
+      }
+    }
+    return null;
+  }
+  var ROUTE_RE = /^#\/[a-zA-Z0-9/_?=&%,-]*$/;
+  function execAction(action) {
+    if (!action || !action.route || !ROUTE_RE.test(action.route)) return false;
+    if (location.hash === action.route) {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } else {
+      location.hash = action.route;
+    }
+    return true; // 面板保持打开，不 closePanel
+  }
+
   function send(text) {
     var q = String(text || '').trim();
     if (!q || busy) return;
+    // 本地意图命中（打开某页/对比/搜索/测验）：直接动手，不等模型
+    var intent = localIntent(q);
+    if (intent) {
+      stopSpeaking();
+      quickEl.style.display = 'none';
+      inputEl.value = '';
+      autoGrow();
+      addBubble('me', q);
+      addBubble('bot', intent.reply);
+      history.push({ role: 'user', content: q });
+      history.push({ role: 'assistant', content: intent.reply });
+      if (history.length > 20) history = history.slice(-20);
+      execAction(intent);
+      if (voiceChat) {
+        speakReply(intent.reply, function () {
+          if (voiceChat && !busy) startListening(); // 跳完页继续听下一句
+        }, { cloud: true });
+      } else if (speakOn) {
+        speakReply(intent.reply);
+      }
+      return;
+    }
     busy = true;
     sendBtn.disabled = true;
     stopSpeaking(); // 新问题打断上一句朗读
@@ -794,6 +1151,7 @@
           replyText = r.data.reply;
           var row = addBubble('bot', r.data.reply);
           addSources(row, r.data.sources, r.data.provider);
+          if (r.data.action) execAction(r.data.action); // 小具动手跳转，面板保持打开
           history.push({ role: 'user', content: q });
           history.push({ role: 'assistant', content: r.data.reply });
           if (history.length > 20) history = history.slice(-20);

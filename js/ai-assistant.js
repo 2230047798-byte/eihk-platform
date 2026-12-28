@@ -161,7 +161,7 @@
   panel.setAttribute('aria-label', '小具 · 平台助手');
   panel.innerHTML =
     '<div class="eihk-ai-head">' + ROBOT_SVG +
-    '<div><div class="t">小具 · 平台助手</div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
+    '<div><div class="t">小具 · 平台助手 <span class="eihk-ai-ver" style="font-size:10px;font-weight:400;opacity:.75">voice4</span></div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
     '<button class="eihk-ai-close" aria-label="关闭">×</button></div>' +
     '<div class="eihk-ai-orbwrap"><canvas class="eihk-ai-orb" width="392" height="392"></canvas><div class="eihk-ai-orblabel">小具</div></div>' +
     '<div class="eihk-ai-msgs"></div>' +
@@ -963,15 +963,24 @@
    * 直接用站内数据匹配目标页并跳转；匹配不到才走 /api/chat
    * （服务端 action 协议兜底）。跳转后小具面板保持打开，
    * 语音模式读完确认语继续听下一句。 */
+  // 归一化：去空格标点 + 语音识别变体（G一/鸡一→g1、玉树→宇树、全角→半角），
+  // 否则用户口头说法和站内名称对不上，只会回文字不跳转（2026-12-29 实测）。
   function normName(s) {
     return String(s || '').toLowerCase()
+      .replace(/[！-～]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+      .replace(/玉树|预树|羽树/g, '宇树')
+      .replace(/跨父|夸付/g, '夸父')
+      .replace(/鸡一|机一|积一/g, 'g1')
+      .replace(/([a-z])一/g, '$11').replace(/([a-z])二/g, '$12')
+      .replace(/([a-z])三/g, '$13').replace(/([a-z])四/g, '$14')
+      .replace(/([a-z])五/g, '$15').replace(/([a-z])六/g, '$16')
       .replace(/[\s·・\-_/（）()【】\[\]，。！？、:：;；'"“”‘’]/g, '');
   }
   var SECTION_INTENTS = [
     { aliases: ['首页', '主页', '回到首页'], route: '#/', label: '首页' },
     { aliases: ['拆解课程', '拆解课', '三维课堂', '课程列表'], route: '#/courses/teardown', label: '拆解课程' },
     { aliases: ['减速器对比', '三大减速器', '减速器'], route: '#/reducers', label: '减速器对比' },
-    { aliases: ['认识人形机器人', '机器人列表', '机器人档案', '机器人图鉴'], route: '#/robots', label: '认识人形机器人' },
+    { aliases: ['认识人形机器人', '机器人列表', '机器人档案', '机器人图鉴', '机器人页面', '机器人页', '人形机器人页面', '人形机器人'], route: '#/robots', label: '认识人形机器人' },
     { aliases: ['了解ai大模型', 'ai大模型', '大模型列表'], route: '#/ai', label: '了解 AI 大模型' },
     { aliases: ['术语词典', '术语'], route: '#/glossary', label: '术语词典' },
     { aliases: ['科技新闻', '新闻', '大事件'], route: '#/news', label: '科技新闻' },
@@ -987,7 +996,10 @@
       if (a.length >= 2) idx.push({ alias: a, route: route, label: label, kind: kind, id: id || '' });
     }
     SECTION_INTENTS.forEach(function (sec) {
-      sec.aliases.forEach(function (a) { add(a, sec.route, sec.label, 'section'); });
+      sec.aliases.forEach(function (a) {
+        add(a, sec.route, sec.label, 'section');
+        add(a + '页面', sec.route, sec.label, 'section'); // 「机器人页面」「新闻页面」口头说法
+      });
     });
     var D = window.SITE_DATA || {};
     ['robots', 'arms', 'parts'].forEach(function (list) {
@@ -1073,11 +1085,24 @@
         return { type: 'search', route: '#/search?q=' + encodeURIComponent(kw), reply: '好，帮你在站内搜「' + kw + '」。' };
       }
     }
-    // 打开某页：「打开宇树G1介绍」「带我去看谐波减速器课」「去看新闻」
-    if (/(打开|点开|去看|带我去|带我看|跳到|进入)/.test(text)) {
+    // 打开某页：动词放宽（2026-12-29 实测「我想看/看一下/查看/跳转」全没跳）。
+    // 强动词（打开/进入/带我…）无条件跳；弱动词（看/去…）遇纯提问不跳；
+    // 无动词但整句就是「目标名+介绍/页面」也跳。
+    var strongNav = /(打开|点开|进入|进到|跳转|跳到|带我|去看|去到|导航)/.test(text);
+    var weakNav = /(我想看|想看|看一下|看看|查看|去|看)/.test(text);
+    var isQuestion = /(是什么|多少钱|价格|参数|为什么|怎么|区别|哪个|哪些|多少|吗[。？?]?$|[？?])/.test(text);
+    if (strongNav || (weakNav && !isQuestion)) {
       var best = matchEntities(qn)[0];
       if (best) {
         return { type: 'navigate', route: best.route, reply: '好，带你去看「' + best.label + '」。' };
+      }
+    }
+    if (!isQuestion) {
+      var core = qn.replace(/(的)?(介绍|页面|详情页|详情|主页)$/, '');
+      var exact = matchEntities(qn).filter(function (e) { return e.alias === qn; })[0] ||
+        matchEntities(core).filter(function (e) { return e.alias === core; })[0];
+      if (exact && core.length >= 2) {
+        return { type: 'navigate', route: exact.route, reply: '好，带你去看「' + exact.label + '」。' };
       }
     }
     return null;

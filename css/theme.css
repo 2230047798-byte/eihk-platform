@@ -111,3 +111,40 @@ html[data-theme="dark"] .chain-step.is-active { background: #2A2113; }
 html[data-theme="dark"] .chain-feedback.is-active { background: #2A2113; }
 html[data-theme="dark"] .chain-fb-label { color: #E8C97A; }
 html[data-theme="dark"] .chain-summary { color: #A8E6CF; }
+
+/* ---------- 机器人对比（深色）：按钮/高亮/标签对比度 ----------
+   用户 2026-12-29 实测「对比按钮深色下高亮看不清」：.cmp-btn 原写死
+   background:#fff，深色下文字是浅色 --ink，白底浅字只有 1.13:1。
+   style.css 已改 var(--card)；这里再把边框/选中态/差异高亮/状态标签
+   全部按深底亮字调到 WCAG AA（正文 ≥4.5:1）。 */
+html[data-theme="dark"] .cmp-btn {
+  background: #12263A; color: #EAF2F8; border-color: #3D5A73;
+}
+html[data-theme="dark"] .cmp-btn:hover {
+  border-color: var(--accent-bright); color: #67E8F9;
+}
+html[data-theme="dark"] .cmp-btn.on {
+  background: #0E3A34; color: #8FE3C6; border-color: #2FA37C;
+}
+/* 底部对比栏：边框加深一档与页面分开，提示字提亮，主按钮渐变压暗保白字 AA */
+html[data-theme="dark"] .compare-bar { border-color: #3D5A73; }
+html[data-theme="dark"] .compare-bar .cb-hint { color: var(--ink-soft); }
+html[data-theme="dark"] .compare-bar .btn:not(.ghost) {
+  background: linear-gradient(135deg, #0E7490, #6D5DF6);
+}
+/* 对比页差异单元格：深琥珀底 + 亮黄字 + 左侧琥珀条，一眼能认出是高亮 */
+html[data-theme="dark"] .cmp-table td.cmp-diff {
+  background: #3A2A0B; color: #FDE68A;
+  box-shadow: inset 3px 0 0 #F59E0B;
+}
+html[data-theme="dark"] .cmp-table td.cmp-diff .spec-na { color: #F5D9A0; }
+/* 状态标签：还未发布原 #B45309 深底上只有 2.83:1，改亮琥珀字深底；
+   概念/原型字色从 --ink-faint 提一档 */
+html[data-theme="dark"] .status-badge.st-upcoming {
+  color: #FBBF24; background: #3A2A0B; border-color: #B45309;
+}
+html[data-theme="dark"] .status-badge.st-concept { color: #A9BFD0; }
+/* 顺带：机器人列表选中芯片白字压在 --accent 上 4.80:1 贴线，底色压深一档 */
+html[data-theme="dark"] .chip.on { background: #0A6E8C; border-color: #0A6E8C; }
+/* 对比栏主按钮是 <a>，会被上面的 #app a 电光青盖掉（压渐变只有 3.2–3.7:1），指回白字 */
+html[data-theme="dark"] #app .compare-bar .btn:not(.ghost) { color: #fff; }

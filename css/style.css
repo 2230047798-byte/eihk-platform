@@ -1158,3 +1158,11 @@ body.fx-reduced .module-card::after, body.fx-reduced .card::after,
 body.fx-reduced .robot-card::after, body.fx-reduced .ai-card::after,
 body.fx-reduced .news-item::after, body.fx-reduced .glossary-card::after,
 body.fx-reduced .article-item::after, body.fx-reduced .btn::after { display: none; }
+
+/* 术语详情加厚（2026-12-29） */
+.g-figure { margin: 20px 0 0; max-width: 760px; }
+.g-figure img { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); display: block; }
+.g-block { max-width: 760px; }
+.g-detail-text { font-size: 16px; line-height: 1.9; color: var(--ink-soft); margin: 0; }
+.g-example { font-size: 15px; line-height: 1.85; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent, #22d3ee); border-radius: var(--radius); padding: 14px 16px; color: var(--ink-soft); }
+.g-video { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); background: #000; display: block; }

@@ -2,7 +2,7 @@
 // Hash 路由 + localStorage 学习进度/收藏；账号、评论、新闻云端同步走 js/cloud.js（Supabase）
 // 未填 js/cloud-config.js 时自动退回游客模式，本机数据照常可用。
 import { Viewer } from './viewer.js?v=20261224board1'; // 板子不翻面+刚性锁定：viewer.js 加了 explodeLock，改版本参数强制各端取新版（云端浏览器硬刷新仍命中旧缓存）
-import { cloud } from './cloud.js';
+import { cloud } from './cloud.js?v=20261228newsfilter1'; // 新闻相关性过滤+分类修正，改版本参数强制取新版
 import { initHeroFx, countUp, initReveal, runWelcome, fxReduced } from './fx.js';
 
 const D = window.SITE_DATA;

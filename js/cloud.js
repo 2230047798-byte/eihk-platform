@@ -33,6 +33,56 @@ function shortName(u) {
   return meta.display_name || (u.email ? u.email.split('@')[0] : '学员');
 }
 
+// ---------- 新闻相关性门槛 + 分类（前端过滤，与 scripts/fetch-news.mjs 保持一致，改一处同步另一处） ----------
+// 2026-12-28：九号电摩曾被标成「AI 大模型」——旧规则任一关键词命中即收录定类，
+// 且「智能体验」误命中「智能体」。新规则标题信号优先、消费品标题排除、分类标题优先。
+// 抓取脚本每小时还会清理库中无关条目；前端这层保证列表立刻干净、分类立刻正确。
+const NEWS_ROBOT_STRONG = ['机器人', '人形', '具身', '灵巧手', '机械臂', '四足', '双足', '仿人',
+  '运动控制', '遥操作', '宇树', '智元', '优必选', '波士顿动力', '擎天柱',
+  'humanoid', 'embodied', 'quadruped', 'biped', 'dexterous', 'manipulator', 'robot',
+  'isaac', 'mujoco', 'sim-to-real', 'sim2real', 'teleoperation', 'boston dynamics',
+  'optimus', 'agility robotics', 'apptronik'];
+const NEWS_AI_STRONG = ['大模型', '大语言模型', '语言模型', '多模态', '智能体', '人工智能', '生成式',
+  '神经网络', '深度学习', '机器学习', '推理模型', '开源模型', '通义', '豆包', '月之暗面',
+  '智谱', '阶跃', '混元', '文心', '讯飞星火', '腾讯元宝', '百川', '零一万物', '可灵', '即梦',
+  'ai模型', 'ai 模型', 'ai芯片', 'ai 芯片', 'ai搜索', 'ai 搜索', 'ai数据中心', 'ai 数据中心',
+  'ai安全', '算力', '火山引擎', '奥特曼', '英伟达', '预训练', '微调', '文生图', '文生视频', '编程助手',
+  'llm', 'vla', 'multimodal', 'agent', 'gpt', 'claude', 'gemini', 'deepseek', 'qwen', 'kimi',
+  'glm', 'openai', 'anthropic', 'deepmind', 'grok', 'llama', 'mistral', 'chatgpt', 'aigc',
+  'altman', 'amodei', 'hassabis', 'lecun', 'karpathy', 'nvidia', 'ai model', 'ai chip',
+  'ai safety', 'ai lab', 'model', 'inference', 'fine-tuning', 'moe', 'parameters', 'benchmark',
+  'transformer', 'diffusion', 'embedding', 'speech model', 'vision-language', 'open-weight',
+  'open weight', 'tokenizer', 'language model', 'foundation model', 'chatbot', 'copilot',
+  'sora', 'cursor', 'windsurf', 'devin', 'manus', 'runway', 'midjourney'];
+const NEWS_EXCLUDE_TITLE = ['电摩', '电动摩托', '电动车', '汽车', '新车', '轿车', 'suv', '手机发布',
+  '手机官宣', '系列手机', '游戏本', '笔记本', '平板电脑', '内存条', 'lpdimm', 'dram', '迷你主机',
+  '游戏', '电竞', '蛋白粉', '劲酒', '白酒', '电视', '耳机', '智能手表', '手环', '冰箱', '空调',
+  '洗衣机', 'ipod'];
+const NEWS_CORE_TITLE = ['机器人', '具身', '大模型', '智能体', '多模态', '人工智能', '模型'];
+const NEWS_EXEMPT_SOURCES = ['The Robot Report', 'Hugging Face Blog'];
+function assessNews(title, summary) {
+  const norm = (s) => String(s || '').toLowerCase()
+    .replace(/智能体验|智能体育/g, '智能').replace(/聊天机器人/g, '聊天模型');
+  const hits = (text, kws) => kws.filter((k) => text.includes(k));
+  const t = norm(title), s = norm(summary);
+  const tRobot = hits(t, NEWS_ROBOT_STRONG), tAI = hits(t, NEWS_AI_STRONG);
+  const tWeak = /(^|[^a-z])ai([^a-z]|$)/.test(t);
+  const sRobot = hits(s, NEWS_ROBOT_STRONG), sAI = hits(s, NEWS_AI_STRONG);
+  const excluded = NEWS_EXCLUDE_TITLE.some((k) => t.includes(k));
+  const core = NEWS_CORE_TITLE.some((k) => t.includes(k));
+  let keep = false;
+  if (excluded && !core) keep = false;
+  else if (tRobot.length || tAI.length) keep = true;
+  else if (tWeak && (sRobot.length || sAI.length)) keep = true;
+  else if (sRobot.length + sAI.length >= 2) keep = true;
+  let category = '科技新闻';
+  if (tRobot.length) category = '具身智能';
+  else if (tAI.length) category = (sRobot.length >= 2 && sRobot.length > sAI.length) ? '具身智能' : 'AI 大模型';
+  else if (sRobot.length && sRobot.length >= sAI.length) category = '具身智能';
+  else if (sAI.length) category = 'AI 大模型';
+  return { keep, category };
+}
+
 export const cloud = {
   enabled: cloudEnabled,
   get user() { return user; },
@@ -245,7 +295,7 @@ export const cloud = {
   // 长时间不返回，新闻页就永远停留在无缩略图的本地快照上（2026-12-22 00:40 线上
   // 核查就是这个症状）。8 秒超时 + 重试一次，仍失败返回 null 走快照兜底。
   // select 列表：全文三列（content / content_zh / content_lang）已接通，见迁移 SQL。
-  async loadNews(limit = 60) {
+  async loadNews(limit = 80) {
     const sb = getClient();
     if (!sb) return null;
     const fetchOnce = () => Promise.race([
@@ -263,13 +313,19 @@ export const cloud = {
     if (!data && this.lastNewsError) console.warn('[cloud] loadNews failed after 2 attempts:', this.lastNewsError.message || this.lastNewsError);
     try {
       if (!data || !data.length) return null;
-      return data.map(n => ({
-        id: String(n.id), title: n.title, summary: n.summary || '',
-        url: n.url, source: n.source_name || '', category: n.category || '科技新闻',
-        published: n.published_at ? String(n.published_at).slice(0, 10) : '',
-        image_url: n.image_url || '',
-        content: n.content || '', content_zh: n.content_zh || '', content_lang: n.content_lang || ''
-      }));
+      // 相关性过滤 + 分类修正（与抓取脚本同一套规则）：无关条目不进列表，
+      // 分类以标题信号为准，不用库里旧的关键词分类。
+      const mapped = data
+        .map(n => ({ n, a: assessNews(n.title, n.summary || '') }))
+        .filter(({ n, a }) => a.keep || NEWS_EXEMPT_SOURCES.includes(n.source_name))
+        .map(({ n, a }) => ({
+          id: String(n.id), title: n.title, summary: n.summary || '',
+          url: n.url, source: n.source_name || '', category: a.category,
+          published: n.published_at ? String(n.published_at).slice(0, 10) : '',
+          image_url: n.image_url || '',
+          content: n.content || '', content_zh: n.content_zh || '', content_lang: n.content_lang || ''
+        }));
+      return mapped.length ? mapped : null;
     } catch (e) { this.lastNewsError = e; console.warn('[cloud] loadNews mapping failed:', e); return null; }
   }
 };

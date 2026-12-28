@@ -367,6 +367,10 @@ p { margin: 0 0 .8em; }
 .news-thumb { width: 96px; height: 72px; flex: none; object-fit: cover; border-radius: 8px; background: var(--bg-soft); }
 .news-text { flex: 1; min-width: 0; }
 .news-hero { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: var(--radius); margin: 4px 0 16px; }
+/* 新闻详情：正文与头图同宽、左右边缘对齐（2026-12-28 用户指出正文比图片窄）。
+   只作用于新闻详情页，AI 文章/详情页的 .article-body 仍保持 760px 阅读宽度。 */
+.news-detail .article-body { max-width: none; }
+.news-orig-title { font-weight: 700; margin: 12px 0 8px; }
 .news-orig { margin: 18px 0; border-top: 1px solid var(--line); padding-top: 12px; }
 .news-orig summary { cursor: pointer; color: var(--ink-soft); font-size: 14px; }
 .news-orig .article-body { margin-top: 12px; color: var(--ink-soft); }

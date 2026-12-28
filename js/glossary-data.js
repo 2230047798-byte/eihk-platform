@@ -1,95 +1,1820 @@
 /* 术语词典数据：具身智能 / 人形机器人常用术语
    释义面向普通读者：只讲公认的通用概念，不写具体产品的参数与数字。
    rel: 关联站内课程/模块（course id，或 dc=数据采集、reducers=关节模组）。
-   see: 相关词条 id，详情页里互相跳转。 */
+   see: 相关词条 id，详情页里互相跳转。
+   detail/example: 详情页加厚介绍与真实案例（2026-12-29 导入 91 条）。
+   media: 复用站内已有图片/课程视频；无合适素材时留空，不造假图。 */
 window.GLOSSARY = {
-  categories: [
-    { id: "basics", name: "基础概念", en: "BASICS", desc: "先把最常碰到的词搞清楚：具身智能、人形机器人、自由度……" },
-    { id: "transmission", name: "传动与关节", en: "TRANSMISSION", desc: "减速器、电机、编码器：关节里那套把力变大的机械。" },
-    { id: "control", name: "驱动与控制", en: "CONTROL", desc: "驱动器、控制算法与上下位机：让机器人按想要的方式动起来。" },
-    { id: "perception", name: "感知", en: "PERCEPTION", desc: "激光雷达、深度相机、IMU、触觉：机器人认识世界的眼睛和皮肤。" },
-    { id: "intelligence", name: "智能与算法", en: "INTELLIGENCE", desc: "大模型、VLA、学习与仿真：机器人越变越聪明的办法。" },
-    { id: "deployment", name: "部署与应用", en: "DEPLOYMENT", desc: "从实验室到量产：端侧部署、安全与人机协作。" }
+  "categories": [
+    {
+      "id": "basics",
+      "name": "基础概念",
+      "en": "BASICS",
+      "desc": "先把最常碰到的词搞清楚：具身智能、人形机器人、自由度……"
+    },
+    {
+      "id": "transmission",
+      "name": "传动与关节",
+      "en": "TRANSMISSION",
+      "desc": "减速器、电机、编码器：关节里那套把力变大的机械。"
+    },
+    {
+      "id": "control",
+      "name": "驱动与控制",
+      "en": "CONTROL",
+      "desc": "驱动器、控制算法与上下位机：让机器人按想要的方式动起来。"
+    },
+    {
+      "id": "perception",
+      "name": "感知",
+      "en": "PERCEPTION",
+      "desc": "激光雷达、深度相机、IMU、触觉：机器人认识世界的眼睛和皮肤。"
+    },
+    {
+      "id": "intelligence",
+      "name": "智能与算法",
+      "en": "INTELLIGENCE",
+      "desc": "大模型、VLA、学习与仿真：机器人越变越聪明的办法。"
+    },
+    {
+      "id": "deployment",
+      "name": "部署与应用",
+      "en": "DEPLOYMENT",
+      "desc": "从实验室到量产：端侧部署、安全与人机协作。"
+    }
   ],
-  terms: [
-    { id: "embodied-ai", t: "具身智能", en: "Embodied Intelligence", cat: "basics", def: "智能体通过身体与物理世界持续互动来感知、学习和行动的智能形态。机器人不是只在屏幕里算答案，而是用手脚去碰、去试、去改，身体本身就是它理解世界的一部分。", rel: [], see: ["humanoid", "vla", "embodied-data"] },
-    { id: "humanoid", t: "人形机器人", en: "Humanoid Robot", cat: "basics", def: "外形与人体结构相似的机器人，通常有头、躯干、双臂、双腿或类人手掌。为人类环境而生：门把手、楼梯、工具都是按人的身体设计的，人形能直接用。", rel: [], see: ["embodied-ai", "dof", "end-effector"] },
-    { id: "end-effector", t: "末端执行器", en: "End Effector", cat: "basics", def: "机械臂或机器人手臂最末端、直接与物体接触并执行作业的装置。夹爪、灵巧手、吸盘、焊枪都是末端执行器，换不同的末端，同一条臂能干不同的活。", rel: ["hand", "gripper"], see: ["grasp", "manipulation", "payload"] },
-    { id: "dof", t: "自由度", en: "Degree of Freedom (DoF)", cat: "basics", def: "描述一个物体或机构能独立运动的方向数。人的手臂约有 7 个自由度；自由度越多，动作越灵活，但控制也越难。", rel: [], see: ["workspace", "singularity", "joint-module"] },
-    { id: "workspace", t: "工作空间", en: "Workspace", cat: "basics", def: "机器人末端执行器能够到达的所有位置的集合。手臂长度、关节活动范围决定了工作空间的大小和形状。", rel: [], see: ["dof", "singularity"] },
-    { id: "singularity", t: "奇异位形", en: "Singularity", cat: "basics", def: "机械臂在某些特殊姿态下，会突然失去一个方向的运动能力，像被卡住一样。规划动作时要避开奇异位形附近，否则关节速度会失控式地增大。", rel: [], see: ["dof", "workspace"] },
-    { id: "stiffness", t: "刚度", en: "Stiffness", cat: "basics", def: "结构在受力时抵抗变形的能力。刚度高，位置准、响应快；刚度低，受力后容易变形，但更能缓冲冲击。", rel: [], see: ["compliance", "impedance-control"] },
-    { id: "compliance", t: "柔顺性", en: "Compliance", cat: "basics", def: "与刚度相反的概念：受外力时顺着力产生位移、让着外力的能力。机器人拿鸡蛋、给人递东西都需要柔顺，否则轻轻一碰就可能捏碎或撞伤。", rel: [], see: ["stiffness", "impedance-control", "admittance-control"] },
-    { id: "payload", t: "负载", en: "Payload", cat: "basics", def: "机器人末端在保证性能的前提下能承载的最大重量。标称负载通常指手腕处能拿起的重量，超过它，精度和寿命都会打折。", rel: [], see: ["torque", "end-effector"] },
-    { id: "repeatability", t: "重复定位精度", en: "Repeatability", cat: "basics", def: "机器人多次执行同一指令回到同一位置时，落点之间的一致程度。精度高不等于重复定位精度高：每次都偏到同一个地方，重复性好但绝对位置不准。", rel: [], see: ["encoder", "backlash"] },
-    { id: "planetary-reducer", t: "行星减速器", en: "Planetary Reducer", cat: "transmission", def: "太阳轮在中间，几个行星轮围着它转，外圈是固定的内齿圈。输入转得快、输出转得慢，扭矩被放大，结构紧凑、能承受大负载，是人形机器人关节里最常见的减速形式之一。", rel: ["joint"], see: ["gear-ratio", "rv-reducer", "harmonic-reducer"] },
-    { id: "harmonic-reducer", t: "谐波减速器", en: "Harmonic Drive", cat: "transmission", def: "靠柔轮的弹性变形来传递运动：波发生器把柔轮撑成椭圆，柔轮与刚轮的齿数差让输出慢下来。速比大、体积小、几乎没有背隙，但柔轮是易损件。", rel: ["harmonic"], see: ["flexspline", "wave-generator", "gear-ratio", "backlash"] },
-    { id: "rv-reducer", t: "RV减速器", en: "RV Reducer", cat: "transmission", def: "先由一对齿轮减速，再由摆线轮与针齿啮合二次减速。刚性好、能扛很大的冲击负载，常用于机器人手臂根部和腰部的大关节。", rel: ["rv"], see: ["cycloidal-disc", "gear-ratio", "planetary-reducer"] },
-    { id: "gear-ratio", t: "减速比（速比）", en: "Gear Ratio", cat: "transmission", def: "输入转速与输出转速的比值。速比 4:1 意味着电机转 4 圈，输出轴只转 1 圈，扭矩大约放大 4 倍（要扣除效率损耗）。", rel: ["joint", "harmonic", "rv"], see: ["torque", "planetary-reducer"] },
-    { id: "backlash", t: "背隙", en: "Backlash", cat: "transmission", def: "齿轮啮合时齿与齿之间的微小间隙。换向时要先走完这段空程，输出才会动，表现为定位时的抖动和迟滞。谐波减速器的背隙几乎为零，是它的一大优点。", rel: ["harmonic"], see: ["repeatability", "harmonic-reducer"] },
-    { id: "frameless-motor", t: "无框力矩电机", en: "Frameless Torque Motor", cat: "transmission", def: "只有定子和转子、没有外壳和轴承的电机，直接嵌进关节里用。转速低、扭矩大、响应快，是机器人关节的标配动力源。", rel: ["joint"], see: ["servo-motor", "joint-module", "torque"] },
-    { id: "joint-module", t: "关节模组", en: "Joint Module", cat: "transmission", def: "把电机、减速器、编码器、驱动板集成在一个单元里的关节总成。人形机器人全身由几十个这样的模组拼成，换一个模组就能换掉一整段关节功能。", rel: ["joint"], see: ["frameless-motor", "encoder", "driver", "planetary-reducer"] },
-    { id: "encoder", t: "编码器", en: "Encoder", cat: "transmission", def: "测量转子或输出轴转了多少角度的传感器。控制器靠它知道关节现在的位置，才谈得上精确控制；分增量式和绝对式两种。", rel: ["joint"], see: ["closed-loop", "repeatability", "joint-module"] },
-    { id: "torque", t: "扭矩", en: "Torque", cat: "transmission", def: "让物体转动的力，等于力乘以力臂。机器人关节的扭矩决定了它能举多重、跑多快、被推一把后能不能站住。", rel: [], see: ["gear-ratio", "frameless-motor", "torque-control"] },
-    { id: "servo-motor", t: "伺服电机", en: "Servo Motor", cat: "transmission", def: "带反馈的电机：转多快、转到哪，都有编码器盯着并随时纠正。机器人关节里用的基本都是伺服电机，而不是普通电机。", rel: [], see: ["frameless-motor", "encoder", "driver"] },
-    { id: "ball-screw", t: "滚珠丝杠", en: "Ball Screw", cat: "transmission", def: "把旋转运动变成直线运动的传动件，靠滚珠在丝杠与螺母之间滚动来传力。夹爪的开合、直线关节的伸缩常用它，效率高、摩擦小。", rel: ["gripper"], see: ["end-effector"] },
-    { id: "tendon-drive", t: "腱绳传动", en: "Tendon Drive", cat: "transmission", def: "像人的肌腱一样，用绳子把掌心的电机和手指连起来：电机收绳，手指就弯。电机可以藏在掌心，手指做得细长，但绳子会磨损、需要定期张紧。", rel: ["hand"], see: ["end-effector", "manipulation"] },
-    { id: "cycloidal-disc", t: "摆线轮", en: "Cycloidal Disc", cat: "transmission", def: "RV 减速器里的核心零件，边缘是一圈摆线齿，与固定的针齿啮合滚动。摆线轮每转一圈，输出只前进一个齿距，速比就是这么来的。", rel: ["rv"], see: ["rv-reducer", "gear-ratio"] },
-    { id: "flexspline", t: "柔轮", en: "Flexspline", cat: "transmission", def: "谐波减速器里那个能弹性变形的薄壁杯形齿轮。被波发生器撑成椭圆后与刚轮啮合，齿数差决定速比；它也是谐波减速器里最容易疲劳的零件。", rel: ["harmonic"], see: ["harmonic-reducer", "wave-generator"] },
-    { id: "wave-generator", t: "波发生器", en: "Wave Generator", cat: "transmission", def: "谐波减速器里的椭圆形凸轮，装在柔轮里面，撑着柔轮变形并旋转。波发生器转一圈，柔轮与刚轮的啮合点就绕一圈。", rel: ["harmonic"], see: ["harmonic-reducer", "flexspline"] }
-,
-    { id: "driver", t: "驱动器（电机驱动器）", en: "Motor Driver", cat: "control", def: "接收上位机或控制器的指令，把电池的电变成驱动电机的三相电流的电路板。上面有功率管、电容、电流采样和通信接口，是关节的“肌肉电源”。", rel: ["internal-driver"], see: ["foc", "joint-module", "can-bus"] },
-    { id: "foc", t: "磁场定向控制（FOC）", en: "Field-Oriented Control (FOC)", cat: "control", def: "把电机电流分解成产生磁场的分量和产生转矩的分量，分别精确控制的算法。让无刷电机转得又稳又顺、发热又小，是机器人关节驱动的标准算法。", rel: ["internal-driver"], see: ["driver", "servo-motor"] },
-    { id: "closed-loop", t: "闭环控制", en: "Closed-loop Control", cat: "control", def: "一边测、一边调：传感器不断报告实际位置与目标的差距，控制器按差距补电流。拿稳东西后电机还在出力，就是闭环在工作。", rel: ["hand"], see: ["encoder", "pid", "torque-control"] },
-    { id: "position-control", t: "位置控制", en: "Position Control", cat: "control", def: "控制目标是“转到指定角度”：给一个角度，关节转过去并停住。机械臂按轨迹运动时，底层就是位置控制。", rel: [], see: ["torque-control", "closed-loop"] },
-    { id: "torque-control", t: "力矩控制", en: "Torque Control", cat: "control", def: "控制目标是“输出指定的力或力矩”，而不是位置。机器人推、拉、扶、抱人时用力矩控制，才能做到力气可大可小、收放自如。", rel: [], see: ["position-control", "torque", "impedance-control"] },
-    { id: "impedance-control", t: "阻抗控制", en: "Impedance Control", cat: "control", def: "让关节对外力表现出设定的“弹簧 + 阻尼”特性：被推时顺着让一点，推力消失后再弹回来。机器人与人近距离协作时的安全感主要靠它。", rel: [], see: ["compliance", "admittance-control", "torque-control"] },
-    { id: "admittance-control", t: "导纳控制", en: "Admittance Control", cat: "control", def: "与阻抗控制互补：先测外力，再按设定的柔顺程度算出该让多少位置。力传感器装在末端时，常用这种方式实现柔顺。", rel: [], see: ["impedance-control", "compliance", "force-sensor"] },
-    { id: "motion-control", t: "运动控制", en: "Motion Control", cat: "control", def: "统筹机器人全身动作的控制：走路、保持平衡、抬手、转身，都要协调几十个关节按同一节拍运动。", rel: ["upper-lower"], see: ["whole-body-control", "gait", "zmp"] },
-    { id: "whole-body-control", t: "全身控制", en: "Whole-body Control (WBC)", cat: "control", def: "把质心、支撑、姿态、末端任务当成一个整体来算的控制方法。走路时上身不晃、手里还端着水，靠的就是全身控制。", rel: ["upper-lower"], see: ["motion-control", "com", "support-polygon", "mpc"] },
-    { id: "zmp", t: "零力矩点（ZMP）", en: "Zero Moment Point (ZMP)", cat: "control", def: "地面上合力作用的那个点：只要它落在支撑多边形里，机器人就不会倒。走路控制的核心，就是让 ZMP 始终待在安全区内。", rel: ["upper-lower"], see: ["support-polygon", "com", "gait"] },
-    { id: "support-polygon", t: "支撑多边形", en: "Support Polygon", cat: "control", def: "双脚与地面接触点围成的区域。站立时它就是两只脚的包络；走路时它随迈步不断变化，是判断会不会摔倒的边界。", rel: ["upper-lower"], see: ["zmp", "com", "gait"] },
-    { id: "com", t: "质心", en: "Center of Mass (CoM)", cat: "control", def: "身体质量分布的中心点。质心的位置和速度决定了机器人稳不稳；控制走路，本质上就是控制质心怎么移动。", rel: ["upper-lower"], see: ["zmp", "support-polygon", "whole-body-control"] },
-    { id: "gait", t: "步态", en: "Gait", cat: "control", def: "走路、跑步时双腿交替运动的规律：哪只脚先着地、迈多大步、身体怎么起伏。不同的步态对应不同的速度和稳定性。", rel: ["upper-lower"], see: ["zmp", "motion-control"] },
-    { id: "mpc", t: "模型预测控制（MPC）", en: "Model Predictive Control (MPC)", cat: "control", def: "先用模型预测未来几步会发生什么，再选出最优控制量的算法。算得多、算得准，但对算力要求高，常用于人形机器人的步态规划。", rel: [], see: ["whole-body-control", "pid"] },
-    { id: "pid", t: "PID 控制", en: "PID Control", cat: "control", def: "按“现在差多少、过去累计差多少、差距变化多快”三项来纠正的经典控制方法。简单、好用，机器人关节底层大多离不开它。", rel: [], see: ["closed-loop", "mpc"] },
-    { id: "can-bus", t: "CAN 总线", en: "CAN Bus", cat: "control", def: "机器人内部常用的通信总线：一条线把所有关节的驱动器串起来，控制器用它发指令、收反馈。抗干扰强，汽车里也在用。", rel: ["internal-driver", "upper-lower"], see: ["ethercat", "driver", "host-computer"] },
-    { id: "ethercat", t: "EtherCAT", en: "EtherCAT", cat: "control", def: "一种工业以太网实时通信协议，数据像接力一样在节点间快速传递。需要微秒级同步的场合——比如几十个关节同时动作——常用它。", rel: ["upper-lower"], see: ["can-bus", "real-time"] },
-    { id: "host-computer", t: "上位机", en: "Host Computer", cat: "control", def: "负责感知、决策与规划的那一层“大脑”：看摄像头、想路线、发指令，自己不直接碰电机。", rel: ["upper-lower"], see: ["lower-computer", "can-bus"] },
-    { id: "lower-computer", t: "下位机", en: "Lower Computer", cat: "control", def: "直接驱动电机的那一层：收上位机的指令，算电流、控转速、读编码器，实时性要求极高。", rel: ["upper-lower"], see: ["host-computer", "driver", "real-time"] },
-    { id: "real-time", t: "实时性", en: "Real-time", cat: "control", def: "控制指令必须在规定时间内送达、过期作废的特性。下位机的控制周期常以毫秒甚至微秒计，晚到一步，关节就可能抖一下。", rel: ["upper-lower"], see: ["lower-computer", "ethercat"] },
-    { id: "lidar", t: "激光雷达", en: "LiDAR", cat: "perception", def: "向周围发射激光并测回波时间，算出每个方向物体的距离，从而画出三维点云。机器人靠它看清房间的形状、定位自己的位置。", rel: ["lidar"], see: ["point-cloud", "slam", "depth-camera"] },
-    { id: "depth-camera", t: "深度相机", en: "Depth Camera", cat: "perception", def: "同时输出彩色图像和每个像素的距离的相机。看得见东西离自己多远，是机器人抓取和避障的常用眼睛。", rel: ["depth-camera"], see: ["rgbd", "tof", "structured-light", "point-cloud"] },
-    { id: "imu", t: "惯性测量单元（IMU）", en: "Inertial Measurement Unit (IMU)", cat: "perception", def: "由加速度计和陀螺仪组成，测身体的加速度和角速度。机器人靠它知道自己有没有倾斜、转了多少，是保持平衡的第一道防线。", rel: ["imu"], see: ["com", "slam"] },
-    { id: "tactile-sensor", t: "触觉传感器", en: "Tactile Sensor", cat: "perception", def: "装在指尖或手掌、能感知接触与压力的传感器。捏鸡蛋不捏碎、摸到东西才用力，全靠它先报信。", rel: ["hand"], see: ["force-sensor", "grasp", "closed-loop"] },
-    { id: "force-sensor", t: "力传感器", en: "Force Sensor", cat: "perception", def: "测量接触力的大小和方向的传感器；六维力传感器能同时测三个方向的力和三个方向的力矩。装在手腕或脚底，告诉机器人“我碰到东西了，用了多大劲”。", rel: ["gripper"], see: ["tactile-sensor", "admittance-control", "collision-detection"] },
-    { id: "point-cloud", t: "点云", en: "Point Cloud", cat: "perception", def: "由成千上万个带三维坐标的点组成的集合，是激光雷达和深度相机输出的原始数据。机器人眼中的世界，最初就是一团点云。", rel: ["lidar", "depth-camera"], see: ["lidar", "depth-camera", "slam"] },
-    { id: "slam", t: "即时定位与建图（SLAM）", en: "Simultaneous Localization and Mapping (SLAM)", cat: "perception", def: "机器人在陌生环境里一边走、一边画地图、一边确定自己在图上位置的技术。扫地机器人、巡检机器人都靠它。", rel: ["lidar"], see: ["lidar", "point-cloud", "imu"] },
-    { id: "rgbd", t: "RGB-D", en: "RGB-D", cat: "perception", def: "彩色图像（RGB）加上深度图（D）的合称。深度相机输出的就是 RGB-D 数据：既知道东西长什么样，也知道它离多远。", rel: ["depth-camera"], see: ["depth-camera", "point-cloud"] },
-    { id: "calibration", t: "标定", en: "Calibration", cat: "perception", def: "消除传感器安装误差、让测量值与真实值对齐的过程。比如手眼标定，就是让相机看到的和手臂摸到的用同一套坐标说话。", rel: [], see: ["imu", "depth-camera"] },
-    { id: "tof", t: "飞行时间法（ToF）", en: "Time of Flight (ToF)", cat: "perception", def: "测光从发出到返回的时间来算距离的方法。多数深度相机和部分激光雷达都用它，测得快、结构简单。", rel: ["depth-camera"], see: ["depth-camera", "lidar"] },
-    { id: "structured-light", t: "结构光", en: "Structured Light", cat: "perception", def: "向物体投射编码光斑或条纹、再从变形反推深度的方法。近距离精度高，常用于桌面级深度相机。", rel: ["depth-camera"], see: ["depth-camera", "tof"] }
-,
-    { id: "foundation-model", t: "基础模型（大模型）", en: "Foundation Model", cat: "intelligence", def: "在海量数据上预训练、能泛化到很多任务的大型模型。语言大模型、视觉大模型都属于这一类；具身智能要用的，是能直接指挥机器人身体的版本。", rel: [], see: ["vla", "vlm", "world-model"] },
-    { id: "vla", t: "视觉-语言-动作模型（VLA）", en: "Vision-Language-Action Model (VLA)", cat: "intelligence", def: "能同时看图像、听懂语言指令、直接输出机器人动作的模型。“把桌上的杯子递给我”——它看、它懂、它动手，一条链路走完。", rel: [], see: ["vlm", "foundation-model", "embodied-ai"] },
-    { id: "world-model", t: "世界模型", en: "World Model", cat: "intelligence", def: "在脑子里模拟“如果我这么做，世界会变成什么样”的模型。机器人先在想象中试错，再到现实里动手，能少摔很多跟头。", rel: [], see: ["simulation", "foundation-model", "reinforcement-learning"] },
-    { id: "vlm", t: "视觉语言模型（VLM）", en: "Vision-Language Model (VLM)", cat: "intelligence", def: "能同时理解图像和文字的模型：看图说话、按图索骥。VLA 通常就是在 VLM 的基础上再接一个动作输出头。", rel: [], see: ["vla", "foundation-model"] },
-    { id: "reinforcement-learning", t: "强化学习", en: "Reinforcement Learning", cat: "intelligence", def: "让智能体在与环境互动中靠奖励和惩罚自己学会策略的学习方法。机器人走路、抓取，很多都是先在仿真里用强化学习练出来的。", rel: [], see: ["simulation", "world-model", "imitation-learning"] },
-    { id: "imitation-learning", t: "模仿学习", en: "Imitation Learning", cat: "intelligence", def: "直接学人的示范动作：人演示几遍，机器人照着做。数据采集的意义就在这里——人的操作就是最好的教材。", rel: ["dc"], see: ["demonstration", "data-collection", "teleoperation"] },
-    { id: "teleoperation", t: "遥操作", en: "Teleoperation", cat: "intelligence", def: "人在远处通过手柄、VR 或主从臂实时操控机器人。既是数据采集的方法，也是机器人现阶段最可靠的作业方式。", rel: ["dc"], see: ["demonstration", "data-collection", "imitation-learning"] },
-    { id: "demonstration", t: "示教", en: "Demonstration", cat: "intelligence", def: "人手把手带机器人做一遍，让它记录下动作与传感数据。示教的质量直接决定机器人学得像不像。", rel: ["dc"], see: ["teleoperation", "imitation-learning", "data-collection"] },
-    { id: "data-collection", t: "数据采集", en: "Data Collection", cat: "intelligence", def: "系统地记录机器人或人操作过程中的图像、动作、力等数据，用来训练模型。没有好的数据，再好的算法也学不会干活。", rel: ["dc"], see: ["embodied-data", "demonstration", "teleoperation"] },
-    { id: "embodied-data", t: "具身数据", en: "Embodied Data", cat: "intelligence", def: "带身体感受的数据：不只是“看见了什么”，还有“手怎么动、用了多大劲、碰到什么”。具身智能的燃料就是这种数据。", rel: ["dc"], see: ["data-collection", "embodied-ai", "sim2real"] },
-    { id: "sim2real", t: "仿真到现实迁移（Sim2Real）", en: "Sim-to-Real Transfer (Sim2Real)", cat: "intelligence", def: "把仿真里练出来的技能搬到真实机器人身上的技术。仿真与现实总有差距，缩短这个差距，是机器人落地的关键一步。", rel: [], see: ["simulation", "digital-twin", "reinforcement-learning"] },
-    { id: "digital-twin", t: "数字孪生", en: "Digital Twin", cat: "intelligence", def: "在计算机里给真实机器人建一个实时同步的虚拟替身。先在替身身上试动作、排故障，再让真身动手，更安全、更便宜。", rel: [], see: ["simulation", "sim2real"] },
-    { id: "simulation", t: "仿真", en: "Simulation", cat: "intelligence", def: "在虚拟环境里模拟机器人、物体与物理规律。训练、测试、验证都能在仿真里先跑成千上万次，再上真机。", rel: [], see: ["sim2real", "digital-twin", "world-model"] },
-    { id: "edge-deployment", t: "端侧部署", en: "Edge Deployment", cat: "deployment", def: "把模型跑在机器人自己的芯片上，而不是发到云端算。延迟低、不断网也能用，但对芯片算力和模型体积要求高。", rel: [], see: ["cloud-computing", "real-time"] },
-    { id: "cloud-computing", t: "云端", en: "Cloud", cat: "deployment", def: "把重计算放到远程服务器上做。算力大、模型可以很大，但依赖网络，延迟也更高。", rel: [], see: ["edge-deployment"] },
-    { id: "mass-production", t: "量产", en: "Mass Production", cat: "deployment", def: "从一台样机到成千上万台稳定出货的过程。量产考验的是供应链、一致性与成本，不只是技术本身。", rel: [], see: ["repeatability", "functional-safety"] },
-    { id: "human-robot-interaction", t: "人机交互（HRI）", en: "Human-Robot Interaction (HRI)", cat: "deployment", def: "人与机器人如何相处：怎么下指令、怎么判断它听懂了、靠近它安不安全。家用、服务场景里，人机交互和机械本身一样重要。", rel: [], see: ["functional-safety", "compliance"] },
-    { id: "functional-safety", t: "功能安全", en: "Functional Safety", cat: "deployment", def: "机器人出故障或被误操作时，仍能保证人不受伤、物不损坏的设计与机制。力限制、急停、碰撞检测都属于这一层。", rel: [], see: ["collision-detection", "human-robot-interaction", "torque-control"] },
-    { id: "collision-detection", t: "碰撞检测", en: "Collision Detection", cat: "deployment", def: "机器人发现自己撞到东西（或人）后立刻停下或卸力的能力。靠力传感器、电流突变或视觉共同实现。", rel: [], see: ["functional-safety", "force-sensor", "impedance-control"] },
-    { id: "grasp", t: "抓取", en: "Grasp", cat: "deployment", def: "手指或夹爪合围并拿稳物体的动作。抓取的难点不在“捏住”，而在“捏多紧、从哪个角度捏、拿起来后会不会滑”。", rel: ["hand", "gripper"], see: ["manipulation", "tactile-sensor", "end-effector"] },
-    { id: "manipulation", t: "操作（灵巧操作）", en: "Manipulation", cat: "deployment", def: "比抓取更进一步：拿着东西还能翻转、拧动、装配。灵巧手存在的意义，就是把操作从“夹住”做到“会用”。", rel: ["hand"], see: ["grasp", "tendon-drive", "end-effector"] }
+  "terms": [
+    {
+      "id": "embodied-ai",
+      "t": "具身智能",
+      "en": "Embodied Intelligence",
+      "cat": "basics",
+      "def": "智能体通过身体与物理世界持续互动来感知、学习和行动的智能形态。机器人不是只在屏幕里算答案，而是用手脚去碰、去试、去改，身体本身就是它理解世界的一部分。",
+      "rel": [],
+      "see": [
+        "humanoid",
+        "vla",
+        "embodied-data",
+        "world-model"
+      ],
+      "detail": "具身智能强调智能必须长在身体里：机器人靠相机、触觉、关节力矩等传感器感知物理世界，再用手脚去试探、抓取、行走，在与环境的持续互动中学习。它和只在屏幕里回答问题的聊天 AI 的根本区别是：答案要经得起物理定律的检验——抓空了就是抓空了，重心偏了就会摔。身体的形态（几条腿、几根手指、关节多有力）会反过来决定它能学会什么技能，所以具身智能的研究同时横跨大模型、控制、机械和传感，是这两年机器人行业最核心的一条主线。",
+      "example": "宇树 G1 在演示里能自己起身、跑跳、翻跟头，靠的不是预先写死的动作脚本，而是强化学习在仿真里练出的全身控制策略，部署到真机后根据 IMU 和关节反馈实时修正姿态——这就是具身智能「边动边学」的典型样子。",
+      "media": {
+        "image": "assets/robots/unitree-g1.webp"
+      }
+    },
+    {
+      "id": "humanoid",
+      "t": "人形机器人",
+      "en": "Humanoid Robot",
+      "cat": "basics",
+      "def": "外形与人体结构相似的机器人，通常有头、躯干、双臂、双腿或类人手掌。为人类环境而生：门把手、楼梯、工具都是按人的身体设计的，人形能直接用。",
+      "rel": [],
+      "see": [
+        "embodied-ai",
+        "dof",
+        "end-effector",
+        "gait"
+      ],
+      "detail": "人形机器人是按人体结构设计的机器人：头、躯干、双臂、双手、双腿。做成人形不是为了好看，而是为了兼容为人类设计的环境——楼梯、门把手、货架、工具、汽车座椅都是按人的身高臂展做的，人形机器人不用改造场景就能直接上岗。代价是双足行走本身就是高难度平衡问题，关节数量多、成本高。行业里常把只有上半身或轮式底盘加双臂的形态也归入广义人形，选型时要看清它到底能不能走、能不能上下楼梯。",
+      "example": "乐聚夸父 Kuavo 在工厂和展厅里做搬运、巡检演示；特斯拉 Optimus 主打进自家工厂干活。两者都是双足双臂的人形路线，目标都是钻进现成的人类工位，而不是让工厂为机器人重建产线。",
+      "media": {
+        "image": "assets/robots/kuavo-4pro.png"
+      }
+    },
+    {
+      "id": "end-effector",
+      "t": "末端执行器",
+      "en": "End Effector",
+      "cat": "basics",
+      "def": "机械臂或机器人手臂最末端、直接与物体接触并执行作业的装置。夹爪、灵巧手、吸盘、焊枪都是末端执行器，换不同的末端，同一条臂能干不同的活。",
+      "rel": [
+        "hand",
+        "gripper"
+      ],
+      "see": [
+        "grasp",
+        "manipulation",
+        "payload",
+        "tendon-drive"
+      ],
+      "detail": "末端执行器是手臂最末端真正干活的那部分，相当于人的手。常见形态有两指夹爪、五指灵巧手、吸盘、焊枪、拧紧工具等。同一条机械臂换上不同末端，就能从抓箱子切换到拧螺丝，所以末端是机器人通用性的关键一环。选型要看三件事：能抓多重（负载）、能抓多细（精度和指尖触觉）、换装方不方便（快换接口）。人形机器人多用灵巧手或二指夹爪，工业臂则按工序定制末端。",
+      "example": "平台拆解课里的二指夹爪就是一种末端执行器：电机经丝杠推动两指开合，夹住零件；而灵巧手课程里的五指手能做捏、握、勾等更复杂的抓法，同一条手臂装上它，能力立刻从「夹」升级到「拿捏」。",
+      "media": {
+        "image": "assets/exploded/gripper-v2-exploded.png",
+        "video": "assets/videos/gripper-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "dof",
+      "t": "自由度",
+      "en": "Degree of Freedom (DoF)",
+      "cat": "basics",
+      "def": "描述一个物体或机构能独立运动的方向数。人的手臂约有 7 个自由度；自由度越多，动作越灵活，但控制也越难。",
+      "rel": [],
+      "see": [
+        "workspace",
+        "singularity",
+        "joint-module",
+        "whole-body-control"
+      ],
+      "detail": "自由度指一个机构能独立运动的方向数。一个旋转关节贡献 1 个自由度；人的手臂从肩到腕约 7 个，所以手能以各种姿态够到同一个位置。机器人整机自由度常把全身关节相加来报数，数字越大通常越灵活，但每个自由度都要电机、驱动、传感和控制算法，成本与故障点也随之增加。看参数时要注意口径：有的厂商把灵巧手手指也算进去，有的只算躯干四肢，横向对比前先对齐口径。",
+      "example": "宇树 G1 官方公布的整机自由度在二十多个量级（不同版本口径不同），腿部每条腿多个关节负责迈步和平衡，手臂负责摆臂和抓取；自由度分配不合理，再多的总数也换不来好动作。",
+      "media": {}
+    },
+    {
+      "id": "workspace",
+      "t": "工作空间",
+      "en": "Workspace",
+      "cat": "basics",
+      "def": "机器人末端执行器能够到达的所有位置的集合。手臂长度、关节活动范围决定了工作空间的大小和形状。",
+      "rel": [],
+      "see": [
+        "dof",
+        "singularity",
+        "payload"
+      ],
+      "detail": "工作空间是末端执行器能到达的全部位置集合，形状由臂长和关节活动范围决定。手臂伸直时够得最远，但那个姿态往往接近奇异位形、发不上力，所以真正好用的「灵巧工作空间」比几何可达范围小一圈。做工位布局时，要把货架高度、桌面进深和机器人站位一起算，让目标物落在灵巧区里；够不着或总在边缘伸手，是现场调试最常见的坑。",
+      "example": "仓库里让机器人从货架取箱子，如果货架太高，机器人每次都要踮脚伸直手臂，既慢又容易失衡；把货架层高调进它胸口附近的灵巧区，成功率和速度都会明显提升。",
+      "media": {}
+    },
+    {
+      "id": "singularity",
+      "t": "奇异位形",
+      "en": "Singularity",
+      "cat": "basics",
+      "def": "机械臂在某些特殊姿态下，会突然失去一个方向的运动能力，像被卡住一样。规划动作时要避开奇异位形附近，否则关节速度会失控式地增大。",
+      "rel": [],
+      "see": [
+        "dof",
+        "workspace",
+        "motion-control"
+      ],
+      "detail": "奇异位形是关节排布到某个特殊姿态时，末端在某个方向上突然失去运动能力的位置，典型情况是手臂完全伸直、两个转轴重合。这时想让手往某个方向挪一点点，关节却需要以极大速度转动，控制上会抖动甚至报错。运动规划会主动绕开奇异区，机械设计上也会用关节限位把危险姿态挡在外面。理解它，就能理解为什么机器人明明「够得着」却不愿意伸直手臂去拿。",
+      "example": "六轴工业臂手腕三轴交于一点时就是腕部奇异：手腕姿态微调会引发关节疯狂旋转。编程员给轨迹留余量、避免手腕完全伸直，就是在躲这个坑。",
+      "media": {}
+    },
+    {
+      "id": "stiffness",
+      "t": "刚度",
+      "en": "Stiffness",
+      "cat": "basics",
+      "def": "结构在受力时抵抗变形的能力。刚度高，位置准、响应快；刚度低，受力后容易变形，但更能缓冲冲击。",
+      "rel": [],
+      "see": [
+        "compliance",
+        "impedance-control",
+        "backlash"
+      ],
+      "detail": "刚度是结构或关节抵抗变形的能力：同样的力，刚度越高，位移越小。机器人关节刚度来自减速器、轴承、连杆和控制算法的共同作用。刚度高，定位准、响应快，但撞上东西时冲击也大；刚度低则柔顺安全，却容易晃、精度差。维修时若发现某个关节「发软」、带载下沉明显，往往是减速器磨损、背隙变大或力矩控制参数漂移的信号，需要逐项排查。",
+      "example": "谐波减速器的柔轮天生带弹性，关节刚度比 RV 减速器低一截，所以高精度重载的工业臂腰部多用 RV，手腕等轻载关节才用谐波——刚度需求决定选型。",
+      "media": {}
+    },
+    {
+      "id": "compliance",
+      "t": "柔顺性",
+      "en": "Compliance",
+      "cat": "basics",
+      "def": "与刚度相反的概念：受外力时顺着力产生位移、让着外力的能力。机器人拿鸡蛋、给人递东西都需要柔顺，否则轻轻一碰就可能捏碎或撞伤。",
+      "rel": [],
+      "see": [
+        "stiffness",
+        "impedance-control",
+        "admittance-control",
+        "force-sensor"
+      ],
+      "detail": "柔顺性是机器人「让着点」的本事：接触到人或物体时能顺势退让，而不是硬顶。它可以来自机械结构（如串联弹性驱动、柔性指尖），也可以来自控制算法（阻抗/导纳控制把关节模拟成弹簧阻尼）。柔顺是人机协作和精细装配的前提：插销入孔时靠柔顺自动找正，抓鸡蛋时靠柔顺控制握力。没有柔顺，再聪明的视觉也救不了「一碰就碎、一撞就停」。",
+      "example": "平台触觉/力觉课程里的抓鸡蛋演示就是柔顺控制：指尖力反馈实时调节握力，握得住又不捏碎；换成纯位置控制的硬夹爪，鸡蛋早就碎了。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "payload",
+      "t": "负载",
+      "en": "Payload",
+      "cat": "basics",
+      "def": "机器人末端在保证性能的前提下能承载的最大重量。标称负载通常指手腕处能拿起的重量，超过它，精度和寿命都会打折。",
+      "rel": [],
+      "see": [
+        "torque",
+        "end-effector",
+        "joint-module"
+      ],
+      "detail": "负载指机器人能稳定搬运的最大重量，通常指末端负载；人形机器人还会区分单臂负载、双臂合抱负载和行走时能背负的重量。负载能力受关节扭矩、减速器强度、整机平衡和电池续航共同限制，标称值往往是在特定姿态下的最大值，手臂伸得越远能举的越轻。选型和派活时要留余量，长期满负载运行会加速减速器磨损、电机发热，也是故障高发原因。",
+      "example": "展厅演示里人形机器人抱起一箱水走几步很吸睛，但真到仓库班次里，工程师会把单件重量控制在标称负载的七八成以内，保证连续作业不发热、不掉速。",
+      "media": {
+        "image": "assets/robots/ubtech-walker-s2.png"
+      }
+    },
+    {
+      "id": "repeatability",
+      "t": "重复定位精度",
+      "en": "Repeatability",
+      "cat": "basics",
+      "def": "机器人多次执行同一指令回到同一位置时，落点之间的一致程度。精度高不等于重复定位精度高：每次都偏到同一个地方，重复性好但绝对位置不准。",
+      "rel": [],
+      "see": [
+        "encoder",
+        "backlash",
+        "calibration"
+      ],
+      "detail": "重复定位精度指机器人反复回到同一个位置时，实际落点散布有多大。它和「绝对精度」不同：一台机器人可以每次都精准地停在同一个错误位置上，重复精度很好但绝对精度差。重复精度由编码器分辨率、减速器背隙、结构刚度和温度漂移决定，是产线装配、点胶、焊接等工序的核心指标。验收时通常让机器人对同一个点往返几十次，用测量仪看散布范围。",
+      "example": "手机产线上的点胶工位要求胶路位置次次一致，靠的就是重复定位精度；背隙变大的旧关节会出现落点飘移，胶路越走越偏，这就是要换减速器的信号。",
+      "media": {}
+    },
+    {
+      "id": "planetary-reducer",
+      "t": "行星减速器",
+      "en": "Planetary Reducer",
+      "cat": "transmission",
+      "def": "太阳轮在中间，几个行星轮围着它转，外圈是固定的内齿圈。输入转得快、输出转得慢，扭矩被放大，结构紧凑、能承受大负载，是人形机器人关节里最常见的减速形式之一。",
+      "rel": [
+        "joint"
+      ],
+      "see": [
+        "gear-ratio",
+        "rv-reducer",
+        "harmonic-reducer",
+        "joint-module"
+      ],
+      "detail": "行星减速器由太阳轮、行星轮、齿圈和行星架组成：电机驱动中心太阳轮，几个行星轮一边自转一边绕太阳轮公转，动力经行星架输出。它结构紧凑、承载均匀、效率高、成本低，是人形机器人关节里最常见的减速方案，单级减速比通常在个位数到十几。缺点是背隙相对明显、级数多了体积涨得快。平台关节模组课程拆的就是行星减速器关节：无框电机加行星轮系加编码器加驱动板，一体化封装。",
+      "example": "宇树 G1 等多数人形机器人的腿部关节用的就是行星减速方案：电机高速小扭矩，经行星轮系降速增扭后驱动大腿摆动，整机才能又快又有劲地跑跳。",
+      "media": {
+        "image": "assets/exploded/joint-exploded.png",
+        "video": "assets/videos/joint-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "harmonic-reducer",
+      "t": "谐波减速器",
+      "en": "Harmonic Drive",
+      "cat": "transmission",
+      "def": "靠柔轮的弹性变形来传递运动：波发生器把柔轮撑成椭圆，柔轮与刚轮的齿数差让输出慢下来。速比大、体积小、几乎没有背隙，但柔轮是易损件。",
+      "rel": [
+        "harmonic"
+      ],
+      "see": [
+        "flexspline",
+        "wave-generator",
+        "gear-ratio",
+        "backlash"
+      ],
+      "detail": "谐波减速器靠柔轮的弹性变形传递动力：椭圆形的波发生器塞进薄壁柔轮，把柔轮撑成椭圆，椭圆长轴两端的齿与刚轮啮合，波发生器转一圈，柔轮只错动几个齿，于是得到很大的减速比。它体积小、重量轻、背隙极小、传动精度高，特别适合手腕、手指等空间紧张的关节；代价是柔轮反复变形会疲劳，刚度和抗冲击不如 RV，价格也更高。寿命管理上要关注柔轮的疲劳裂纹。",
+      "example": "协作机器人和灵巧手的腕部关节大量使用谐波减速器：地方只有拳头大，却要大减速比和零背隙，谐波的薄壁柔轮正好塞得进去。选型时还要核对额定寿命。",
+      "media": {
+        "image": "assets/exploded/harmonic-drive-exploded.png",
+        "video": "assets/videos/harmonic-drive-lesson.mp4"
+      }
+    },
+    {
+      "id": "rv-reducer",
+      "t": "RV减速器",
+      "en": "RV Reducer",
+      "cat": "transmission",
+      "def": "先由一对齿轮减速，再由摆线轮与针齿啮合二次减速。刚性好、能扛很大的冲击负载，常用于机器人手臂根部和腰部的大关节。",
+      "rel": [
+        "rv"
+      ],
+      "see": [
+        "cycloidal-disc",
+        "gear-ratio",
+        "planetary-reducer",
+        "stiffness"
+      ],
+      "detail": "RV 减速器是两级传动：第一级行星齿轮，第二级摆线针轮——曲轴带动摆线轮做偏心摆动，摆线轮与针齿啮合差齿输出。它刚度高、抗冲击、寿命长、精度保持性好，是工业机器人腰部、肩部等重载大关节的标配；缺点是体积重量大、结构复杂、成本高。人形机器人里只有大尺寸机型的髋、膝等主承力关节才考虑 RV，小型机多用行星或谐波。维修时 RV 的针齿磨损和曲轴轴承是重点检查项。",
+      "example": "汽车产线上的大型焊接机器人，腰部关节要扛着整条手臂和焊钳来回摆，用的就是 RV 减速器；平台 RV 课程里拆的绿色摆线轮就是它的核心件。",
+      "media": {
+        "image": "assets/exploded/rv-exploded.png",
+        "video": "assets/videos/rv-lesson.mp4"
+      }
+    },
+    {
+      "id": "gear-ratio",
+      "t": "减速比（速比）",
+      "en": "Gear Ratio",
+      "cat": "transmission",
+      "def": "输入转速与输出转速的比值。速比 4:1 意味着电机转 4 圈，输出轴只转 1 圈，扭矩大约放大 4 倍（要扣除效率损耗）。",
+      "rel": [
+        "joint",
+        "harmonic",
+        "rv"
+      ],
+      "see": [
+        "torque",
+        "planetary-reducer",
+        "harmonic-reducer",
+        "qdd"
+      ],
+      "detail": "减速比是输入转速与输出转速之比。电机天生转速高、扭矩小，关节需要的是转速低、扭矩大，减速器就是中间的「变速箱」：减速比 50:1 意味着电机转 50 圈，关节转 1 圈，扭矩理论上放大 50 倍（扣掉效率损失）。减速比越大力气越大，但动作越慢、反向驱动越费劲，力控透明度也越差；准直驱路线就是故意把减速比做小，换取力控手感和抗冲击。",
+      "example": "平台减速器对比动画里，谐波 50:1、RV 33:1、行星 4:1 同屏转动：输入端转得飞快，输出端却慢而有力，减速比的差别一眼就能看出来。",
+      "media": {
+        "image": "assets/covers/joint-cover.png",
+        "video": "assets/videos/joint-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "backlash",
+      "t": "背隙",
+      "en": "Backlash",
+      "cat": "transmission",
+      "def": "齿轮啮合时齿与齿之间的微小间隙。换向时要先走完这段空程，输出才会动，表现为定位时的抖动和迟滞。谐波减速器的背隙几乎为零，是它的一大优点。",
+      "rel": [
+        "harmonic"
+      ],
+      "see": [
+        "repeatability",
+        "harmonic-reducer",
+        "planetary-reducer"
+      ],
+      "detail": "背隙是齿轮啮合间隙造成的空行程：输入端反向转动时，输出端要等间隙吃完才开始动，中间那一小段就是背隙。它直接伤害定位精度和力控稳定性，换向时还会产生撞击声和振动。谐波减速器靠柔轮预紧几乎消除背隙，行星减速器背隙相对明显，可用斜齿、预紧或双电机消隙等办法改善。维修判断：断电状态下用手晃关节输出端，能感觉到的旷量就是背隙，旷量异常变大说明齿面磨损该换了。",
+      "example": "机器人手臂换向时「咔」地顿一下、落点总差半毫米，十有八九是减速器背隙超标；产线验收会专门测这个指标，超了就换关节模组。测的时候要固定输入端再晃输出端。",
+      "media": {}
+    },
+    {
+      "id": "frameless-motor",
+      "t": "无框力矩电机",
+      "en": "Frameless Torque Motor",
+      "cat": "transmission",
+      "def": "只有定子和转子、没有外壳和轴承的电机，直接嵌进关节里用。转速低、扭矩大、响应快，是机器人关节的标配动力源。",
+      "rel": [
+        "joint"
+      ],
+      "see": [
+        "servo-motor",
+        "joint-module",
+        "torque",
+        "driver"
+      ],
+      "detail": "无框力矩电机把电机拆成定子、转子两大件，没有外壳和轴承，厂商直接把它们嵌进关节结构里，用关节自身的轴承和壳体。好处是体积重量大幅减小、扭矩密度高，特别适合一体化关节模组；代价是装配精度要求高，气隙对中没做好会扫膛、发热、异响。维修时换无框电机等于半拆关节，要按工艺控制气隙均匀性，通电前先手动盘转检查有无擦碰。",
+      "example": "平台关节模组课程里拆出的环形定子加转子就是无框电机：它和行星减速器、编码器、驱动板叠成一个圆饼，就是人形机器人一条腿的动力核心。",
+      "media": {
+        "image": "assets/exploded/joint-exploded.png",
+        "video": "assets/videos/joint-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "joint-module",
+      "t": "关节模组",
+      "en": "Joint Module",
+      "cat": "transmission",
+      "def": "把电机、减速器、编码器、驱动板集成在一个单元里的关节总成。人形机器人全身由几十个这样的模组拼成，换一个模组就能换掉一整段关节功能。",
+      "rel": [
+        "joint"
+      ],
+      "see": [
+        "frameless-motor",
+        "encoder",
+        "driver",
+        "planetary-reducer"
+      ],
+      "detail": "关节模组是把电机、减速器、编码器、驱动器甚至力矩传感器封装成一体的标准化动力单元，装到机器人身上接上电源和总线就能用。它让整机厂像搭积木一样拼机器人，也让维修变成换模组：哪个关节坏了整颗换下，坏的返厂修。模组的核心指标是扭矩密度、减速比、背隙、重量和通信接口。国产关节模组这两年快速成熟，是人形机器人降本的关键一环。",
+      "example": "夸父、G1 这类人形机器人的腿部和手臂关节大多是模组化设计；现场维修时工程师带一颗备用模组，拆下故障关节换上，半小时恢复演示，比现场修齿轮现实得多。",
+      "media": {
+        "video": "assets/videos/joint-lesson-v2.mp4",
+        "image": "assets/exploded/joint-exploded.png"
+      }
+    },
+    {
+      "id": "encoder",
+      "t": "编码器",
+      "en": "Encoder",
+      "cat": "transmission",
+      "def": "测量转子或输出轴转了多少角度的传感器。控制器靠它知道关节现在的位置，才谈得上精确控制；分增量式和绝对式两种。",
+      "rel": [
+        "joint"
+      ],
+      "see": [
+        "closed-loop",
+        "repeatability",
+        "joint-module",
+        "calibration"
+      ],
+      "detail": "编码器是测量转角和转速的传感器，装在电机轴或关节输出端，实时告诉控制器「转到哪了、转多快」。没有它，闭环控制无从谈起。常见有磁编码器（便宜耐脏）和光电编码器（精度高怕污染），也有绝对式（断电记得位置）和增量式（上电要回零）之分。人形机器人多用双编码器：电机端管换相和速度，输出端管关节真实位置，中间隔着减速器，两边一对还能算出柔性变形。",
+      "example": "关节模组里那片带磁环的小电路板就是磁编码器；它要是松动或磁环偏心，机器人会出现抖动、定位飘移，维修时这是第一批要查的件。",
+      "media": {
+        "image": "assets/exploded/joint-exploded.png"
+      }
+    },
+    {
+      "id": "torque",
+      "t": "扭矩",
+      "en": "Torque",
+      "cat": "transmission",
+      "def": "让物体转动的力，等于力乘以力臂。机器人关节的扭矩决定了它能举多重、跑多快、被推一把后能不能站住。",
+      "rel": [],
+      "see": [
+        "gear-ratio",
+        "frameless-motor",
+        "torque-control",
+        "payload"
+      ],
+      "detail": "扭矩是让物体转动的力，等于力乘以力臂，单位牛·米。关节扭矩决定机器人能举多重、跳多高、抗不抗得住推搡。看参数要分峰值扭矩（短时爆发）和额定扭矩（长期连续），厂商宣传多用峰值，工程选型要看额定并留余量。扭矩经减速器放大：电机本体扭矩不大，乘上减速比才是关节输出扭矩，这也是减速器选型和电机选型必须一起算的原因。",
+      "example": "人形机器人膝关节要在下蹲起身时撑起整机重量，峰值扭矩不够就会「腿软」跪下；演示里能深蹲跳跃的机型，膝、髋关节扭矩储备通常都留得很足。",
+      "media": {}
+    },
+    {
+      "id": "servo-motor",
+      "t": "伺服电机",
+      "en": "Servo Motor",
+      "cat": "transmission",
+      "def": "带反馈的电机：转多快、转到哪，都有编码器盯着并随时纠正。机器人关节里用的基本都是伺服电机，而不是普通电机。",
+      "rel": [],
+      "see": [
+        "frameless-motor",
+        "encoder",
+        "driver",
+        "foc"
+      ],
+      "detail": "伺服电机是能精确控制位置、速度和扭矩的电机系统，通常指电机加编码器加驱动器的组合。伺服的本质是闭环：指令说转到 30 度，编码器实时反馈实际角度，驱动器不断修正误差。工业伺服成熟可靠但体积大；人形机器人多用无框力矩电机加一体化驱动的「关节伺服」形态。选型看额定扭矩、最高转速、惯量匹配和通信接口，惯量不匹配是伺服抖动、啸叫的常见原因。",
+      "example": "数控机床的进给轴、工业机器人的每个关节都是伺服在驱动；人形机器人把这套东西 mini 化塞进关节模组，原理完全相通。整定不当是啸叫的主因。",
+      "media": {
+        "image": "assets/exploded/joint-exploded.png"
+      }
+    },
+    {
+      "id": "ball-screw",
+      "t": "滚珠丝杠",
+      "en": "Ball Screw",
+      "cat": "transmission",
+      "def": "把旋转运动变成直线运动的传动件，靠滚珠在丝杠与螺母之间滚动来传力。夹爪的开合、直线关节的伸缩常用它，效率高、摩擦小。",
+      "rel": [
+        "gripper"
+      ],
+      "see": [
+        "end-effector",
+        "grasp",
+        "joint-module"
+      ],
+      "detail": "滚珠丝杠把旋转运动变成直线运动：丝杠转动，螺母里的滚珠沿螺旋滚道滚动，螺母便沿轴向平移。它效率高、精度高、能自锁（视导程），是直线执行器的核心件。机器人里常见于二指夹爪的开合驱动、升降机构和线性关节；特斯拉 Optimus 的手臂等部位就用了丝杠类直线执行器替代旋转关节。缺点是怕冲击和污染，滚道磨损后会出现间隙和异响，需要定期润滑检查。",
+      "example": "平台夹爪课程里，电机带动丝杠旋转，两根手指随螺母相向或相背移动实现开合——捏合力大小就靠丝杠的推力，这就是滚珠丝杠在末端执行器里的典型用法。",
+      "media": {
+        "image": "assets/exploded/gripper-v2-exploded.png",
+        "video": "assets/videos/gripper-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "tendon-drive",
+      "t": "腱绳传动",
+      "en": "Tendon Drive",
+      "cat": "transmission",
+      "def": "像人的肌腱一样，用绳子把掌心的电机和手指连起来：电机收绳，手指就弯。电机可以藏在掌心，手指做得细长，但绳子会磨损、需要定期张紧。",
+      "rel": [
+        "hand"
+      ],
+      "see": [
+        "end-effector",
+        "manipulation",
+        "grasp"
+      ],
+      "detail": "腱绳传动用钢丝绳或高分子绳索像肌腱一样拉动手指/关节，电机可以放在手掌或小臂等远处，手指本体只留滑轮和连杆，所以手指能做得又细又轻。代价是绳索会拉伸、磨损，需要张紧机构和定期维护，力控精度也不如直驱。灵巧手是腱绳传动的主战场；也有人形机器人用腱绳驱动踝关节等部位，把大电机上移到小腿减轻脚部惯量。绳索张力一致性直接影响手指姿态精度。",
+      "example": "平台灵巧手课程的手就是腱绳驱动：手指里的细绳绕过滑轮连到掌内电机，电机收绳手指弯曲，放绳靠弹簧回弹伸直，结构图里能看到完整的走线路径。",
+      "media": {
+        "image": "assets/exploded/dexterous-hand-v2-exploded.png",
+        "video": "assets/videos/dexterous-hand-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "cycloidal-disc",
+      "t": "摆线轮",
+      "en": "Cycloidal Disc",
+      "cat": "transmission",
+      "def": "RV 减速器里的核心零件，边缘是一圈摆线齿，与固定的针齿啮合滚动。摆线轮每转一圈，输出只前进一个齿距，速比就是这么来的。",
+      "rel": [
+        "rv"
+      ],
+      "see": [
+        "rv-reducer",
+        "gear-ratio",
+        "backlash"
+      ],
+      "detail": "摆线轮是 RV 减速器的核心件，齿形是摆线曲线，装在曲轴上做偏心摆动：曲轴转一圈，摆线轮被针齿顶着只转过一个齿的差角，于是得到大减速比。多片摆线轮错相安装可以平衡偏心力、提高刚度。摆线齿形接触点多、承载能力强，这是 RV 抗冲击的来源。维修检查时看摆线轮齿面有无点蚀、剥落，曲轴轴承间隙是否超标，这些都决定 RV 还能用多久。",
+      "example": "平台 RV 课程模型里那片绿色的就是摆线轮，旁白专门点名；真实 RV 里它藏在针齿壳内部，拆开才能看到，齿面状态是判断减速器健康度的关键证据。",
+      "media": {
+        "image": "assets/exploded/rv-exploded.png",
+        "video": "assets/videos/rv-lesson.mp4"
+      }
+    },
+    {
+      "id": "flexspline",
+      "t": "柔轮",
+      "en": "Flexspline",
+      "cat": "transmission",
+      "def": "谐波减速器里那个能弹性变形的薄壁杯形齿轮。被波发生器撑成椭圆后与刚轮啮合，齿数差决定速比；它也是谐波减速器里最容易疲劳的零件。",
+      "rel": [
+        "harmonic"
+      ],
+      "see": [
+        "harmonic-reducer",
+        "wave-generator",
+        "stiffness"
+      ],
+      "detail": "柔轮是谐波减速器里那只薄壁杯形齿轮，靠弹性变形工作：波发生器把它撑成椭圆，长轴两端与刚轮啮合。柔轮每转一圈要经历两次完整的椭圆变形循环，材料疲劳是它的寿命上限，所以谐波减速器有明确的额定寿命和扭矩降额要求。柔轮也是谐波刚度偏低、存在迟滞的根源。维修时柔轮出现裂纹或齿面磨损，整颗减速器基本报废，不能单换了事。",
+      "example": "协作机器人手腕用了几年后出现定位迟滞、换向空程变大，往往是柔轮疲劳的征兆；厂家给的保养周期就是按柔轮疲劳寿命算的。所以保养周期不能拖。",
+      "media": {
+        "image": "assets/exploded/harmonic-drive-exploded.png",
+        "video": "assets/videos/harmonic-drive-lesson.mp4"
+      }
+    },
+    {
+      "id": "wave-generator",
+      "t": "波发生器",
+      "en": "Wave Generator",
+      "cat": "transmission",
+      "def": "谐波减速器里的椭圆形凸轮，装在柔轮里面，撑着柔轮变形并旋转。波发生器转一圈，柔轮与刚轮的啮合点就绕一圈。",
+      "rel": [
+        "harmonic"
+      ],
+      "see": [
+        "harmonic-reducer",
+        "flexspline",
+        "gear-ratio"
+      ],
+      "detail": "波发生器是谐波减速器的输入件，核心是一个椭圆形凸轮加柔性轴承，塞进柔轮内孔把柔轮撑成椭圆。它转一圈，椭圆长轴扫过一周，柔轮与刚轮的啮合点随之移动，柔轮只错动两齿。波发生器的柔性轴承是易损件，润滑不良或过载会先坏在这里，表现为异响、发热、传动卡滞。装配时波发生器与柔轮的配合间隙要按工艺控制，太紧加速磨损，太松背隙变大。",
+      "example": "平台谐波课程动画里，中间那个椭圆件带着柔轮变形转动，就是波发生器在工作；看懂它，就看懂了谐波减速器为什么能用这么小的体积做到大减速比。",
+      "media": {
+        "image": "assets/exploded/harmonic-drive-exploded.png",
+        "video": "assets/videos/harmonic-drive-lesson.mp4"
+      }
+    },
+    {
+      "id": "driver",
+      "t": "驱动器（电机驱动器）",
+      "en": "Motor Driver",
+      "cat": "control",
+      "def": "接收上位机或控制器的指令，把电池的电变成驱动电机的三相电流的电路板。上面有功率管、电容、电流采样和通信接口，是关节的“肌肉电源”。",
+      "rel": [
+        "internal-driver"
+      ],
+      "see": [
+        "foc",
+        "joint-module",
+        "can-bus",
+        "lower-computer"
+      ],
+      "detail": "驱动器是电机的功率放大器：接收控制器的弱电指令，把电池的直流电逆变成三相交流电喂给电机，并实时调节电流大小和相位。它决定了电机能出多大力、转多稳。现代关节驱动器把功率器件、电流采样、编码器解码和通信接口做在一块小板上，直接装进关节模组。驱动板是故障高发件：功率管击穿、电容老化、散热不良都会导致关节无力或直接掉线，维修时先查供电、再查功率级、最后查信号。",
+      "example": "平台驱动板课程拆的就是关节里的驱动板：MOSFET 功率管、电流采样电阻、主控芯片一字排开；真实维修中关节「没劲」或「一使劲就保护」，多半先怀疑这块板。",
+      "media": {
+        "image": "assets/exploded/driver-exploded.png",
+        "video": "assets/videos/internal-driver-lesson.mp4"
+      }
+    },
+    {
+      "id": "foc",
+      "t": "磁场定向控制（FOC）",
+      "en": "Field-Oriented Control (FOC)",
+      "cat": "control",
+      "def": "把电机电流分解成产生磁场的分量和产生转矩的分量，分别精确控制的算法。让无刷电机转得又稳又顺、发热又小，是机器人关节驱动的标准算法。",
+      "rel": [
+        "internal-driver"
+      ],
+      "see": [
+        "driver",
+        "servo-motor",
+        "torque-control",
+        "closed-loop"
+      ],
+      "detail": "磁场定向控制（FOC）是无刷电机最主流的高性能控制方法：它把三相电流变换到随转子旋转的坐标系里，拆成产生磁场的分量和产生扭矩的分量，分别闭环调节，于是电机扭矩像直流电机一样听话——给多少电流出多少力，低速也不抖。力矩控制、柔顺控制、准直驱的力控透明度，底层都建立在 FOC 之上。实现上依赖准确的转子位置（编码器）和快速的电流环，下位机算力很大一部分花在这里。",
+      "example": "人形机器人关节能在低速下稳稳撑住身体、被推时柔顺让步，靠的就是 FOC 的电流环把扭矩控制得又快又准；换成简单的方波驱动，低速抖动和噪声立刻就来了。",
+      "media": {
+        "image": "assets/covers/internal-driver-cover.png",
+        "video": "assets/videos/internal-driver-lesson.mp4"
+      }
+    },
+    {
+      "id": "closed-loop",
+      "t": "闭环控制",
+      "en": "Closed-loop Control",
+      "cat": "control",
+      "def": "一边测、一边调：传感器不断报告实际位置与目标的差距，控制器按差距补电流。拿稳东西后电机还在出力，就是闭环在工作。",
+      "rel": [
+        "hand"
+      ],
+      "see": [
+        "encoder",
+        "pid",
+        "torque-control",
+        "force-sensor"
+      ],
+      "detail": "闭环控制是「边做边看边改」：传感器测回实际状态，与目标比较，误差用来修正输出，如此循环。开环是发了指令就不管结果，闭环则时刻纠偏。机器人里位置环、速度环、电流环层层嵌套，越内层跑得越快。闭环的前提是传感可靠：编码器松动、力传感器漂移，闭环反而会把错误放大成抖动甚至失控。调试时先验证反馈信号干净，再谈参数整定，这是维修和调试的铁律。",
+      "example": "灵巧手抓取时指尖力传感器实时回传握力，控制器据此增减电机电流，这就是力闭环；传感器线松了，握力读数乱跳，手就会一松一紧地抖。",
+      "media": {}
+    },
+    {
+      "id": "position-control",
+      "t": "位置控制",
+      "en": "Position Control",
+      "cat": "control",
+      "def": "控制目标是“转到指定角度”：给一个角度，关节转过去并停住。机械臂按轨迹运动时，底层就是位置控制。",
+      "rel": [],
+      "see": [
+        "torque-control",
+        "closed-loop",
+        "impedance-control"
+      ],
+      "detail": "位置控制以「到达指定角度/位置」为目标，控制器根据位置误差算输出，刚度大、定位准，适合轨迹明确、不与环境硬接触的动作，如挥手、转头、空载搬运。它的弱点是「不认人」：路径上有障碍物也会硬顶过去，可能撞坏东西或伤人。所以接触类任务（装配、擦拭、与人协作）要切换到力矩/阻抗控制。成熟的机器人会在不同阶段切换控制模式：空中用位置控制快速到位，接触后切力控柔顺作业。",
+      "example": "机器人从货架上取箱子：伸手到箱子前用位置控制快速准确，手指合拢接触箱体后切到力控，握力刚好抱稳又不捏变形，两种控制接力完成一个动作。",
+      "media": {}
+    },
+    {
+      "id": "torque-control",
+      "t": "力矩控制",
+      "en": "Torque Control",
+      "cat": "control",
+      "def": "控制目标是“输出指定的力或力矩”，而不是位置。机器人推、拉、扶、抱人时用力矩控制，才能做到力气可大可小、收放自如。",
+      "rel": [],
+      "see": [
+        "position-control",
+        "torque",
+        "impedance-control",
+        "qdd"
+      ],
+      "detail": "力矩控制直接控制关节输出的扭矩，而不是位置。给定目标扭矩，控制器靠电流环（FOC）或关节力矩传感器闭环实现。它是柔顺、力控装配、双足平衡的底层能力：走路时踝关节扭矩决定重心往哪倒，抓握时指尖力决定捏不捏碎。力矩控制做得好不好，看扭矩响应带宽和反向驱动能力；减速比越大，摩擦和惯量把力感「糊」得越厉害，这正是准直驱路线兴起的原因。",
+      "example": "双足机器人被推了一把没摔倒，靠的是各关节力矩在毫秒级重新分配，把重心拉回支撑面内；没有快速的力矩控制，推一下就倒。这正是力控的价值所在。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "impedance-control",
+      "t": "阻抗控制",
+      "en": "Impedance Control",
+      "cat": "control",
+      "def": "让关节对外力表现出设定的“弹簧 + 阻尼”特性：被推时顺着让一点，推力消失后再弹回来。机器人与人近距离协作时的安全感主要靠它。",
+      "rel": [],
+      "see": [
+        "compliance",
+        "admittance-control",
+        "torque-control",
+        "collision-detection"
+      ],
+      "detail": "阻抗控制把关节模拟成弹簧-阻尼系统：外力推它，它按设定的刚度和阻尼退让；没外力时，它又回到目标位置。刚度调高像硬臂，调低像软臂。实现上通常是力矩控制加位置反馈的组合。它是人机协作和接触作业的标准工具：打磨、插装、扶人起身都靠它。参数整定讲究：刚度太高撞击大，太低又定位飘，要根据任务阶段分段设置。它是力控课程里最值得先掌握的概念。",
+      "example": "机器人给汽车抛光时用阻抗控制贴合曲面：表面凸起处手臂自动让一点，凹陷处自动压一点，接触力始终均匀，抛光质量才稳定。接触力曲线能验证效果。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "admittance-control",
+      "t": "导纳控制",
+      "en": "Admittance Control",
+      "cat": "control",
+      "def": "与阻抗控制互补：先测外力，再按设定的柔顺程度算出该让多少位置。力传感器装在末端时，常用这种方式实现柔顺。",
+      "rel": [],
+      "see": [
+        "impedance-control",
+        "compliance",
+        "force-sensor",
+        "demonstration"
+      ],
+      "detail": "导纳控制与阻抗控制是一对镜像：阻抗控制是「给位置、测力、算退让」，导纳控制是「测外力、算位置偏移、再用位置环执行」。它适合本身位置控制很硬的机器人（如工业臂）外加力传感器做柔顺：传感器测到接触力，控制器把目标位置顺着力的方向挪开。两者最终效果相似，选哪种取决于机器人底层是力控型还是位置型。拖动示教就是导纳控制的典型应用：人推着机械臂走，它顺势跟随并记录轨迹。",
+      "example": "协作机器人拖动示教时，操作员抓着手臂末端轻轻一推它就跟着走，松手就停——力传感器测到推力，导纳控制把推力换算成运动，这就是最直观的导纳控制。",
+      "media": {}
+    },
+    {
+      "id": "motion-control",
+      "t": "运动控制",
+      "en": "Motion Control",
+      "cat": "control",
+      "def": "统筹机器人全身动作的控制：走路、保持平衡、抬手、转身，都要协调几十个关节按同一节拍运动。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "whole-body-control",
+        "gait",
+        "zmp",
+        "real-time"
+      ],
+      "detail": "运动控制是让机器人按规划轨迹动起来的整套技术：轨迹规划、插补、伺服跟踪、振动抑制都算。它承上启下：上面接任务规划和大模型的指令，下面驱动每个关节。指标看跟踪误差、响应速度和平顺性。双足机器人里运动控制还要和平衡控制耦合，迈步、摆臂、扭腰要协调发力。平台运动控制课程讲的就是从上位机规划到下位机执行的完整链路。",
+      "example": "机器人跳一段舞看似娱乐，实则是运动控制的综合考试：全身关节轨迹要同步、重心要稳、节奏要准，任何一环跟不上都会动作变形甚至摔倒。",
+      "media": {
+        "image": "assets/covers/upper-lower-cover.png",
+        "video": "assets/videos/upper-lower-lesson.mp4"
+      }
+    },
+    {
+      "id": "whole-body-control",
+      "t": "全身控制",
+      "en": "Whole-body Control (WBC)",
+      "cat": "control",
+      "def": "把质心、支撑、姿态、末端任务当成一个整体来算的控制方法。走路时上身不晃、手里还端着水，靠的就是全身控制。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "motion-control",
+        "com",
+        "support-polygon",
+        "mpc"
+      ],
+      "detail": "全身控制把机器人所有关节当作一个整体来算：给定任务目标（如手够到某点、重心保持稳定），求解器在满足关节限位、摩擦、平衡等约束下，算出每个关节该出多少力。它是人形机器人区别于机械臂的核心技术——手臂伸出去，腰腿必须自动补偿，否则人就倒了。实现上常用二次规划（QP）实时求解，对算力和建模精度要求高。模型参数（质量、惯量）不准，全身控制就会系统性偏差。",
+      "example": "机器人弯腰搬起地上的箱子：手臂下探、腰部前倾、膝盖弯曲、脚踝调力同时发生，这不是每个关节各听各的，而是全身控制器一盘棋算出来的结果。",
+      "media": {
+        "image": "assets/exploded/upper-lower-diagram.png",
+        "video": "assets/videos/upper-lower-lesson.mp4"
+      }
+    },
+    {
+      "id": "zmp",
+      "t": "零力矩点（ZMP）",
+      "en": "Zero Moment Point (ZMP)",
+      "cat": "control",
+      "def": "地面上合力作用的那个点：只要它落在支撑多边形里，机器人就不会倒。走路控制的核心，就是让 ZMP 始终待在安全区内。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "support-polygon",
+        "com",
+        "gait",
+        "whole-body-control"
+      ],
+      "detail": "零力矩点是地面反作用力等效作用点的位置：只要 ZMP 落在脚掌支撑多边形内，机器人就不会翻倒。经典双足步态规划就是先规划 ZMP 轨迹，再反推质心怎么走。ZMP 离支撑边缘越远越稳，贴边就危险。它是基于模型的平衡理论基石，虽然现在很多机器人用强化学习学走路，ZMP 思想仍在落脚点规划和稳定性评估里发挥作用，理解它才看得懂步态控制的经典文献。",
+      "example": "本田 ASIMO 等早期双足机器人靠 ZMP 规划步态，走得稳但慢；现代机器人跑跳时脚掌离地，ZMP 理论不够用，要换成角动量和落脚点控制，这就是两代步态技术的分界。",
+      "media": {}
+    },
+    {
+      "id": "support-polygon",
+      "t": "支撑多边形",
+      "en": "Support Polygon",
+      "cat": "control",
+      "def": "双脚与地面接触点围成的区域。站立时它就是两只脚的包络；走路时它随迈步不断变化，是判断会不会摔倒的边界。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "zmp",
+        "com",
+        "gait"
+      ],
+      "detail": "支撑多边形是所有与地面接触点连成的区域：双脚站立时是两脚掌围出的大四边形，单脚站立时就剩一只脚掌。质心投影或 ZMP 落在多边形内才稳，落在外面就要靠迈步或摆臂救回来。支撑面越大越稳，所以机器人站立时会不自觉分开双脚；走路时支撑面在单脚和双脚之间切换，单脚支撑期是最脆弱的时刻。轮式机器人支撑面固定，这也是它比双足稳得多的原因。",
+      "example": "人形机器人被侧面推时第一反应是横跨一步，就是把支撑多边形往倾倒方向扩大，重新兜住质心——和人被推时迈步站稳是同一个道理。",
+      "media": {}
+    },
+    {
+      "id": "com",
+      "t": "质心",
+      "en": "Center of Mass (CoM)",
+      "cat": "control",
+      "def": "身体质量分布的中心点。质心的位置和速度决定了机器人稳不稳；控制走路，本质上就是控制质心怎么移动。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "zmp",
+        "support-polygon",
+        "whole-body-control",
+        "payload"
+      ],
+      "detail": "质心是整机质量的等效集中点，它的运动决定机器人会不会倒。双足控制的很多工作就是管好质心：让它在支撑面上方平稳移动，迈步时提前把质心送到支撑脚一侧。质心位置由各部件质量分布算出，背电池、抱重物都会改变它，控制器要在线估计。维修更换不同规格电池或加装外设后若机器人站姿发飘，很可能是质心模型没更新。质心估计的准确性是平衡控制的地基。",
+      "example": "机器人抱起重箱子后身体会不自觉后仰，就是在把人和箱子的合成质心拉回脚掌上方；控制器算错了这个补偿，抱重物时就容易前栽。抱重物前控制器会先算好补偿量。",
+      "media": {}
+    },
+    {
+      "id": "gait",
+      "t": "步态",
+      "en": "Gait",
+      "cat": "control",
+      "def": "走路、跑步时双腿交替运动的规律：哪只脚先着地、迈多大步、身体怎么起伏。不同的步态对应不同的速度和稳定性。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "zmp",
+        "motion-control",
+        "whole-body-control",
+        "reinforcement-learning"
+      ],
+      "detail": "步态是行走的动作模式：步长、步频、抬脚高度、双脚支撑期占比、摆臂配合等。步态可以按规则规划（ZMP、落脚点），也可以用强化学习在仿真里练出来，后者是现在的主流，动作更自然、抗扰更强。步态好坏直接决定能耗和速度：拖着脚走费电又容易绊，抬脚太高浪费能量。不同地形要切换步态：平地大步流星，楼梯小步试探，草地抬高脚掌。",
+      "example": "宇树 G1、众擎等国产人形机器人能在户外跑动、上下坡，靠的就是强化学习练出的步态策略加实时地形感知；早期机器人只能在平地小碎步，差距就在步态控制上。",
+      "media": {
+        "image": "assets/robots/unitree-g1.webp"
+      }
+    },
+    {
+      "id": "mpc",
+      "t": "模型预测控制（MPC）",
+      "en": "Model Predictive Control (MPC)",
+      "cat": "control",
+      "def": "先用模型预测未来几步会发生什么，再选出最优控制量的算法。算得多、算得准，但对算力要求高，常用于人形机器人的步态规划。",
+      "rel": [],
+      "see": [
+        "whole-body-control",
+        "pid",
+        "motion-control"
+      ],
+      "detail": "模型预测控制（MPC）的思路是「走一步看三步」：用动力学模型预测未来一小段时间内的状态，优化出一串控制量，只执行第一步，下一周期重新预测优化。滚动优化让它天然能处理约束（关节限位、摩擦锥、力矩上限），特别适合双足平衡和全身控制。代价是计算量大，需要高效求解器和简化模型（如把机器人简化成倒立摆）。MPC 常和全身控制配合：MPC 管质心和落脚，全身控制管关节力矩分配。",
+      "example": "四足和人形机器人被推后快速调整落脚点，背后常是 MPC 在每个控制周期重算未来几步的落脚位置，把质心轨迹拉回安全区。算力跟不上时要缩短预测时域。",
+      "media": {}
+    },
+    {
+      "id": "pid",
+      "t": "PID 控制",
+      "en": "PID Control",
+      "cat": "control",
+      "def": "按“现在差多少、过去累计差多少、差距变化多快”三项来纠正的经典控制方法。简单、好用，机器人关节底层大多离不开它。",
+      "rel": [],
+      "see": [
+        "closed-loop",
+        "mpc",
+        "position-control"
+      ],
+      "detail": "PID 是最经典的反馈控制律：比例项管当前误差，积分项消除长期偏差，微分项预判变化趋势抑制振荡。三个参数整定得当，简单系统就能控得又快又稳。机器人里 PID 无处不在：电流环、速度环、位置环层层都是它的变体。它简单可靠，但面对强非线性、多变量耦合的全身控制就力不从心，要靠 MPC、全身控制等高级方法。调试口诀：先比例后积分再微分，抖动先查反馈信号再动参数。",
+      "example": "关节位置环参数没整好，机器人手臂到点后会来回小幅振荡停不稳；把微分或阻尼加大、比例减小，振荡就压下去了——这是现场调试最常见的 PID 功课。",
+      "media": {}
+    },
+    {
+      "id": "can-bus",
+      "t": "CAN 总线",
+      "en": "CAN Bus",
+      "cat": "control",
+      "def": "机器人内部常用的通信总线：一条线把所有关节的驱动器串起来，控制器用它发指令、收反馈。抗干扰强，汽车里也在用。",
+      "rel": [
+        "internal-driver",
+        "upper-lower"
+      ],
+      "see": [
+        "ethercat",
+        "driver",
+        "host-computer",
+        "lower-computer"
+      ],
+      "detail": "CAN 总线是汽车和机器人里最常用的现场总线：两根线（CAN_H/CAN_L）挂多个节点，靠仲裁机制决定谁先说话，抗干扰强、成本低。机器人关节模组常用 CAN 与主控通信，传指令和状态。它的带宽有限（经典 CAN 最高 1Mbps，CAN FD 更高），关节一多、频率一高就吃紧，所以高端人形机器人转向 EtherCAT。维修排查通信故障时，终端电阻、线缆屏蔽和波特率配置是三件套检查项。",
+      "example": "一条腿六个关节模组串在同一条 CAN 总线上，主控逐个下发力矩指令、回收编码器数据；某根线接触不良，整条腿都会报通信超时。",
+      "media": {
+        "image": "assets/exploded/upper-lower-diagram.png",
+        "video": "assets/videos/upper-lower-lesson.mp4"
+      }
+    },
+    {
+      "id": "ethercat",
+      "t": "EtherCAT",
+      "en": "EtherCAT",
+      "cat": "control",
+      "def": "一种工业以太网实时通信协议，数据像接力一样在节点间快速传递。需要微秒级同步的场合——比如几十个关节同时动作——常用它。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "can-bus",
+        "real-time",
+        "lower-computer"
+      ],
+      "detail": "EtherCAT 是为实时控制设计的工业以太网：主站发出的帧像列车一样穿过每个从站，节点边过边读写数据，延迟极低且严格同步，特别适合几十个关节要同一时刻收到指令的机器人。它带宽高、同步精度到微秒级，是高端人形机器人和工业机器人的主流总线；代价是主站软件和从站芯片成本更高，布线和配置也更讲究。选 CAN 还是 EtherCAT，本质是成本与实时性能的权衡。",
+      "example": "全身几十个关节要在同一毫秒内协同发力完成跳跃，EtherCAT 的分布式时钟能让所有关节动作严丝合缝；总线同步差了，跳跃就会歪。",
+      "media": {
+        "image": "assets/exploded/upper-lower-diagram.png"
+      }
+    },
+    {
+      "id": "host-computer",
+      "t": "上位机",
+      "en": "Host Computer",
+      "cat": "control",
+      "def": "负责感知、决策与规划的那一层“大脑”：看摄像头、想路线、发指令，自己不直接碰电机。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "lower-computer",
+        "can-bus",
+        "edge-deployment",
+        "vla"
+      ],
+      "detail": "上位机是机器人里的「大脑」：跑感知、大模型、任务规划和运动规划的计算单元，通常是带 GPU 的工控机或 SoC。它负责想清楚做什么、往哪走、手伸向哪，再把轨迹或力矩指令发给下位机执行。上位机算力决定智能上限：VLA 大模型推理、视觉 SLAM、多传感器融合都吃算力。它的功耗和散热也是整机设计的硬约束，算力堆太高，续航和重量就受不了。",
+      "example": "人形机器人头部的计算模组就是上位机：相机画面进来，大模型理解指令、规划动作，再经总线把关节指令发下去；它卡顿，机器人就会反应迟钝。",
+      "media": {
+        "image": "assets/covers/upper-lower-cover.png",
+        "video": "assets/videos/upper-lower-lesson.mp4"
+      }
+    },
+    {
+      "id": "lower-computer",
+      "t": "下位机",
+      "en": "Lower Computer",
+      "cat": "control",
+      "def": "直接驱动电机的那一层：收上位机的指令，算电流、控转速、读编码器，实时性要求极高。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "host-computer",
+        "driver",
+        "real-time",
+        "ethercat"
+      ],
+      "detail": "下位机是贴近关节的实时控制层：接收上位机指令，以固定高频（常为几百到上千赫兹）执行电流环、力矩环，读取编码器和力传感器，保证每个控制周期准时完成。它通常是 MCU 或实时操作系统，追求的不是算力大，而是确定性——晚一毫秒都可能让平衡控制失效。上下位机分工是机器人架构的基本功：上位机可以偶尔卡顿，下位机必须雷打不动。",
+      "example": "大模型在上位机上思考半秒没关系，但踝关节力矩环必须每毫秒准时输出；把这两件事分开跑在不同硬件上，机器人才能又聪明又站得稳。",
+      "media": {
+        "image": "assets/covers/upper-lower-cover.png",
+        "video": "assets/videos/upper-lower-lesson.mp4"
+      }
+    },
+    {
+      "id": "real-time",
+      "t": "实时性",
+      "en": "Real-time",
+      "cat": "control",
+      "def": "控制指令必须在规定时间内送达、过期作废的特性。下位机的控制周期常以毫秒甚至微秒计，晚到一步，关节就可能抖一下。",
+      "rel": [
+        "upper-lower"
+      ],
+      "see": [
+        "lower-computer",
+        "ethercat",
+        "motion-control"
+      ],
+      "detail": "实时性指系统在确定时限内完成计算并输出的能力，强调的不是快，而是准时且可预测。平衡控制的周期若忽快忽慢，相当于模型参数在乱变，机器人会抖甚至倒。实时系统靠实时操作系统、优先级调度、中断管理和确定性总线来保障。评估实时性看最坏情况延迟和抖动，而不是平均速度。把大模型推理这类耗时不确定的任务隔离在上位机非实时域，是架构设计的铁律。",
+      "example": "同一颗芯片上既跑视觉大模型又跑关节力矩环，大模型一占满 CPU，力矩环就迟到，机器人立刻发抖；所以量产机器人都把实时控制单独放在下位机。",
+      "media": {}
+    },
+    {
+      "id": "lidar",
+      "t": "激光雷达",
+      "en": "LiDAR",
+      "cat": "perception",
+      "def": "向周围发射激光并测回波时间，算出每个方向物体的距离，从而画出三维点云。机器人靠它看清房间的形状、定位自己的位置。",
+      "rel": [
+        "lidar"
+      ],
+      "see": [
+        "point-cloud",
+        "slam",
+        "depth-camera",
+        "tof"
+      ],
+      "detail": "激光雷达向外发射激光脉冲，测回波时间算距离，扫描一圈得到周围环境的三维点云。它测距准、量程远、不受光线影响，是机器人建图定位和避障的主力传感器。缺点是价格高、点云稀疏、看不清纹理和文字，通常和相机互补：雷达管几何，相机管语义。人形机器人多把小型激光雷达装在头部或胸部，配合 SLAM 实现室内自主导航。维修时注意光学窗口清洁和安装角度标定。",
+      "example": "平台激光雷达课程拆的雷达靠旋转扫描测距；送餐机器人在餐厅里穿梭避障，头顶那颗转动的雷达就是它的眼睛，点云里桌椅行人一目了然。",
+      "media": {
+        "image": "assets/exploded/lidar-exploded.png",
+        "video": "assets/videos/lidar-lesson.mp4"
+      }
+    },
+    {
+      "id": "depth-camera",
+      "t": "深度相机",
+      "en": "Depth Camera",
+      "cat": "perception",
+      "def": "同时输出彩色图像和每个像素的距离的相机。看得见东西离自己多远，是机器人抓取和避障的常用眼睛。",
+      "rel": [
+        "depth-camera"
+      ],
+      "see": [
+        "rgbd",
+        "tof",
+        "structured-light",
+        "point-cloud"
+      ],
+      "detail": "深度相机直接输出每个像素的距离，得到彩色图加深度图的 RGB-D 数据。主流原理有双目立体视觉、结构光和 ToF 三种。它是机器人抓取的标配：先在深度图里找到物体三维位置，手才知道往哪伸。深度相机怕强光、怕透明和反光表面，量程也有限，通常和激光雷达分工：近处抓取靠深度相机，远处导航靠雷达。选型看量程、精度、视场角和帧率。",
+      "example": "平台深度相机课程的模型带红外投射器和双目镜头，课程动画里扇形扫描光束打在物体上测距；机器人抓桌上杯子前，先靠它算出杯口的三维坐标。",
+      "media": {
+        "image": "assets/exploded/depth-camera-exploded.png",
+        "video": "assets/videos/depth-camera-lesson.mp4"
+      }
+    },
+    {
+      "id": "imu",
+      "t": "惯性测量单元（IMU）",
+      "en": "Inertial Measurement Unit (IMU)",
+      "cat": "perception",
+      "def": "由加速度计和陀螺仪组成，测身体的加速度和角速度。机器人靠它知道自己有没有倾斜、转了多少，是保持平衡的第一道防线。",
+      "rel": [
+        "imu"
+      ],
+      "see": [
+        "com",
+        "slam",
+        "calibration",
+        "whole-body-control"
+      ],
+      "detail": "惯性测量单元（IMU）由陀螺仪和加速度计组成，测角速度和加速度，积分得到姿态。它是机器人平衡的命门：双足机器人靠 IMU 感知身体倾斜，毫秒级修正关节力矩。IMU 便宜、快、不受光线影响，但积分会漂移，要和视觉、编码器融合校正。安装位置和标定很关键：装歪了，机器人会以为自己是正的而实际偏着，站姿和步态都会系统性出错。",
+      "example": "人形机器人被推时最先反应的是 IMU：它测到角速度突变，控制器立刻调踝关节力矩并迈步；IMU 数据若延迟或漂移，机器人就像喝醉了一样站不稳。",
+      "media": {
+        "image": "assets/exploded/imu-exploded.png",
+        "video": "assets/videos/imu-lesson.mp4"
+      }
+    },
+    {
+      "id": "tactile-sensor",
+      "t": "触觉传感器",
+      "en": "Tactile Sensor",
+      "cat": "perception",
+      "def": "装在指尖或手掌、能感知接触与压力的传感器。捏鸡蛋不捏碎、摸到东西才用力，全靠它先报信。",
+      "rel": [
+        "hand"
+      ],
+      "see": [
+        "force-sensor",
+        "grasp",
+        "closed-loop",
+        "electronic-skin"
+      ],
+      "detail": "触觉传感器让机器人指尖和皮肤能感知接触：压力大小、接触位置、滑动趋势。实现方式有压阻、电容、光学（如 GelSight 类凝胶视觉）和磁电等。它是精细抓取的关键：视觉看不见指尖遮挡处，触觉能告诉控制器「抓住了没有、滑了没有、捏多紧」。触觉阵列还能识别物体软硬和纹理。耐久性是难点：指尖天天摩擦，传感层磨损后灵敏度下降，需要可更换设计。",
+      "example": "平台触觉课程里指尖阵列实时显示压力分布，抓鸡蛋时压力均匀分布就是好抓法，压力集中在一点就预警要碎——这就是触觉在干活。压力分布图就是它的输出。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "force-sensor",
+      "t": "力传感器",
+      "en": "Force Sensor",
+      "cat": "perception",
+      "def": "测量接触力的大小和方向的传感器；六维力传感器能同时测三个方向的力和三个方向的力矩。装在手腕或脚底，告诉机器人“我碰到东西了，用了多大劲”。",
+      "rel": [
+        "gripper"
+      ],
+      "see": [
+        "tactile-sensor",
+        "admittance-control",
+        "collision-detection",
+        "joint-torque-sensor"
+      ],
+      "detail": "力传感器测量力与力矩，常见形态有腕部六维力传感器（测三个方向的力和力矩）、关节力矩传感器、指尖力传感器。它是力控和碰撞检测的眼睛：装配时测插入力、打磨时测接触力、协作时测碰撞力。六维力传感器精度高但贵且怕过载冲击，量产人形机器人多用关节力矩传感加电流估算的组合方案。零点漂移是通病，上电和换姿态后要做重力补偿和校零。",
+      "example": "机器人插 USB 接口这类精密装配，靠腕部力传感器感知插偏时的侧向力，边插边微调找正；没有力反馈，硬插只会把接口顶坏。校零是每天开机的例行动作。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "point-cloud",
+      "t": "点云",
+      "en": "Point Cloud",
+      "cat": "perception",
+      "def": "由成千上万个带三维坐标的点组成的集合，是激光雷达和深度相机输出的原始数据。机器人眼中的世界，最初就是一团点云。",
+      "rel": [
+        "lidar",
+        "depth-camera"
+      ],
+      "see": [
+        "lidar",
+        "depth-camera",
+        "slam",
+        "rgbd"
+      ],
+      "detail": "点云是三维空间中一堆带坐标的点集合，由激光雷达扫描或深度相机逐像素测距生成，是机器人理解环境几何的原始数据。点云处理包括滤波去噪、地面分割、聚类识别、配准拼接等步骤，最终变成障碍物地图和可抓取物体的位姿。点云数据量大、稀疏不均，算法要在精度和实时性间取舍。看点云图能直观看出传感器水平：点越密、噪点越少，感知越可靠。",
+      "example": "机器人进房间先扫一圈，点云里墙面、桌椅、地面轮廓清晰，导航系统据此规划路线；玻璃门在点云里常常是空洞，这就是它容易撞玻璃的原因。",
+      "media": {
+        "image": "assets/covers/lidar-cover.png",
+        "video": "assets/videos/lidar-lesson.mp4"
+      }
+    },
+    {
+      "id": "slam",
+      "t": "即时定位与建图（SLAM）",
+      "en": "Simultaneous Localization and Mapping (SLAM)",
+      "cat": "perception",
+      "def": "机器人在陌生环境里一边走、一边画地图、一边确定自己在图上位置的技术。扫地机器人、巡检机器人都靠它。",
+      "rel": [
+        "lidar"
+      ],
+      "see": [
+        "lidar",
+        "point-cloud",
+        "imu",
+        "calibration"
+      ],
+      "detail": "SLAM 是即时定位与建图：机器人在陌生环境里一边走一边建地图，同时确定自己在地图中的位置。它融合激光雷达/相机观测与里程计、IMU 数据，用滤波或图优化消除累积误差。SLAM 是移动机器人自主导航的地基：没有它，机器人不知道自己在哪，也规划不了去哪。难点在动态环境（人来人往）、长走廊等退化场景和回环检测。建图质量直接决定后续导航的成败。",
+      "example": "扫地机器人第一次进家先沿墙走一圈建图，之后就能规划清扫路线、回充不迷路；人形机器人在仓库自主巡检，靠的同样是 SLAM 定位。",
+      "media": {
+        "image": "assets/covers/lidar-cover.png",
+        "video": "assets/videos/lidar-lesson.mp4"
+      }
+    },
+    {
+      "id": "rgbd",
+      "t": "RGB-D",
+      "en": "RGB-D",
+      "cat": "perception",
+      "def": "彩色图像（RGB）加上深度图（D）的合称。深度相机输出的就是 RGB-D 数据：既知道东西长什么样，也知道它离多远。",
+      "rel": [
+        "depth-camera"
+      ],
+      "see": [
+        "depth-camera",
+        "point-cloud",
+        "data-collection",
+        "calibration"
+      ],
+      "detail": "RGB-D 指同时带彩色（RGB）和深度（D）信息的数据，深度相机和手机的 LiDAR 扫描都产出这种数据。彩色通道负责认出是什么，深度通道负责量出在哪、多大，两者对齐后机器人就能对物体做三维定位和抓取规划。RGB-D 是具身智能数据集的常见格式：示教采集时同步录 RGB-D，模型训练时既能看外观又能学空间关系。注意深度与彩色图的时间同步和外参标定，对不齐数据就废了。",
+      "example": "数据采集员戴着头戴设备演示抓取，录下的 RGB-D 视频既有人手动作轨迹又有物体三维位置，正是训练 VLA 模型需要的具身数据形态。",
+      "media": {
+        "image": "assets/covers/depth-camera-cover.png",
+        "video": "assets/videos/depth-camera-lesson.mp4"
+      }
+    },
+    {
+      "id": "calibration",
+      "t": "标定",
+      "en": "Calibration",
+      "cat": "perception",
+      "def": "消除传感器安装误差、让测量值与真实值对齐的过程。比如手眼标定，就是让相机看到的和手臂摸到的用同一套坐标说话。",
+      "rel": [],
+      "see": [
+        "imu",
+        "depth-camera",
+        "encoder",
+        "repeatability"
+      ],
+      "detail": "标定是把传感器的测量值校准到真实物理量的过程：相机内参（焦距、畸变）、传感器之间的外参（相对位置姿态）、编码器零位、力传感器零点都要标。标定不准，后面所有算法都在错误数据上工作，表现为抓取总偏几毫米、导航地图扭曲、站姿发飘。标定分出厂标定和现场复标：换过传感器、摔过机器、换过关节模组后都应复标。维修交付前跑一遍标定检查，是专业团队的基本功。",
+      "example": "深度相机换过位置后机器人抓取总偏向一侧，问题往往不在算法，而是相机外参没重新标定；重新标一次，偏差立刻消失。标定记录应随维修档案保存。",
+      "media": {}
+    },
+    {
+      "id": "tof",
+      "t": "飞行时间法（ToF）",
+      "en": "Time of Flight (ToF)",
+      "cat": "perception",
+      "def": "测光从发出到返回的时间来算距离的方法。多数深度相机和部分激光雷达都用它，测得快、结构简单。",
+      "rel": [
+        "depth-camera"
+      ],
+      "see": [
+        "depth-camera",
+        "lidar",
+        "structured-light"
+      ],
+      "detail": "飞行时间法（ToF）通过测光脉冲往返时间算距离：发射一束调制光，测回波相位差或时间差，距离等于光速乘时间的一半。激光雷达和 ToF 深度相机都基于这个原理，区别在扫描方式：雷达逐点扫描，ToF 相机整幅面阵同时测。它测距快、受环境光影响相对小，但对多路径反射（墙角、镜面）敏感，强光下也会饱和。手机人脸识别的点阵投射、扫地机器人的避障都常用 ToF。",
+      "example": "机器人走近玻璃墙时 ToF 测距会穿透或乱跳，因为光透过玻璃打到后面才返回；工程上要融合超声或视觉来补这个盲区。融合其他传感器才能补盲。",
+      "media": {
+        "image": "assets/covers/depth-camera-cover.png"
+      }
+    },
+    {
+      "id": "structured-light",
+      "t": "结构光",
+      "en": "Structured Light",
+      "cat": "perception",
+      "def": "向物体投射编码光斑或条纹、再从变形反推深度的方法。近距离精度高，常用于桌面级深度相机。",
+      "rel": [
+        "depth-camera"
+      ],
+      "see": [
+        "depth-camera",
+        "tof",
+        "rgbd"
+      ],
+      "detail": "结构光向物体投射已知图案（如条纹、散斑点阵），相机拍下图案被表面形状扭曲的样子，反算出深度。它在近距离精度很高，适合桌面抓取和人脸识别；缺点是怕强环境光（图案被冲淡）、量程短、多台同时工作会互相干扰。早期 Kinect 和很多工业三维扫描仪都用结构光。机器人抓取工位光线可控时，结构光深度相机性价比极高；户外场景则要换 ToF 或双目。",
+      "example": "产线上机器人抓取反光金属件，普通深度相机测不准，结构光投射散斑后能算出稳定深度；但把工位搬到窗边强光下，精度立刻掉下来。",
+      "media": {
+        "image": "assets/exploded/depth-camera-exploded.png",
+        "video": "assets/videos/depth-camera-lesson.mp4"
+      }
+    },
+    {
+      "id": "foundation-model",
+      "t": "基础模型（大模型）",
+      "en": "Foundation Model",
+      "cat": "intelligence",
+      "def": "在海量数据上预训练、能泛化到很多任务的大型模型。语言大模型、视觉大模型都属于这一类；具身智能要用的，是能直接指挥机器人身体的版本。",
+      "rel": [],
+      "see": [
+        "vla",
+        "vlm",
+        "world-model",
+        "cross-embodiment"
+      ],
+      "detail": "基础模型是在海量数据上预训练的大模型，具备通用理解和生成能力，再经微调适配具体任务。语言大模型、视觉语言模型都属于此类。具身智能借它的常识和推理能力：机器人听懂「把桌上红色的杯子拿来」，靠的是基础模型对颜色、物体、空间关系的理解，再落到动作执行。基础模型让机器人从「一任务一编程」走向「一句话派活」，但它本身不保证动作可行，必须和控制、感知闭环结合。",
+      "example": "对机器人说「帮我把掉在地上的遥控器捡起来」，基础模型先理解意图并定位遥控器，VLA 或规划器再生成抓取动作——听懂人话这一步，就是基础模型带来的。",
+      "media": {
+        "image": "assets/covers/ai-cover.png"
+      }
+    },
+    {
+      "id": "vla",
+      "t": "视觉-语言-动作模型（VLA）",
+      "en": "Vision-Language-Action Model (VLA)",
+      "cat": "intelligence",
+      "def": "能同时看图像、听懂语言指令、直接输出机器人动作的模型。“把桌上的杯子递给我”——它看、它懂、它动手，一条链路走完。",
+      "rel": [],
+      "see": [
+        "vlm",
+        "foundation-model",
+        "embodied-ai",
+        "action-chunking"
+      ],
+      "detail": "视觉-语言-动作模型（VLA）把相机画面和语言指令作为输入，直接输出机器人动作序列，是当前具身智能的主流大脑架构。它在视觉语言模型基础上加动作输出头，用大量机器人示教数据微调，学会把「拿起杯子」映射成手臂轨迹。代表工作有 RT-2、π0、GR00T 等。VLA 的瓶颈在数据：真机示教数据贵且少，所以合成数据、跨本体数据和仿真训练都在为它供血。推理速度也是挑战，快慢双系统就是为此而生。",
+      "example": "Physical Intelligence 的 π0 能根据指令叠衣服、装箱子；英伟达 GR00T 让多家人形机器人共用一个大脑模型——都是 VLA 路线的代表，平台 AI 卡片里有详细介绍。",
+      "media": {
+        "image": "assets/covers/ai-cover.png"
+      }
+    },
+    {
+      "id": "world-model",
+      "t": "世界模型",
+      "en": "World Model",
+      "cat": "intelligence",
+      "def": "在脑子里模拟“如果我这么做，世界会变成什么样”的模型。机器人先在想象中试错，再到现实里动手，能少摔很多跟头。",
+      "rel": [],
+      "see": [
+        "simulation",
+        "foundation-model",
+        "reinforcement-learning",
+        "world-action-model"
+      ],
+      "detail": "世界模型是机器人脑内对物理世界的模拟器：给定当前状态和候选动作，预测接下来会发生什么。它让机器人可以先在脑子里推演再行动，也能在想象中练习、生成训练数据。视频生成模型被视为世界模型的雏形，因为预测下一帧画面本质上需要理解物理规律。世界模型成熟后，机器人试错成本大幅下降，不必每件事都在真机上撞一遍。目前它仍是研究热点，预测精度和长时一致性是主要难关。",
+      "example": "机器人伸手推杯子前，世界模型先推演杯子会滑向哪、会不会倒，推演结果不好就换个推法——像棋手落子前先算几步，这就是世界模型的价值。",
+      "media": {}
+    },
+    {
+      "id": "vlm",
+      "t": "视觉语言模型（VLM）",
+      "en": "Vision-Language Model (VLM)",
+      "cat": "intelligence",
+      "def": "能同时理解图像和文字的模型：看图说话、按图索骥。VLA 通常就是在 VLM 的基础上再接一个动作输出头。",
+      "rel": [],
+      "see": [
+        "vla",
+        "foundation-model",
+        "embodied-ai"
+      ],
+      "detail": "视觉语言模型（VLM）能同时理解图像和文字：看图回答问题、定位物体、描述场景。它是 VLA 的前身和底座——先学会看懂世界，再学动手。机器人用 VLM 做场景理解和任务分解：认出桌上有哪些东西、哪个是目标、先后顺序怎么排。VLM 本身不输出动作，所以要和规划器、控制器或动作头拼接。它的常识来自互联网图文数据，这正是机器人获得开放世界理解能力的捷径。",
+      "example": "问机器人「桌上哪个能装水」，VLM 看图认出杯子并给出位置，后续抓取才有着落；没有 VLM，机器人只能识别训练过的固定物体，换个杯子就不认识。",
+      "media": {
+        "image": "assets/covers/ai-cover.png"
+      }
+    },
+    {
+      "id": "reinforcement-learning",
+      "t": "强化学习",
+      "en": "Reinforcement Learning",
+      "cat": "intelligence",
+      "def": "让智能体在与环境互动中靠奖励和惩罚自己学会策略的学习方法。机器人走路、抓取，很多都是先在仿真里用强化学习练出来的。",
+      "rel": [],
+      "see": [
+        "simulation",
+        "world-model",
+        "imitation-learning",
+        "sim2real"
+      ],
+      "detail": "强化学习让智能体靠试错和奖励信号学策略：在仿真里摔几百万次，学会走路、跑跳、抓取。它特别适合高维连续控制，双足步态、灵巧手操作都靠它练出来。训练通常在仿真中大规模并行（成千上万个机器人同时练），再把策略迁移到真机，中间要跨 Sim2Real 的鸿沟。奖励函数设计是艺术：设计不好，机器人会学出钻空子的怪动作。强化学习和模仿学习常组合使用：先模仿入门，再强化精进。",
+      "example": "宇树机器狗和 G1 的跑跳、翻跟头动作，核心就是强化学习在仿真里练出的策略；工程师调奖励和随机化参数，机器人自己摸索出人类写不出的平衡技巧。",
+      "media": {}
+    },
+    {
+      "id": "imitation-learning",
+      "t": "模仿学习",
+      "en": "Imitation Learning",
+      "cat": "intelligence",
+      "def": "直接学人的示范动作：人演示几遍，机器人照着做。数据采集的意义就在这里——人的操作就是最好的教材。",
+      "rel": [
+        "dc"
+      ],
+      "see": [
+        "demonstration",
+        "data-collection",
+        "teleoperation",
+        "vla"
+      ],
+      "detail": "模仿学习让机器人照着人类示范学动作：采集示教数据（遥操作、动捕、视频），训练模型把观测映射到动作。它绕开了强化学习奖励设计的难题，学得快、动作自然，是 VLA 训练的主力方法。短板是数据覆盖：示范里没见过的情况，模型容易抓瞎，所以要靠数据规模、多样性和合成数据来补。示教质量直接决定上限，数据采集环节的规范（视角、轨迹平滑、成功标注）至关重要。",
+      "example": "数据采集员用遥操作设备带着机器人叠毛巾几百遍，模型就学会了叠毛巾；平台数据采集模块讲的正是这条数据生产线的全过程。数据质量决定模型上限。",
+      "media": {
+        "image": "assets/dc/data-collection-leader-follower.png",
+        "video": "assets/videos/data-collection-lesson.mp4"
+      }
+    },
+    {
+      "id": "teleoperation",
+      "t": "遥操作",
+      "en": "Teleoperation",
+      "cat": "intelligence",
+      "def": "人在远处通过手柄、VR 或主从臂实时操控机器人。既是数据采集的方法，也是机器人现阶段最可靠的作业方式。",
+      "rel": [
+        "dc"
+      ],
+      "see": [
+        "demonstration",
+        "data-collection",
+        "imitation-learning"
+      ],
+      "detail": "遥操作是人通过设备远程控制机器人动作：主从臂、VR 手柄、外骨骼、数据手套都是常见形态。它既是危险环境作业的手段（核电、深海），更是具身数据采集的主力工具——操作员的每一次成功操作都是一条带标签的训练数据。遥操作体验看延迟和力反馈：延迟高了动作发飘，没有力反馈容易捏坏东西。高质量遥操作系统是数据工厂的核心设备，直接决定数据产量和质量。",
+      "example": "平台数据采集课程展示了 VR 遥操作和主从臂两种方式：操作员在千里之外或隔壁房间，机器人同步复现动作，顺便把整条轨迹录成训练数据。",
+      "media": {
+        "image": "assets/dc/data-collection-vr.png",
+        "video": "assets/videos/data-collection-lesson.mp4"
+      }
+    },
+    {
+      "id": "demonstration",
+      "t": "示教",
+      "en": "Demonstration",
+      "cat": "intelligence",
+      "def": "人手把手带机器人做一遍，让它记录下动作与传感数据。示教的质量直接决定机器人学得像不像。",
+      "rel": [
+        "dc"
+      ],
+      "see": [
+        "teleoperation",
+        "imitation-learning",
+        "data-collection",
+        "data-pyramid"
+      ],
+      "detail": "示教是人类向机器人演示任务怎么做、并被记录成数据的过程，方式包括遥操作、直接拖动机械臂、穿戴动捕、第一人称视频等。一条好的示教数据要包含同步的视觉、关节状态、动作指令和成功/失败标注。一条示教就是模型的一道例题，例题的数量、多样性和质量决定模型泛化能力。行业共识是真机示教数据将长期稀缺，所以大家都在抢数据采集产能和合成数据技术。",
+      "example": "教机器人开冰箱门：采集员遥操作演示几十次，不同角度、不同把手位置都覆盖，模型才能在新冰箱上也开得了门——示教的多样性就是泛化的来源。",
+      "media": {
+        "image": "assets/dc/data-collection-ego.png",
+        "video": "assets/videos/data-collection-lesson.mp4"
+      }
+    },
+    {
+      "id": "data-collection",
+      "t": "数据采集",
+      "en": "Data Collection",
+      "cat": "intelligence",
+      "def": "系统地记录机器人或人操作过程中的图像、动作、力等数据，用来训练模型。没有好的数据，再好的算法也学不会干活。",
+      "rel": [
+        "dc"
+      ],
+      "see": [
+        "embodied-data",
+        "demonstration",
+        "teleoperation",
+        "data-pyramid"
+      ],
+      "detail": "数据采集是具身智能的粮仓建设：用遥操作、动捕、头戴设备等手段，批量生产机器人训练数据，并完成清洗、标注、质检。数据规模和质量已成为各家机器人公司竞争的核心壁垒之一，催生了专门的数据采集工厂和标注团队。采集要讲究任务设计、场景多样性、操作规范和质检标准，烂数据喂进模型只会教坏它。平台专门设了数据采集和数据质检两个模块讲这条产业链。",
+      "example": "国内多家公司建起数据采集中心，几百台机器人由操作员轮班遥操作，每天产出海量轨迹数据训练自家 VLA——谁的数据飞轮转得快，谁的模型进步就快。",
+      "media": {
+        "image": "assets/dc/data-collection-overview.png",
+        "video": "assets/videos/data-collection-lesson.mp4"
+      }
+    },
+    {
+      "id": "embodied-data",
+      "t": "具身数据",
+      "en": "Embodied Data",
+      "cat": "intelligence",
+      "def": "带身体感受的数据：不只是“看见了什么”，还有“手怎么动、用了多大劲、碰到什么”。具身智能的燃料就是这种数据。",
+      "rel": [
+        "dc"
+      ],
+      "see": [
+        "data-collection",
+        "embodied-ai",
+        "sim2real",
+        "synthetic-data"
+      ],
+      "detail": "具身数据是机器人与物理世界互动产生的数据：视觉、触觉、关节状态、动作指令、力反馈同步记录。它和互联网文本图像数据的根本区别是带动作和物理后果——不仅记录看到了什么，还记录做了什么、结果如何。这类数据无法从网上爬，只能真机采集或仿真生成，是具身智能最稀缺的资源。数据格式、同步精度和标注规范直接影响训练效果，行业正在形成事实标准。",
+      "example": "一条抓取轨迹数据里，每一帧都有画面、指尖力、关节角和下一步动作指令；模型从中学会的不是认杯子，而是怎么把杯子稳稳抓起来。",
+      "media": {
+        "image": "assets/dc/data-collection-overview.png",
+        "video": "assets/videos/data-qc-lesson.mp4"
+      }
+    },
+    {
+      "id": "sim2real",
+      "t": "仿真到现实迁移（Sim2Real）",
+      "en": "Sim-to-Real Transfer (Sim2Real)",
+      "cat": "intelligence",
+      "def": "把仿真里练出来的技能搬到真实机器人身上的技术。仿真与现实总有差距，缩短这个差距，是机器人落地的关键一步。",
+      "rel": [],
+      "see": [
+        "simulation",
+        "digital-twin",
+        "reinforcement-learning",
+        "real2sim2real"
+      ],
+      "detail": "Sim2Real 是把仿真里练好的策略迁移到真实机器人的过程。仿真训练便宜、安全、可并行，但和现实有差距：摩擦、间隙、传感器噪声、光照都不完全一样，策略直接上真机常会失效。主流对策是域随机化——训练时把物理参数、光照、纹理随机扰动，让策略对变化免疫；再加系统辨识校准仿真参数。Sim2Real 做得好，仿真里练一夜的技能第二天就能在真机上用。",
+      "example": "机器狗的越障步态先在仿真里随机化地形和摩擦练成，再部署真机直接能走野地；没做随机化的版本一上真机就打滑摔倒，差距就在这一步。",
+      "media": {}
+    },
+    {
+      "id": "digital-twin",
+      "t": "数字孪生",
+      "en": "Digital Twin",
+      "cat": "intelligence",
+      "def": "在计算机里给真实机器人建一个实时同步的虚拟替身。先在替身身上试动作、排故障，再让真身动手，更安全、更便宜。",
+      "rel": [],
+      "see": [
+        "simulation",
+        "sim2real",
+        "world-model"
+      ],
+      "detail": "数字孪生是物理实体的虚拟镜像：几何、运动学、动力学参数与真机对应，状态实时同步。它用在机器人上可做离线编程、碰撞预演、故障诊断和训练数据生成。孪生精度决定价值：模型参数（质量、惯量、摩擦）与真机对不齐，预演结论就不可信。Real2Sim2Real 流程里，把真实场景扫描重建成数字孪生，再在其中训练策略，是当前热门的数据生产方式。",
+      "example": "工厂给产线机器人建数字孪生，新工序先在孪生里跑一遍验证不撞机、节拍达标，再下发真机，调试停机时间大幅缩短。孪生精度决定预演可信度。",
+      "media": {}
+    },
+    {
+      "id": "simulation",
+      "t": "仿真",
+      "en": "Simulation",
+      "cat": "intelligence",
+      "def": "在虚拟环境里模拟机器人、物体与物理规律。训练、测试、验证都能在仿真里先跑成千上万次，再上真机。",
+      "rel": [],
+      "see": [
+        "sim2real",
+        "digital-twin",
+        "world-model",
+        "synthetic-data"
+      ],
+      "detail": "仿真是在计算机里用物理引擎模拟机器人和环境：刚体动力学、碰撞、摩擦、传感器模型一应俱全。具身智能的训练主力在仿真：强化学习并行试错、合成数据批量生成、危险动作安全预演都靠它。主流平台有 Isaac Sim、MuJoCo、Genesis 等，各有侧重。仿真保真度和速度要权衡：太真实跑得慢，太简化迁不到真机。仿真资产（场景、物体模型）的丰富程度也是竞争壁垒。",
+      "example": "英伟达 Isaac Sim 里可以同时跑成千上万台虚拟人形机器人练走路，一夜的训练量顶真机几年；练好的策略再经 Sim2Real 上真机，这就是现代机器人训练的日常。",
+      "media": {}
+    },
+    {
+      "id": "edge-deployment",
+      "t": "端侧部署",
+      "en": "Edge Deployment",
+      "cat": "deployment",
+      "def": "把模型跑在机器人自己的芯片上，而不是发到云端算。延迟低、不断网也能用，但对芯片算力和模型体积要求高。",
+      "rel": [],
+      "see": [
+        "cloud-computing",
+        "real-time",
+        "host-computer",
+        "dual-system"
+      ],
+      "detail": "端侧部署指把 AI 模型直接跑在机器人本体或本地设备上，而不是传到云端。它延迟低、断网可用、数据不出本地，平衡控制和抓取这类实时任务必须端侧。挑战是机器人算力、功耗、散热都有限，大模型要靠量化、蒸馏、剪枝瘦身才能塞进去。常见架构是分层：快系统端侧高频跑，慢系统大模型可端侧小模型或云端辅助，断网时机器人至少能安全站立和完成基本动作。",
+      "example": "人形机器人在展厅断网时还能走路避障，靠的就是端侧部署的控制和感知模型；若全依赖云端，网络一抖机器人就得停机待命。断网可用是它的硬指标。",
+      "media": {}
+    },
+    {
+      "id": "cloud-computing",
+      "t": "云端",
+      "en": "Cloud",
+      "cat": "deployment",
+      "def": "把重计算放到远程服务器上做。算力大、模型可以很大，但依赖网络，延迟也更高。",
+      "rel": [],
+      "see": [
+        "edge-deployment",
+        "foundation-model",
+        "raas"
+      ],
+      "detail": "云端指远程服务器提供的算力与服务。机器人用云端做大模型推理、数据存储、远程运维和模型更新：本体只传画面和指令，云端算好再回传。优势是算力几乎无限、升级方便；短板是延迟和网络依赖，实时控制绝不能放云端。成熟方案是云边协同：实时闭环在端侧，慢思考、长记忆、车队管理在云端。数据上云还涉及隐私和合规，家庭场景尤其敏感。",
+      "example": "家庭机器人把复杂问题交给云端大模型思考，本地只负责走路和抓取的实时控制；厂商还能通过云端给所有机器人推送技能更新，一夜之间全队学会新本事。",
+      "media": {}
+    },
+    {
+      "id": "mass-production",
+      "t": "量产",
+      "en": "Mass Production",
+      "cat": "deployment",
+      "def": "从一台样机到成千上万台稳定出货的过程。量产考验的是供应链、一致性与成本，不只是技术本身。",
+      "rel": [],
+      "see": [
+        "repeatability",
+        "functional-safety",
+        "hot-swap-battery",
+        "raas"
+      ],
+      "detail": "量产指机器人从样机走向批量制造交付：产线、供应链、一致性、成本、良率、售后全要过关。人形机器人量产的难关在关节模组、灵巧手、传感器等核心件的成本和一致性，以及整机标定测试工时。量产能力决定价格：年产百台和年产万台，单台成本能差数倍。2025 年以来多家厂商宣布产线投产，行业从秀 demo 转向拼交付，量产进度成为估值核心指标。",
+      "example": "宇树 G1 把价格打到万元级靠的就是量产规模和供应链整合；同样性能的实验室样机手工打造，成本可能是量产机的十倍。量产进度已成行业主线。",
+      "media": {
+        "image": "assets/robots/unitree-g1.webp"
+      }
+    },
+    {
+      "id": "human-robot-interaction",
+      "t": "人机交互（HRI）",
+      "en": "Human-Robot Interaction (HRI)",
+      "cat": "deployment",
+      "def": "人与机器人如何相处：怎么下指令、怎么判断它听懂了、靠近它安不安全。家用、服务场景里，人机交互和机械本身一样重要。",
+      "rel": [],
+      "see": [
+        "functional-safety",
+        "compliance",
+        "vlm"
+      ],
+      "detail": "人机交互研究人和机器人怎么自然地沟通协作：语音、手势、表情、眼神、触摸都算通道。好的 HRI 让普通人不用培训就会用：说话派活、指一下目标、推一下示意让开。难点在意图理解和信任建立：机器人要听懂模糊指令、表达自己的状态（在忙、在思考、出错了），动作还要可预测不吓人。服务和家庭场景里，HRI 体验直接决定产品成败，技术参数反倒是其次。",
+      "example": "展厅里访客对机器人说「跟我来」，它转身带路并回头确认人跟上没有——语音理解加社交化动作，就是 HRI 设计的成果。体验好坏决定复购意愿。",
+      "media": {
+        "image": "assets/robots/engineered-arts-ameca.jpg"
+      }
+    },
+    {
+      "id": "functional-safety",
+      "t": "功能安全",
+      "en": "Functional Safety",
+      "cat": "deployment",
+      "def": "机器人出故障或被误操作时，仍能保证人不受伤、物不损坏的设计与机制。力限制、急停、碰撞检测都属于这一层。",
+      "rel": [],
+      "see": [
+        "collision-detection",
+        "human-robot-interaction",
+        "torque-control",
+        "capability-grading"
+      ],
+      "detail": "功能安全指系统在故障时仍能保持安全状态的设计规范：传感器失效、电机失控、通信中断时，机器人要能检测异常并进入安全停机，而不是乱动伤人。它涉及冗余设计、故障诊断、安全等级认证（如 ISO 26262、机械安全标准）等整套工程体系。机器人走进工厂和家庭，功能安全是入场券：客户和监管都要看认证。维修更换安全相关部件后要做功能验证，不能随便短接保护。",
+      "example": "协作机器人检测到异常外力立刻停机、力矩超限自动泄力，都是功能安全设计在起作用；它平时看不见，出事时保命。认证是入场的前提条件。",
+      "media": {}
+    },
+    {
+      "id": "collision-detection",
+      "t": "碰撞检测",
+      "en": "Collision Detection",
+      "cat": "deployment",
+      "def": "机器人发现自己撞到东西（或人）后立刻停下或卸力的能力。靠力传感器、电流突变或视觉共同实现。",
+      "rel": [],
+      "see": [
+        "functional-safety",
+        "force-sensor",
+        "impedance-control",
+        "joint-torque-sensor"
+      ],
+      "detail": "碰撞检测是机器人感知到与人或物体的非预期接触并做出反应的能力。实现途径有力传感器、关节力矩观测器（用模型估算外力）、电流突变监测和皮肤触觉等。检测到碰撞后通常减速、停机或柔顺退让。灵敏度和误报要平衡：太灵敏正常干活总停机，太迟钝撞了才反应。无力传感器的方案靠模型精度，负载变化大时容易误判，需要在线辨识配合。",
+      "example": "协作机械臂碰到人的手臂立刻停住，就是碰撞检测触发；平台触觉力觉课程里碰撞检测是五层力控演示之一，能看到力矩突变曲线。灵敏度要现场整定平衡。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "grasp",
+      "t": "抓取",
+      "en": "Grasp",
+      "cat": "deployment",
+      "def": "手指或夹爪合围并拿稳物体的动作。抓取的难点不在“捏住”，而在“捏多紧、从哪个角度捏、拿起来后会不会滑”。",
+      "rel": [
+        "hand",
+        "gripper"
+      ],
+      "see": [
+        "manipulation",
+        "tactile-sensor",
+        "end-effector",
+        "force-sensor"
+      ],
+      "detail": "抓取是机器人用末端执行器拿起物体的完整过程：感知物体位姿、规划抓取点、接近、闭合手指、力控保持、抬起验证。看似简单，实则集成了视觉、触觉、力控和规划，是具身智能的标志性难题。抓取成功率是衡量机器人实用性的硬指标：实验室里抓固定物体容易，开放环境里抓任意形状、易碎、反光物体难得多。抓取策略分解析法（算抓取点）和学习法（数据驱动）两大流派，正在融合。",
+      "example": "仓库机器人从周转箱里抓取混放的商品（bin picking）是行业难题：物体堆叠遮挡、形状各异，抓取规划和触觉反馈缺一不可，能稳定做到的都是头部方案。",
+      "media": {
+        "image": "assets/exploded/dexterous-hand-v2-exploded.png",
+        "video": "assets/videos/dexterous-hand-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "manipulation",
+      "t": "操作（灵巧操作）",
+      "en": "Manipulation",
+      "cat": "deployment",
+      "def": "比抓取更进一步：拿着东西还能翻转、拧动、装配。灵巧手存在的意义，就是把操作从“夹住”做到“会用”。",
+      "rel": [
+        "hand"
+      ],
+      "see": [
+        "grasp",
+        "tendon-drive",
+        "end-effector",
+        "vla"
+      ],
+      "detail": "操作（灵巧操作）比抓取更进一步：物体在手里还要被翻转、调整、装配、工具使用。单手转笔、拧瓶盖、插钥匙都是灵巧操作，需要手指协调和丰富的触觉反馈。双臂协作操作（搬箱子、叠衣服）则考验全身协调。操作能力是人形机器人价值的上限所在：能走能看只是入场券，能干活全看操作。当前 VLA 模型的主要攻坚方向就是把操作成功率和泛化性提上去。",
+      "example": "π0 等 VLA 模型演示叠衣服、整理桌面，展示的就是操作能力；叠衣服这种柔性物体操作，传统规划方法几乎无解，只能靠学习。",
+      "media": {
+        "image": "assets/covers/hand-cover.png",
+        "video": "assets/videos/dexterous-hand-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "dual-system",
+      "t": "快慢双系统",
+      "en": "Dual-System (System 1/2)",
+      "cat": "intelligence",
+      "def": "机器人大脑分工：慢系统用大模型想清楚做什么，快系统高频输出动作。像人先想后动、边动边修正。",
+      "rel": [],
+      "see": [
+        "vla",
+        "world-model",
+        "edge-deployment",
+        "real-time"
+      ],
+      "detail": "快慢双系统借鉴人脑的双过程理论：慢系统是大模型，负责理解指令、分解任务、规划步骤，思考慢但想得全；快系统是高频控制策略，负责把规划变成连续动作并实时纠偏，反应快但不做长远思考。两者分工解决了大模型推理慢与控制实时性的矛盾：慢系统几秒想一步，快系统每秒输出几十次动作。Figure、智元等厂商的机器人大脑都采用类似架构，平台 AI 接待员的迎宾与问答分工也是同一思想的缩小版。",
+      "example": "对机器人说「把桌子收拾干净」：慢系统先看场景、列出先收杯子再擦桌的计划，快系统随即控制手臂逐个执行，碰到杯子位置变了还能即时调整抓法。",
+      "media": {}
+    },
+    {
+      "id": "action-chunking",
+      "t": "动作分块",
+      "en": "Action Chunking",
+      "cat": "intelligence",
+      "def": "模型一次预测未来一小段连续动作而不是单步动作，动作更连贯、推理次数更少。",
+      "rel": [],
+      "see": [
+        "vla",
+        "imitation-learning",
+        "flow-matching"
+      ],
+      "detail": "动作分块指模型一次预测未来一小段连续动作（一个动作块），而不是每步只预测一个动作再重新推理。好处是动作连贯不抖、推理次数大减、延迟更低，还能天然表达「伸手—抓取—抬起」这类时序结构。ACT、π0 等主流模仿学习/VLA 方法都用它。块太长会反应迟钝（执行中途环境变了改不过来），太短又失去连贯性，常用时间集成等技巧平滑块与块的衔接。",
+      "example": "机器人叠毛巾时动作一气呵成不卡顿，靠的就是动作分块：模型每秒推理几次、每次吐出一串动作，控制器平滑执行，看起来像人手一样流畅。",
+      "media": {}
+    },
+    {
+      "id": "flow-matching",
+      "t": "流匹配",
+      "en": "Flow Matching",
+      "cat": "intelligence",
+      "def": "一种生成连续动作的方法：从噪声出发沿学到的方向场一步步流向目标动作，π0等VLA用它出动作。",
+      "rel": [],
+      "see": [
+        "vla",
+        "action-chunking",
+        "foundation-model"
+      ],
+      "detail": "流匹配是一种生成连续动作的方法：从随机噪声出发，沿着学到的方向场一步步把噪声「流」成目标动作分布。它是扩散模型的近亲，但路径更直、采样步数更少，生成动作更快更稳，π0 等 VLA 用它作为动作输出头。直观理解：扩散像慢慢显影，流匹配像沿着规划好的河道顺流而下。它让大模型输出高维连续动作（多关节轨迹）变得实用，是近两年动作生成的主流选择。",
+      "example": "π0 叠衣服时流畅连续的手臂轨迹，就是流匹配动作头生成的：每次推理从噪声流出一整段多关节动作，速度快到能支撑实时控制。这也是它成为主流的原因。",
+      "media": {}
+    },
+    {
+      "id": "world-action-model",
+      "t": "世界动作模型",
+      "en": "World Action Model",
+      "cat": "intelligence",
+      "def": "同时预测未来画面和动作的模型，先在脑子里演一遍再动手，GR00T 2是代表。",
+      "rel": [],
+      "see": [
+        "world-model",
+        "vla",
+        "simulation"
+      ],
+      "detail": "世界动作模型把世界模型和动作生成合二为一：模型同时预测未来画面和要执行的动作，先在脑内把动作后果演一遍，再挑好的执行。相比纯 VLA 的「看图出动作」，它多了对物理后果的显式推演，泛化和安全性潜力更大。英伟达 GR00T 新一代等工作是代表方向。它对算力和数据要求更高，仍在快速演进中，是观察具身大模型前沿的重要窗口。",
+      "example": "机器人准备推开挡路的椅子：世界动作模型先推演椅子会滑向哪、会不会撞到桌子，推演满意了才真正伸手——相当于自带预演功能的大脑。",
+      "media": {}
+    },
+    {
+      "id": "cross-embodiment",
+      "t": "跨本体泛化",
+      "en": "Cross-Embodiment Generalization",
+      "cat": "intelligence",
+      "def": "在一个机器人身上学到的技能，能迁移到身体结构不同的另一台机器人上。",
+      "rel": [],
+      "see": [
+        "foundation-model",
+        "vla",
+        "embodied-data",
+        "data-pyramid"
+      ],
+      "detail": "跨本体泛化指在一个机器人身上学到的技能能迁移到身体结构不同的另一台机器人上：机械臂上学的数据能帮人形机器人，人形 A 的经验能给人形 B 用。它成立的关键是统一的动作表示和足够多样的训练本体，模型学到的是任务本质而非某台机器的关节习惯。跨本体让数据可以共享汇聚，是破解具身数据稀缺的重要路线，Open X-Embodiment 等数据集就是为此而建。",
+      "example": "用几十种不同机械臂和人形机器人的数据共同训练一个 VLA，新机器人接上就能干没专门教过的活——数据越杂，泛化反而越强，这是跨本体的魅力。",
+      "media": {}
+    },
+    {
+      "id": "synthetic-data",
+      "t": "合成数据",
+      "en": "Synthetic Data",
+      "cat": "intelligence",
+      "def": "在仿真里批量生成的训练数据，便宜且可控，用来补真机数据太贵太少的短板。",
+      "rel": [],
+      "see": [
+        "simulation",
+        "embodied-data",
+        "sim2real",
+        "data-pyramid"
+      ],
+      "detail": "合成数据是在仿真或生成模型里批量制造的训练数据：虚拟场景里让机器人反复抓取，自动记录画面、动作和成败标签。它便宜、可控、能覆盖危险和长尾情况，是补真机数据不足的主力手段。风险是与真实分布的差距（sim2real gap），合成数据通常与真机数据混合训练，比例要调。生成式视频模型也在成为合成数据的新来源。数据质检对合成数据同样重要，标签错误会教坏模型。",
+      "example": "英伟达用仿真批量生成抓取数据训练 GR00T，真机数据只占一部分；机器人没在真机上抓过的物体，很多已经在仿真里抓过上万次了。",
+      "media": {}
+    },
+    {
+      "id": "real2sim2real",
+      "t": "Real2Sim2Real",
+      "cat": "intelligence",
+      "def": "先把真实场景扫进仿真（Real2Sim），在仿真里练好再部署回真机（Sim2Real）的数据飞轮。",
+      "rel": [],
+      "see": [
+        "sim2real",
+        "digital-twin",
+        "simulation",
+        "synthetic-data"
+      ],
+      "detail": "Real2Sim2Real 是数据飞轮的完整闭环：先把真实场景扫描重建进仿真（Real2Sim），在仿真里用这个数字孪生场景大规模训练策略（Sim），再部署回真机（2Real），真机运行数据又回流修正仿真。它解决了仿真场景与真实部署环境不一致的问题：练的场地就是考场。3D 重建（高斯泼溅等）技术进步让 Real2Sim 成本大降，这条路线正成为数据生产的新范式。",
+      "example": "把客户仓库扫一遍建好数字孪生，机器人在孪生仓库里练熟货架布局和通道，再到真仓库直接上岗，适应期从几周缩到几天。数据回流让飞轮越转越准。",
+      "media": {}
+    },
+    {
+      "id": "qdd",
+      "t": "准直驱",
+      "en": "Quasi-Direct Drive (QDD)",
+      "cat": "transmission",
+      "def": "用低减速比传动让电机近乎直驱关节，力控透明、抗冲击，适合腿足机器人。",
+      "rel": [
+        "reducers"
+      ],
+      "see": [
+        "joint-module",
+        "torque-control",
+        "gear-ratio",
+        "frameless-motor"
+      ],
+      "detail": "准直驱（QDD）用低减速比（常为个位数到十几）传动，让电机近乎直接驱动关节。减速比小，摩擦和惯量反射小，力控透明、反向可驱动、抗冲击——腿撞到东西时力能传回电机被感知和吸收。代价是电机要做得更大来补扭矩。MIT 猎豹、宇树机器狗等腿足机器人是 QDD 的代表，本体感知（靠关节力矩估算足端力）正是建立在这种透明传动上。",
+      "example": "机器狗从高处跳下四腿稳稳吸收冲击，靠的就是 QDD 的低减速比让关节像弹簧一样可反驱；换成大减速比硬传动，落地冲击会直接打坏齿轮。",
+      "media": {
+        "image": "assets/exploded/joint-exploded.png",
+        "video": "assets/videos/joint-lesson-v2.mp4"
+      }
+    },
+    {
+      "id": "electronic-skin",
+      "t": "电子皮肤",
+      "en": "Electronic Skin",
+      "cat": "perception",
+      "def": "贴在机器人表面的柔性传感层，感知接触位置、压力和滑动，像人的皮肤。",
+      "rel": [
+        "tactile-force"
+      ],
+      "see": [
+        "tactile-sensor",
+        "force-sensor",
+        "collision-detection",
+        "grasp"
+      ],
+      "detail": "电子皮肤是贴在机器人表面的柔性传感层，感知接触位置、压力分布乃至滑动和温度，像人的皮肤一样覆盖手臂、躯干、指尖。实现路线有压阻、电容、光学、磁电等柔性传感阵列。它补上视觉盲区：手臂背面碰到人、抱着的箱子在下滑，皮肤都知道。难点在耐久、布线、成本和信号处理——大面积柔性传感的可靠性仍是量产瓶颈，目前多在指尖和手掌等关键部位先行应用。",
+      "example": "机器人抱着箱子走路，箱子开始下滑时手臂内侧电子皮肤先感知到压力分布变化，控制器立刻收紧手臂——这种事靠相机是看不见的。视觉盲区靠它来补齐。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "joint-torque-sensor",
+      "t": "关节力矩传感器",
+      "en": "Joint Torque Sensor",
+      "cat": "perception",
+      "def": "装在关节里测扭矩的传感器，是力控和碰撞检测的眼睛。",
+      "rel": [
+        "tactile-force"
+      ],
+      "see": [
+        "torque",
+        "force-sensor",
+        "impedance-control",
+        "collision-detection"
+      ],
+      "detail": "关节力矩传感器装在关节传动链里，直接测输出扭矩，是力矩控制和碰撞检测最直接的眼睛。常见原理是应变片测弹性体微变形。装了它，控制器知道关节实际出了多少力、外力多大，力控精度和碰撞灵敏度都上一个台阶。代价是成本、体积和过载脆弱性，量产机型常在关键关节装、次要关节用电流估算替代。它的零点漂移和温漂需要定期校准，维修更换后必须重标。",
+      "example": "协作机器人每个关节都有力矩传感器，所以人轻轻一推它就感知到并停机让行；没有这双眼睛，碰撞检测只能靠电流猜，灵敏度和可靠性都差一截。",
+      "media": {
+        "image": "assets/covers/tactile-force-cover.png",
+        "video": "assets/videos/tactile-force-lesson.mp4"
+      }
+    },
+    {
+      "id": "hot-swap-battery",
+      "t": "热插拔换电",
+      "en": "Hot-Swappable Battery",
+      "cat": "deployment",
+      "def": "不断电换电池，机器人不用关机重启就能续航，工业场景跑满一班靠它。",
+      "rel": [],
+      "see": [
+        "mass-production",
+        "raas",
+        "functional-safety"
+      ],
+      "detail": "热插拔换电指机器人不断电更换电池：双电池或电容桥接供电，抽出亏电电池、插入满电电池，系统不重启、任务不中断。工业场景一班八小时，机器人续航常只有几小时，换电比充电停机划算得多，是量产落地的重要设计。换电机构要解决锁止可靠、触点耐插拔、换电时重心变化等问题。自动换电站加机器人自己去换，是更进一步的无人化方案。",
+      "example": "工厂里的人形机器人电量低了自己走到换电柜，几十秒换好电池继续干活，一班不用停机充电——热插拔换电把续航短板变成了可运营的问题。",
+      "media": {}
+    },
+    {
+      "id": "raas",
+      "t": "机器人即服务",
+      "en": "Robot-as-a-Service (RaaS)",
+      "cat": "deployment",
+      "def": "不卖机器人、按月租服务的模式，厂商负责运维，客户按工时付费。",
+      "rel": [],
+      "see": [
+        "mass-production",
+        "cloud-computing",
+        "hot-swap-battery"
+      ],
+      "detail": "机器人即服务（RaaS）是不卖机器、卖服务的商业模式：厂商或运营商部署机器人，负责维护升级，客户按月或按工时/件数付费。它降低客户采购门槛，把技术迭代风险留给厂商，也让厂商靠运营数据持续改进产品。仓储、零售、清洁领域 RaaS 已跑通，人形机器人进工厂也多以租赁试点起步。RaaS 成立的前提是机器人可靠性够高、远程运维体系完善，否则服务成本会吃掉利润。",
+      "example": "仓库不买机器人，而是按月租用搬运机器人服务，厂商包维护包升级；人形机器人进厂试点也常用这种模式，先租后买、按效果付费。可靠性是模式成立的前提。",
+      "media": {
+        "image": "assets/robots/agility-digit.jpg"
+      }
+    },
+    {
+      "id": "capability-grading",
+      "t": "智能化能力分级",
+      "en": "Intelligence Capability Grading (L0-L5)",
+      "cat": "deployment",
+      "def": "给人形机器人智能化水平分级的行业标准框架，2026年工信部标准体系推进中。",
+      "rel": [],
+      "see": [
+        "functional-safety",
+        "mass-production",
+        "human-robot-interaction"
+      ],
+      "detail": "智能化能力分级是给人形机器人智能水平定级的行业框架，类似自动驾驶 L0-L5：从遥控操作、预设程序，到环境自适应、任务自主规划，逐级定义能力边界。分级的意义在于统一话术、指导采购验收和保险定价，避免厂商各说各话。国内工信部人形机器人标准体系正在推进相关标准。看厂商宣传时对照分级框架，能分辨演示是遥控的、脚本的还是真自主的。",
+      "example": "展会机器人动作流畅却可能是后台遥控的；有了能力分级，采购方可以要求按某一级标准现场验收，演示和真实能力之间就有了标尺。分级让宣传有了标尺。",
+      "media": {}
+    },
+    {
+      "id": "data-pyramid",
+      "t": "数据金字塔",
+      "en": "Data Pyramid",
+      "cat": "intelligence",
+      "def": "训练数据分层：海量互联网视频在底、仿真数据在中、少量高质量真机数据在顶。",
+      "rel": [],
+      "see": [
+        "embodied-data",
+        "data-collection",
+        "synthetic-data",
+        "demonstration"
+      ],
+      "detail": "数据金字塔描述具身训练数据的分层结构：底层是海量互联网视频和图文（便宜、教常识），中层是仿真合成数据（量大、教技能雏形），顶层是少量高质量真机示教数据（最贵、教真本事并对齐真实分布）。训练通常自底向上：先用底层数据预训练打底，再用顶层数据微调收官。金字塔结构解释了为什么大厂既抢真机数据产能，又拼命做仿真和视频数据管线——每一层都不可或缺。",
+      "example": "GR00T 等具身大模型的训练配方就是数据金字塔：互联网视频学常识、仿真数据学动作、真机数据做最后对齐，缺哪一层效果都打折。",
+      "media": {}
+    }
   ]
 };

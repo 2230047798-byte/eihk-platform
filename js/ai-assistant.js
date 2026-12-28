@@ -56,12 +56,12 @@
     '.eihk-ai-close:hover{background:rgba(255,255,255,.32)}',
     '.eihk-ai-panel{border-color:rgba(34,211,238,.45);box-shadow:0 0 0 1px rgba(34,211,238,.18),0 0 32px rgba(14,165,233,.28),var(--shadow-lg,0 14px 34px rgba(7,18,36,.25))}',
     '.eihk-ai-msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;background-color:var(--bg,#EFF3F6);background-image:linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px);background-size:26px 26px}',
-    '.eihk-ai-orbwrap{display:none;flex:none;flex-direction:column;align-items:center;padding:10px 0 2px;background:radial-gradient(ellipse 75% 88% at 50% 44%,rgba(10,32,52,.88),rgba(3,9,18,.97) 78%);border-bottom:1px solid rgba(147,197,253,.14)}',
+    '.eihk-ai-orbwrap{overflow:visible;display:none;flex:none;flex-direction:column;align-items:center;padding:10px 0 2px;background:radial-gradient(ellipse 75% 88% at 50% 44%,rgba(10,32,52,.88),rgba(3,9,18,.97) 78%);border-bottom:1px solid rgba(147,197,253,.14)}',
     '.eihk-ai-panel.voice-on .eihk-ai-orbwrap{display:flex}',
     '.eihk-ai-panel.voice-on .eihk-ai-quick{display:none!important}',
-    '.eihk-ai-orb{width:196px;height:196px;display:block}',
+    '.eihk-ai-orb{width:240px;height:240px;display:block}',
     '.eihk-ai-orblabel{margin-top:-8px;padding-bottom:10px;font-size:13px;letter-spacing:.14em;color:rgba(203,230,255,.82);text-shadow:0 0 10px rgba(147,197,253,.35);font-weight:500}',
-    '@media (max-width:640px){.eihk-ai-orb{width:168px;height:168px}}',
+    '@media (max-width:640px){.eihk-ai-orb{width:200px;height:200px}}',
     '.eihk-ai-row{display:flex;flex-direction:column;max-width:88%}',
     '.eihk-ai-row.me{align-self:flex-end;align-items:flex-end}',
     '.eihk-ai-row.bot{align-self:flex-start;align-items:flex-start}',
@@ -160,7 +160,7 @@
   panel.setAttribute('aria-label', '小具 · 平台助手');
   panel.innerHTML =
     '<div class="eihk-ai-head">' + ROBOT_SVG +
-    '<div><div class="t">小具 · 平台助手 <span class="eihk-ai-ver" style="font-size:10px;font-weight:400;opacity:.75">voice5</span></div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
+    '<div><div class="t">小具 · 平台助手 <span class="eihk-ai-ver" style="font-size:10px;font-weight:400;opacity:.75">voice6</span></div><div class="s">陪你学具身智能和 AI 大模型</div></div>' +
     '<button class="eihk-ai-close" aria-label="关闭">×</button></div>' +
     '<div class="eihk-ai-orbwrap"><canvas class="eihk-ai-orb" width="392" height="392"></canvas><div class="eihk-ai-orblabel">小具</div></div>' +
     '<div class="eihk-ai-msgs"></div>' +
@@ -463,40 +463,44 @@
   // 粒子：球面均匀分布（黄金角螺旋），三层球壳错开半径
   var orbParticles = [];
   (function () {
-    var N = 2600, GA = Math.PI * (3 - Math.sqrt(5));
+    var N = 3400, GA = Math.PI * (3 - Math.sqrt(5));
     for (var i = 0; i < N; i++) {
-      var y = 1 - (i / (N - 1)) * 2;                 // -1..1
+      var y = 1 - (i / (N - 1)) * 2;
       var rad = Math.sqrt(Math.max(0, 1 - y * y));
       var th = GA * i;
+      var h = Math.sin(i * 127.1) * 43758.5453; h = h - Math.floor(h);
       orbParticles.push({
         x: Math.cos(th) * rad, y: y, z: Math.sin(th) * rad,
-        layer: i % 3,                                 // 0 内 / 1 中 / 2 外
-        band: Math.min(ORB_BANDS - 1, Math.floor(Math.abs(y) * ORB_BANDS * 0.999)),
-        phase: Math.random() * Math.PI * 2,
-        sz: 0.55 + Math.random() * 0.9
+        layer: i % 3,
+        band: Math.min(ORB_BANDS - 1, Math.floor(h * ORB_BANDS)),
+        phase: h * Math.PI * 2, hash: h,
+        sz: 0.45 + h * 0.75,
+        disp: 0, vel: 0
       });
     }
   })();
   function orbParticleBudget() {
     var w = window.innerWidth || 1024;
     var cores = navigator.hardwareConcurrency || 4;
-    var n = w < 640 ? 1100 : 2000;
+    var n = w < 640 ? 1900 : 3400;
     if (cores <= 4) n = Math.floor(n * 0.75);
     return n;
   }
   // 预渲染辉光贴图：冷白芯 → 冰蓝柔边，一张图全粒子共用
-  var orbSprite = null;
-  function orbMakeSprite() {
+  var orbSpriteW = null, orbSpriteB = null;
+  function orbMakeSprite(mid, edge) {
     var s = document.createElement('canvas'); s.width = s.height = 32;
     var g = s.getContext('2d');
     var grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
     grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.25, 'rgba(226,242,255,.85)');
-    grad.addColorStop(0.55, 'rgba(147,197,253,.28)');
+    grad.addColorStop(0.14, mid);
+    grad.addColorStop(0.38, edge);
     grad.addColorStop(1, 'rgba(96,165,250,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
     return s;
   }
+  // 波前涟漪池：音频起音触发，波前沿球面扩散
+  var orbRipples = [], orbPrevLow = 0, orbLow = 0, orbHigh = 0, orbLastRipple = 0, orbRippleSeed = 0;
   function orbAudioCtx() {
     if (orbCtx) { if (orbCtx.state === 'suspended') orbCtx.resume(); return orbCtx; }
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -569,86 +573,160 @@
     var t = now / 1000;
     var dt = orbLastT ? Math.min(0.05, (now - orbLastT) / 1000) : 0.016;
     orbLastT = now;
-    // 帧率自适应：持续掉帧就降粒子数，流畅优先
-    orbFrameMs += ((now - (orbDraw._p || now)) - orbFrameMs) * 0.05;
+    orbFrameMs += ((now - (orbDraw._p || now)) - orbFrameMs) * 0.1;
     orbDraw._p = now;
     if (!orbActive) orbActive = orbParticleBudget();
-    if (orbFrameMs > 26 && orbActive > 650) { orbActive = Math.floor(orbActive * 0.8); orbFrameMs = 16; }
+    if (orbFrameMs > 30 && orbActive > 700) { orbActive = Math.floor(orbActive * 0.8); orbFrameMs = 16; }
     var state = orbState();
-    // 频谱：真实分析优先；本地朗读/无权限用合成频谱（平滑起伏，不跳）
     var lvl = -1;
     if (state === 'listening') lvl = orbReadSpectrum(orbMicAnalyser, orbRawBands);
     else if (state === 'speaking') lvl = orbReadSpectrum(orbPlayAnalyser, orbRawBands);
     if (lvl < 0) {
-      var amp = state === 'speaking' ? 0.5 : state === 'thinking' ? 0.22
-        : state === 'listening' ? 0.13 : 0.1;
+      var amp = state === 'speaking' ? 0.55 : state === 'thinking' ? 0.24
+        : state === 'listening' ? 0.14 : 0.1;
       lvl = amp * (0.75 + 0.25 * Math.sin(t * 1.7));
       for (var b = 0; b < ORB_BANDS; b++) {
-        var fall = Math.exp(-b / 26);   // 低频能量多、高频少，像真人声
+        var fall = Math.exp(-b / 26);
         orbRawBands[b] = amp * fall *
           (0.55 + 0.45 * Math.sin(t * (2.1 + b * 0.11) + b * 0.85) *
                   Math.sin(t * 1.3 - b * 0.37));
       }
     }
-    // 频段包络阻尼：快攻慢放，物理感
     for (var b2 = 0; b2 < ORB_BANDS; b2++) {
       var cur = orbBands[b2], tgt = Math.max(0, orbRawBands[b2]);
       orbBands[b2] = cur + (tgt - cur) * (tgt > cur ? 0.42 : 0.085);
     }
     orbLevel += (lvl - orbLevel) * 0.14;
     var level = Math.max(0.03, Math.min(1, orbLevel));
-    // 转速与球壳半径缓动趋近（思考汇聚缓转，其余舒展慢转）
-    var spinTgt = state === 'thinking' ? 0.34 : state === 'speaking' ? 0.1 : 0.055;
+    // 低频驱动核心呼吸，高频驱动表面细闪
+    var low = 0, high = 0, bi;
+    for (bi = 0; bi < 8; bi++) low += orbBands[bi];
+    for (bi = 32; bi < ORB_BANDS; bi++) high += orbBands[bi];
+    low /= 8; high /= (ORB_BANDS - 32);
+    orbLow += (low - orbLow) * 0.12;
+    orbHigh += (high - orbHigh) * 0.2;
+    // 起音检测 → 触发一道球面波前（说话/聆听时；思考时缓慢自发）
+    var onset = orbLow - orbPrevLow;
+    orbPrevLow = orbLow;
+    var wantRipple = (state !== 'idle') &&
+      ((onset > 0.045 && orbLow > 0.16) ||
+       (state === 'thinking' && now - orbLastRipple > 1400) ||
+       (state === 'speaking' && now - orbLastRipple > 1100 && level > 0.2));
+    if (wantRipple && now - orbLastRipple > 260 && orbRipples.length < 5) {
+      orbLastRipple = now; orbRippleSeed++;
+      var sa = orbRippleSeed * 2.39996, sy = Math.sin(orbRippleSeed * 1.7) * 0.7;
+      var sr = Math.sqrt(Math.max(0, 1 - sy * sy));
+      orbRipples.push({ t0: t, x: Math.cos(sa) * sr, y: sy, z: Math.sin(sa) * sr,
+        amp: 0.5 + Math.min(0.7, orbLow) });
+    }
+    for (var ri = orbRipples.length - 1; ri >= 0; ri--)
+      if (t - orbRipples[ri].t0 > 1.9) orbRipples.splice(ri, 1);
+    var spinTgt = state === 'thinking' ? 0.3 : state === 'speaking' ? 0.09 : 0.05;
     orbSpinVel += (spinTgt - orbSpinVel) * 0.03;
     orbRot += orbSpinVel * dt;
-    var shellTgt = state === 'thinking' ? 0.8 : 1 + level * 0.07;
+    var shellTgt = state === 'thinking' ? 0.84 : 1 + level * 0.05;
     orbShell += (shellTgt - orbShell) * 0.045;
-    // 拖尾：上一帧淡出而非清空
+    // 拖尾淡出（比 v2 更干净，避免糊成一团）
     c.globalCompositeOperation = 'destination-out';
-    c.fillStyle = 'rgba(0,0,0,0.34)';
+    c.fillStyle = 'rgba(0,0,0,0.46)';
     c.fillRect(0, 0, W, H);
     c.globalCompositeOperation = 'lighter';
-    if (!orbSprite) orbSprite = orbMakeSprite();
-    var baseR = W * 0.335 * orbShell;
-    // 核心柔光（克制，不霓虹）
-    var coreR = baseR * (0.52 + level * 0.16);
+    if (!orbSpriteW) {
+      orbSpriteW = orbMakeSprite('rgba(240,248,255,.9)', 'rgba(191,224,255,.26)');
+      orbSpriteB = orbMakeSprite('rgba(205,232,255,.88)', 'rgba(125,190,252,.3)');
+    }
+    /* 安全边距：baseR 取短边 27%，最大扩张（球壳1.05×层1.1×位移钳制1.24
+       ×透视）+ 粒子辉光后仍 ≤ 短边 44%，四周留 ≥12% 空白，绝不裁剪 */
+    var baseR = Math.min(W, H) * 0.28 * orbShell;
+    var unit = Math.min(W, H) / 392;
+    // 深空尘埃（极淡，衬景深）
+    c.fillStyle = 'rgba(190,220,255,1)';
+    for (var di = 0; di < 64; di++) {
+      var dh = Math.sin(di * 311.7) * 24634.6; dh = dh - Math.floor(dh);
+      var dh2 = Math.sin(di * 74.7) * 12543.2; dh2 = dh2 - Math.floor(dh2);
+      c.globalAlpha = 0.05 + 0.1 * Math.abs(Math.sin(t * 0.4 + di));
+      var dAng2 = dh * Math.PI * 2, dRad = (0.31 + dh2 * 0.06) * Math.min(W, H);
+      c.fillRect(cx + Math.cos(dAng2) * dRad, cy + Math.sin(dAng2) * dRad,
+        Math.max(1, unit), Math.max(1, unit));
+    }
+    c.globalAlpha = 1;
+    // 核心辉光：多层衰减，低频呼吸；不再是一团白（v2 过曝）
+    var coreR = baseR * (0.62 + orbLow * 0.55);
     var grad = c.createRadialGradient(cx, cy, 0, cx, cy, coreR);
-    grad.addColorStop(0, 'rgba(240,249,255,' + (0.5 + level * 0.3) + ')');
-    grad.addColorStop(0.45, 'rgba(186,222,253,' + (0.2 + level * 0.16) + ')');
+    grad.addColorStop(0, 'rgba(238,247,255,' + (0.3 + orbLow * 0.3) + ')');
+    grad.addColorStop(0.35, 'rgba(186,222,253,' + (0.15 + orbLow * 0.16) + ')');
+    grad.addColorStop(0.7, 'rgba(147,197,253,' + (0.05 + orbLow * 0.06) + ')');
     grad.addColorStop(1, 'rgba(147,197,253,0)');
     c.fillStyle = grad;
     c.beginPath(); c.arc(cx, cy, coreR, 0, Math.PI * 2); c.fill();
-    // 一道发丝细环，留白呼吸
-    c.strokeStyle = 'rgba(191,224,255,0.16)';
-    c.lineWidth = 1;
-    c.beginPath(); c.arc(cx, cy, W * 0.455, 0, Math.PI * 2); c.stroke();
-    // 粒子球面：绕 Y 轴缓转 + 固定俯角，深度决定大小与明暗
+    var bodyG = c.createRadialGradient(cx - baseR * 0.38, cy - baseR * 0.42, baseR * 0.08,
+      cx, cy, baseR * 1.06);
+    bodyG.addColorStop(0, 'rgba(140,190,240,' + (0.27 + orbLow * 0.12) + ')');
+    bodyG.addColorStop(0.55, 'rgba(70,120,190,0.1)');
+    bodyG.addColorStop(0.88, 'rgba(40,80,150,0.05)');
+    bodyG.addColorStop(1, 'rgba(30,60,120,0)');
+    c.fillStyle = bodyG;
+    c.beginPath(); c.arc(cx, cy, baseR * 1.06, 0, Math.PI * 2); c.fill();
+    // 两道倾斜细环（克制的仪器感），半径留边距内
+    c.save(); c.translate(cx, cy); c.rotate(-0.3 + Math.sin(t * 0.1) * 0.03);
+    c.scale(1, 0.34);
+    c.strokeStyle = 'rgba(170,212,255,0.13)'; c.lineWidth = Math.max(1, unit);
+    c.beginPath(); c.arc(0, 0, Math.min(W, H) * 0.39, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = 'rgba(170,212,255,0.06)';
+    c.beginPath(); c.arc(0, 0, Math.min(W, H) * 0.365, 0, Math.PI * 2); c.stroke();
+    c.restore();
+    // 粒子球：透视投影 + 法线光照 + 深度衰减 + 波前位移 + 弹簧惯性
     var cosR = Math.cos(orbRot), sinR = Math.sin(orbRot);
-    var tilt = 0.16, cosT = Math.cos(tilt), sinT = Math.sin(tilt);
-    var tint = state === 'listening' ? 0.92 : 1;   // 聆听微青白（贴图偏蓝，压一点）
-    var layerR = [0.86, 1, 1.13];
-    var layerSp = [1.25, 1, 0.8];
-    var stride = orbParticles.length / orbActive;   // 跨步采样，降档也均匀覆盖球面
+    var tilt = 0.18, cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+    var layerR = [0.88, 1, 1.07];
+    var layerSp = [1.22, 1, 0.82];
+    var sprite = state === 'listening' ? orbSpriteW : orbSpriteB;
+    var stride = orbParticles.length / orbActive;
+    var Lx = -0.42, Ly = 0.52, Lz = 0.74;   // 主光方向（左上前方）
     for (var i = 0; i < orbActive; i++) {
       var pt = orbParticles[Math.floor(i * stride)];
       var band = orbBands[pt.band];
-      var breathe = 0.012 * Math.sin(t * 0.9 + pt.phase);
-      var rr = baseR * layerR[pt.layer] *
-        (1 + band * 0.24 + breathe + level * 0.05);
-      // 层间差速旋转
+      // 波前：角距离与扩散前锋的差 → 高斯隆起，沿法线推出
+      var rip = 0;
+      for (var rj = 0; rj < orbRipples.length; rj++) {
+        var rp = orbRipples[rj], age = t - rp.t0;
+        var dot = pt.x * rp.x + pt.y * rp.y + pt.z * rp.z;
+        var ang = Math.acos(Math.max(-1, Math.min(1, dot)));
+        var front = age * 2.3, dAng = (ang - front) / 0.34;
+        rip += rp.amp * Math.exp(-dAng * dAng) * Math.exp(-age * 1.5);
+      }
+      // 弹簧-阻尼惯性：位移不瞬移，像流体表面
+      var target = band * 0.09 + rip * 0.17 + 0.01 * Math.sin(t * 0.9 + pt.phase);
+      pt.vel += ((target - pt.disp) * 110 - pt.vel * 11) * dt;
+      pt.disp += pt.vel * dt;
+      if (pt.disp > 0.16) pt.disp = 0.16; else if (pt.disp < -0.04) pt.disp = -0.04;
+      var rr = baseR * layerR[pt.layer] * (1 + pt.disp + level * 0.03);
       var a = layerSp[pt.layer] - 1;
-      var ca = Math.cos(orbRot * a), sa = Math.sin(orbRot * a);
-      var x0 = pt.x * ca + pt.z * sa, z0 = -pt.x * sa + pt.z * ca;
+      var ca = Math.cos(orbRot * a), sa2 = Math.sin(orbRot * a);
+      var x0 = pt.x * ca + pt.z * sa2, z0 = -pt.x * sa2 + pt.z * ca;
       var x = x0 * cosR + z0 * sinR;
       var z = -x0 * sinR + z0 * cosR;
       var y = pt.y * cosT - z * sinT;
-      var depth = (pt.y * sinT + z * cosT + 1) / 2;   // 0 背面 .. 1 正面
-      var px = cx + x * rr, py = cy + y * rr;
-      var size = pt.sz * (1.7 + depth * 2.6) * (1 + band * 0.8);
-      var alpha = (0.34 + depth * 0.42) * (0.4 + band * 0.8 + level * 0.22) * tint;
-      if (alpha > 0.95) alpha = 0.95;
+      var zc = pt.y * sinT + z * cosT;             // -1 背面 .. 1 正面
+      var persp = 3.2 / (3.2 - zc);                // 近大远小
+      // 微湍流切向漂移
+      var turb = (0.6 + level * 1.6) * unit;
+      var px = cx + x * rr * persp + Math.sin(t * 0.7 + pt.y * 4.2 + pt.phase) * turb;
+      var py = cy + y * rr * persp + Math.cos(t * 0.6 + pt.x * 4.2 + pt.phase) * turb;
+      // 法线光照：朝光面亮、背光面沉下去，球体有体积
+      var diff = x * Lx - y * Ly + zc * Lz;
+      if (diff < 0) diff = 0;
+      var light = 0.45 + 0.68 * Math.pow(diff, 1.4) + Math.pow(diff, 26) * 0.7;
+      var depthA = 0.08 + 0.92 * Math.pow((zc + 1) / 2, 2.0);   // 背面几乎隐没
+      var sparkle = orbHigh > 0.12
+        ? Math.pow(Math.max(0, Math.sin(t * 21 + pt.hash * 43)), 10) * orbHigh : 0;
+      var alpha = depthA * light * (0.68 + band * 0.8 + level * 0.24 + rip * 0.75 + sparkle * 0.9);
+      if (alpha > 0.92) alpha = 0.92;
+      if (alpha < 0.012) continue;
+      var size = pt.sz * (1.0 + (zc + 1) * 0.85) * persp * unit *
+        (1 + band * 0.45 + sparkle * 0.8);
       c.globalAlpha = alpha;
-      c.drawImage(orbSprite, px - size, py - size, size * 2, size * 2);
+      c.drawImage(sprite, px - size, py - size, size * 2, size * 2);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
@@ -661,6 +739,11 @@
     orbAudioCtx();
     orbStartMic();
     orbActive = 0; orbLastT = 0; orbFrameMs = 16;
+    orbRipples.length = 0; orbLow = 0; orbHigh = 0; orbPrevLow = 0;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var cw = orbCanvas.clientWidth || 196;
+    orbCanvas.width = Math.round(cw * dpr);
+    orbCanvas.height = Math.round(cw * dpr);
     var c = orbCanvas.getContext('2d');
     c.clearRect(0, 0, orbCanvas.width, orbCanvas.height);
     if (!orbRaf) orbRaf = requestAnimationFrame(orbDraw);

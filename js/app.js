@@ -121,6 +121,7 @@ const I18N = {
     glossaryTerms: '共 {n} 个词条',
     glossaryEmpty: '没有找到相关词条，换个关键词试试。',
     glossaryRelated: '相关课程',
+    glossaryDetail: '详细介绍', glossaryExample: '真实案例', glossaryVideo: '相关视频',
     glossaryRelatedTerms: '相关词条',
     backToGlossary: '← 返回术语词典',
     dcDiagrams: '五种方法示意图', dcArticleSub: '有本体采集与无本体采集 · 五种方法 · 一张总表 · 常见误区',
@@ -278,6 +279,7 @@ const I18N = {
     glossaryTerms: '{n} terms',
     glossaryEmpty: 'No matching terms. Try another keyword.',
     glossaryRelated: 'Related courses',
+    glossaryDetail: 'In detail', glossaryExample: 'Real-world example', glossaryVideo: 'Related video',
     glossaryRelatedTerms: 'Related terms',
     backToGlossary: '← Back to glossary',
     dcDiagrams: 'The five methods, illustrated', dcArticleSub: 'Embodied and non-embodied collection · Five methods · One comparison table · Common pitfalls',
@@ -3005,7 +3007,7 @@ function viewGlossary(params) {
   let cat = cat0;
   const render = () => {
     const ql = input.value.trim().toLowerCase();
-    const list = G.terms.filter(tm => (cat === 'all' || tm.cat === cat) && (!ql || (tm.t + tm.en + tm.def).toLowerCase().includes(ql)));
+    const list = G.terms.filter(tm => (cat === 'all' || tm.cat === cat) && (!ql || (tm.t + tm.en + tm.def + (tm.detail||'') + (tm.example||'')).toLowerCase().includes(ql)));
     grid.innerHTML = list.map(glossaryTermCard).join('');
     empty.style.display = list.length ? 'none' : '';
   };
@@ -3034,6 +3036,10 @@ function viewGlossaryDetail(id) {
       <h1>${esc(tm.t)}</h1><div class="g-en">${esc(tm.en)}</div></div>
     <p class="g-detail-def">${esc(tm.def)}</p>
     <p class="g-meta"><span class="tag">${esc(cat ? (isEn() ? cat.en : cat.name) : '')}</span></p>
+    ${tm.media && tm.media.image ? `<figure class="g-figure"><img src="${esc(tm.media.image)}" alt="${esc(tm.t)}" loading="lazy"></figure>` : ''}
+    ${tm.detail ? `<section class="section g-block"><h2>${t('glossaryDetail')}</h2><p class="g-detail-text">${esc(tm.detail)}</p></section>` : ''}
+    ${tm.example ? `<section class="section g-block"><h2>${t('glossaryExample')}</h2><div class="g-example">${esc(tm.example)}</div></section>` : ''}
+    ${tm.media && tm.media.video ? `<section class="section g-block"><h2>${t('glossaryVideo')}</h2><video class="g-video" controls preload="none" ${tm.media.image ? `poster="${esc(tm.media.image)}"` : ''} src="${esc(tm.media.video)}"></video></section>` : ''}
     ${relCourses.length || relSpecial.length ? `<section class="section"><h2>${t('glossaryRelated')}</h2><div class="chip-row">${relCourses.map(courseLink).join('')}${relSpecial.map(specialLink).join('')}</div></section>` : ''}
     ${relTerms.length ? `<section class="section"><h2>${t('glossaryRelatedTerms')}</h2><div class="chip-row">${relTerms.map(x => `<a class="chip" href="#/glossary/${esc(x.id)}">${esc(x.t)}</a>`).join('')}</div></section>` : ''}
     <a class="btn ghost" href="#/glossary">${t('backToGlossary')}</a>
@@ -3050,7 +3056,7 @@ function viewSearch(q) {
     results.ai = D.aiCards.filter(a => (a.name + a.vendor + a.intro + a.kind).toLowerCase().includes(ql));
     results.articles = D.articles.filter(a => (a.title + a.body).toLowerCase().includes(ql));
     results.news = D.news.filter(n => (n.title + (n.title_zh || '') + (n.summary || '')).toLowerCase().includes(ql));
-    results.glossary = (window.GLOSSARY ? GLOSSARY.terms : []).filter(tm => (tm.t + tm.en + tm.def).toLowerCase().includes(ql));
+    results.glossary = (window.GLOSSARY ? GLOSSARY.terms : []).filter(tm => (tm.t + tm.en + tm.def + (tm.detail||'') + (tm.example||'')).toLowerCase().includes(ql));
   }
   const total = Object.values(results).reduce((s, a) => s + a.length, 0);
   app.innerHTML = `<div class="page">

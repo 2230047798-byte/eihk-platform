@@ -136,6 +136,13 @@ const I18N = {
     spec_release: '发布时间', spec_runtime: '续航', spec_sensors: '传感器', spec_speed: '速度', spec_use: '用途', spec_model_alias: '别名', spec_company_en: '英文名',
     robotImgNote: '图片为公开产品图。参数以公开资料为准，未公开的标“待确认”，不编造数字。',
     backToList: '← 返回列表', otherModels: '{co}的其他机型', armsSection: '机械臂档案',
+    cmpAdd: '＋ 对比', cmpAdded: '✓ 已加入对比', cmpGo: '开始对比', cmpClear: '清空', cmpTitle: '机器人横向对比',
+    cmpHint: '在列表点「＋ 对比」勾选 2–3 台，参数并排看；不同的格子会高亮。未公开的参数不编造。',
+    cmpPickMore: '再选 1 台就能对比', cmpMax: '最多对比 3 台，先移出一台', cmpRemove: '移出', cmpDiff: '高亮 = 各台不同',
+    spec_status: '成熟度', st_mass: '已量产', st_released: '已发布', st_upcoming: '还未发布', st_concept: '概念/原型',
+    relParts: '相关零部件', relAi: '相关 AI 模型', relTerms: '相关术语', relCourses: '相关拆解课',
+    sortLabel: '排序', sortDefault: '默认排序', sortPriceAsc: '价格从低到高', sortPriceDesc: '价格从高到低',
+    sortHeight: '身高从高到低', sortDof: '自由度从多到少', notPublic: '未公开',
     armsNote: '人形机器人之外，{n} 款机械臂也在列表里：', goArmsList: '去机械臂列表 →',
     aiSub: '{n} 张模型卡片：通用大模型与具身大模型（VLA）并行；下面还有 8 篇行业要点文章。',
     aiArticles: '行业要点文章 · 8 篇',
@@ -174,7 +181,7 @@ const I18N = {
     videoTitle: '视频', videoRateLabel: '默认倍速', videoRateDesc: '解说视频打开时的初始播放速度，播放器里仍可随时改。', videoRateSwitched: '默认倍速已保存，下次打开视频生效。',
     videoMutedLabel: '默认静音', videoMutedDesc: '解说视频打开时默认静音，点一下喇叭就能恢复声音。', videoMutedSwitched: '默认静音设置已保存。',
     switchOn: '开', switchOff: '关', showAllParts: '显示全部',
-    filterSource: '按来源', filterCat: '按主题', filterAll: '全部', filterNone: '没有符合筛选的新闻，换个筛选试试。', newsFiltered: '已按筛选显示，共 {n} 条。',
+    filterSource: '按来源', filterCat: '按主题', filterTopic: '按专题', relNews: '相关文章', relArticles: '相关行业要点', filterAll: '全部', filterNone: '没有符合筛选的新闻，换个筛选试试。', newsFiltered: '已按筛选显示，共 {n} 条。',
     newsSearchPh: '搜新闻：输入标题或正文关键词', newsSearchClear: '清空搜索', filterTime: '按时间', timeToday: '今天', time7d: '最近7天', time30d: '最近30天',
     localData: '学习数据（本机）', exportLabel: '导出学习数据', exportDesc: '把本机保存的进度、收藏与测验成绩导出为 JSON 文件。', exportJson: '导出 JSON',
     clearLabel: '清除学习记录', clearDesc: '删除本机保存的全部进度、收藏与测验成绩，不可恢复。', clearBtn: '清除',
@@ -286,6 +293,13 @@ const I18N = {
     spec_release: 'Released', spec_runtime: 'Battery life', spec_sensors: 'Sensors', spec_speed: 'Speed', spec_use: 'Use', spec_model_alias: 'Also known as', spec_company_en: 'English name',
     robotImgNote: 'Public product photos. Specs follow public sources; unpublished figures are marked “to be confirmed” — nothing is made up.',
     backToList: '← Back to list', otherModels: 'More from {co}', armsSection: 'Robotic arm profiles',
+    cmpAdd: '+ Compare', cmpAdded: '✓ In compare', cmpGo: 'Compare now', cmpClear: 'Clear', cmpTitle: 'Robot comparison',
+    cmpHint: 'Tap “+ Compare” on 2–3 robots to see specs side by side; differing cells are highlighted. Unpublished specs are never made up.',
+    cmpPickMore: 'Pick 1 more to compare', cmpMax: 'Compare up to 3 — remove one first', cmpRemove: 'Remove', cmpDiff: 'Highlighted = differs',
+    spec_status: 'Maturity', st_mass: 'In production', st_released: 'Released', st_upcoming: 'Not yet released', st_concept: 'Concept / prototype',
+    relParts: 'Related parts', relAi: 'Related AI models', relTerms: 'Related terms', relCourses: 'Related teardown courses',
+    sortLabel: 'Sort', sortDefault: 'Default order', sortPriceAsc: 'Price: low to high', sortPriceDesc: 'Price: high to low',
+    sortHeight: 'Height: tall to short', sortDof: 'DOF: most to fewest', notPublic: 'Not published',
     armsNote: 'Besides humanoids, {n} robotic arms are in the list too: ', goArmsList: 'See the arm list →',
     aiSub: '{n} model cards: general-purpose models and embodied (VLA) models side by side — plus 8 industry briefing articles below.',
     aiArticles: 'Industry briefings · 8 articles',
@@ -324,7 +338,7 @@ const I18N = {
     videoTitle: 'Video', videoRateLabel: 'Default speed', videoRateDesc: 'Initial playback speed for lesson videos. You can still change it in the player.', videoRateSwitched: 'Default video speed saved — it applies the next time you open a video.',
     videoMutedLabel: 'Muted by default', videoMutedDesc: 'Lesson videos start muted; tap the speaker icon to turn sound back on.', videoMutedSwitched: 'Default mute setting saved.',
     switchOn: 'On', switchOff: 'Off', showAllParts: 'Show all',
-    filterSource: 'By source', filterCat: 'By topic', filterAll: 'All', filterNone: 'No news matches these filters — try a different one.', newsFiltered: 'Filtered view, {n} stories.',
+    filterSource: 'By source', filterCat: 'By topic', filterTopic: 'By collection', relNews: 'Related stories', relArticles: 'Related briefings', filterAll: 'All', filterNone: 'No news matches these filters — try a different one.', newsFiltered: 'Filtered view, {n} stories.',
     newsSearchPh: 'Search news: title or text', newsSearchClear: 'Clear search', filterTime: 'By time', timeToday: 'Today', time7d: 'Last 7 days', time30d: 'Last 30 days',
     localData: 'Learning data (this device)', exportLabel: 'Export learning data', exportDesc: 'Save the progress, favorites and quiz scores stored in this browser as a JSON file.', exportJson: 'Export JSON',
     clearLabel: 'Clear learning history', clearDesc: 'Delete all progress, favorites and quiz scores saved in this browser. This cannot be undone.', clearBtn: 'Clear',
@@ -443,6 +457,7 @@ function route() {
   else if (seg[0] === 'dc' && seg[1] === 'quiz') view = viewDcQuiz;
   else if (seg[0] === 'dc') view = viewDc;
   else if (seg[0] === 'qc') view = viewQc;
+  else if (seg[0] === 'robots' && seg[1] === 'compare') view = () => viewCompare(params.get('ids') || '');
   else if (seg[0] === 'robots' && seg[1]) view = () => viewRobot(seg[1]);
   else if (seg[0] === 'robots') view = viewRobots;
   else if (seg[0] === 'ai' && seg[1]) view = () => viewAiDetail(seg[1]);
@@ -1927,24 +1942,144 @@ function viewQc() {
 }
 
 /* ---------------- 认识人形机器人 ---------------- */
+/* 成熟度状态（学 Humanoid World 状态标签）：只标有依据的。
+   还未发布三台据 2026-12-28 enrich 核查（Optimus Gen3 2027Q4 量产、Iron 2027-01 硬件量产、Digit 5 2027 上半年早期访问）；
+   Atlas 已发布未量产、NEO 商用版已发布交付延期、K2 字段明示 2025 年量产、CyberOne 原型机未量产。
+   其余机型按发布时间字段推断「已发布」（含 ≤2026 年份）；推断不出则不标。 */
+const ROBOT_STATUS = {
+  'tesla-optimus': 'upcoming', 'xpeng-iron': 'upcoming', 'agility-digit5': 'upcoming',
+  'boston-dynamics-atlas': 'released', 'one-x-neo': 'released',
+  'kepler-k2': 'mass', 'xiaomi-cyberone': 'concept',
+};
+function robotStatus(r) {
+  if (ROBOT_STATUS[r.id]) return ROBOT_STATUS[r.id];
+  const rel = (r.fields && r.fields.release) || r.year || '';
+  const m = rel.match(/(20\d{2})/);
+  if (m && +m[1] <= 2026) return 'released';
+  return '';
+}
+function statusBadge(r, always) {
+  const st = robotStatus(r);
+  if (!st || (!always && st === 'released')) return '';
+  return `<span class="status-badge st-${st}">${t('st_' + st)}</span>`;
+}
+/* 统一参数字段顺序（学 Humanoid World 统一字段）：详情与对比共用；缺失显示未公开，不编造 */
+const SPEC_ORDER = ['status', 'height', 'weight', 'dof', 'payload', 'speed', 'runtime', 'compute', 'sensors', 'price', 'release', 'use', 'model_alias', 'company_en'];
+function specValue(r, k) {
+  if (k === 'status') { const st = robotStatus(r); return st ? t('st_' + st) : ''; }
+  return (r.fields && r.fields[k]) || '';
+}
+function specRows(r) {
+  const hasEnFields = r.fields && SPEC_ORDER.some(k => r.fields[k]);
+  if (!hasEnFields) { // 零部件档案字段为中文键，保持原样呈现
+    return Object.entries(r.fields || {}).filter(([, v]) => v)
+      .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+  }
+  return SPEC_ORDER.map(k => {
+    const v = specValue(r, k);
+    return `<tr><th>${t('spec_' + k)}</th><td>${v ? esc(v) : `<span class="spec-na">${t('notPublic')}</span>`}</td></tr>`;
+  }).join('');
+}
+/* 横向对比（学 Humanoid World 对比工具）：勾选 2–3 台，参数并排、差异高亮 */
+let compareIds = [];
+try { compareIds = JSON.parse(sessionStorage.getItem('eihk-compare') || '[]').filter(id => D.robots.some(r => r.id === id)).slice(0, 3); } catch (e) { compareIds = []; }
+function saveCompare() { try { sessionStorage.setItem('eihk-compare', JSON.stringify(compareIds)); } catch (e) {} }
+function toggleCompare(id) {
+  const i = compareIds.indexOf(id);
+  if (i >= 0) compareIds.splice(i, 1);
+  else if (compareIds.length >= 3) { alert(t('cmpMax')); return false; }
+  else compareIds.push(id);
+  saveCompare();
+  return true;
+}
+function compareBarHtml() {
+  if (!compareIds.length) return '';
+  const names = compareIds.map(id => { const r = D.robots.find(x => x.id === id); return r ? esc(r.name) : ''; }).filter(Boolean);
+  return `<div class="compare-bar" id="compare-bar">
+    <span class="cb-names">${names.join(' · ')}</span>
+    ${compareIds.length >= 2
+      ? `<a class="btn" href="#/robots/compare?ids=${compareIds.join(',')}">${t('cmpGo')}（${compareIds.length}）</a>`
+      : `<span class="cb-hint">${t('cmpPickMore')}</span>`}
+    <button type="button" class="btn ghost" id="cmp-clear">${t('cmpClear')}</button>
+  </div>`;
+}
+function bindCompareButtons(root) {
+  $$('[data-cmp]', root).forEach(b => b.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!toggleCompare(b.dataset.cmp)) return;
+    const on = compareIds.includes(b.dataset.cmp);
+    b.classList.toggle('on', on);
+    b.textContent = on ? t('cmpAdded') : t('cmpAdd');
+    const bar = $('#compare-bar');
+    if (bar) bar.outerHTML = compareBarHtml() || '<div id="compare-bar"></div>';
+    else app.insertAdjacentHTML('beforeend', compareBarHtml());
+    bindCompareBar();
+  }));
+  bindCompareBar();
+}
+function bindCompareBar() {
+  const c = $('#cmp-clear');
+  if (c) c.addEventListener('click', () => {
+    compareIds = []; saveCompare();
+    $$('[data-cmp]').forEach(b => { b.classList.remove('on'); b.textContent = t('cmpAdd'); });
+    const bar = $('#compare-bar'); if (bar) bar.remove();
+  });
+}
 function robotCard(r) {
+  const comparable = D.robots.some(x => x.id === r.id);
+  const on = compareIds.includes(r.id);
   return `<a class="robot-card" href="#/robots/${esc(r.id)}">
     <img src="${esc(r.image || '')}" alt="${esc(r.name)}" loading="lazy" onerror="this.style.visibility='hidden'">
-    <div class="rc-body"><h3>${esc(r.name)}</h3><div class="rc-co">${esc(r.companyShort || r.company)}</div></div>
+    <div class="rc-body"><h3>${esc(r.name)} ${statusBadge(r)}</h3><div class="rc-co">${esc(r.companyShort || r.company)}</div>
+    ${comparable ? `<button type="button" class="cmp-btn${on ? ' on' : ''}" data-cmp="${esc(r.id)}">${on ? t('cmpAdded') : t('cmpAdd')}</button>` : ''}</div>
   </a>`;
+}
+/* 排序（双排行榜前置）：价格/身高/自由度从现有字段提取数字，提取不到排最后，不编造 */
+function specNum(r, k) {
+  const v = (r.fields && r.fields[k]) || '';
+  if (/待确认|未公开|未公布|目标|报道|估算/.test(v) && k === 'price') return null;
+  const m = String(v).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+  if (!m) return null;
+  let n = parseFloat(m[1]);
+  if (k === 'price') {
+    if (/万美元|US\$|\$/.test(v)) n *= 7.2;
+    if (/万元/.test(v)) n *= 10000;
+    if (/万/.test(v) && !/万元/.test(v)) n *= 10000;
+  }
+  return n;
+}
+function sortRobots(list, mode) {
+  if (!mode || mode === 'default') return list;
+  const key = mode.startsWith('price') ? 'price' : mode;
+  const dir = mode === 'priceAsc' ? 1 : -1;
+  return [...list].sort((a, b) => {
+    const na = specNum(a, key), nb = specNum(b, key);
+    if (na == null && nb == null) return 0;
+    if (na == null) return 1;
+    if (nb == null) return -1;
+    return (na - nb) * dir;
+  });
 }
 function viewRobots() {
   const parts = D.parts || [];
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / ${t('robots')}</div>
-      <h1>${t('robots')}</h1><p class="sub">${tf('robotsSub', { h: D.robots.length, a: D.arms.length, p: parts.length })}</p></div>
+      <h1>${t('robots')}</h1><p class="sub">${tf('robotsSub', { h: D.robots.length, a: D.arms.length, p: parts.length })}</p>
+      <p class="sub">${t('cmpHint')}</p></div>
     <div class="filter-bar">
       <input type="search" id="robot-q" placeholder="${t('robotSearchPh')}" aria-label="${t('robotSearchAria')}">
       <select id="robot-kind" aria-label="${t('typeLabel')}"><option value="humanoid">${t('humanoid')}</option><option value="arm">${t('arm')}</option><option value="parts">${t('parts')}</option></select>
+      <select id="robot-sort" aria-label="${t('sortLabel')}">
+        <option value="default">${t('sortDefault')}</option>
+        <option value="priceAsc">${t('sortPriceAsc')}</option>
+        <option value="priceDesc">${t('sortPriceDesc')}</option>
+        <option value="height">${t('sortHeight')}</option>
+        <option value="dof">${t('sortDof')}</option>
+      </select>
     </div>
     <div class="chip-row" id="company-chips"></div>
     <div id="robot-results"></div>
-  </div>`;
+  </div>${compareBarHtml()}`;
   let co = '';
   const render = () => {
     const q = ($('#robot-q').value || '').trim().toLowerCase();
@@ -1954,51 +2089,121 @@ function viewRobots() {
     if (!companies.includes(co)) co = '';
     $('#company-chips').innerHTML = `<button type="button" class="chip${co === '' ? ' on' : ''}" data-co="">${t('allCompanies')}</button>${companies.map(c => `<button type="button" class="chip${co === c ? ' on' : ''}" data-co="${esc(c)}">${esc(c)}</button>`).join('')}`;
     $$('#company-chips .chip').forEach(ch => ch.addEventListener('click', () => { co = ch.dataset.co; render(); }));
-    const list = pool.filter(r =>
+    const list = sortRobots(pool.filter(r =>
       (!co || r.companyShort === co) &&
-      (!q || (r.name + r.company + (r.companyShort || '')).toLowerCase().includes(q)));
+      (!q || (r.name + r.company + (r.companyShort || '')).toLowerCase().includes(q))), $('#robot-sort').value);
     $('#robot-results').innerHTML = list.length
       ? `<p class="search-meta" style="margin-top:14px">${tf('countModels', { n: list.length })}</p><div class="robot-grid">${list.map(robotCard).join('')}</div>`
       : `<p class="empty">${t('noRobots')}</p>`;
+    bindCompareButtons($('#robot-results'));
   };
   $('#robot-q').addEventListener('input', render);
   $('#robot-kind').addEventListener('change', render);
+  $('#robot-sort').addEventListener('change', render);
   render();
+}
+function viewCompare(idsParam) {
+  const ids = idsParam.split(',').filter(Boolean).slice(0, 3);
+  const list = ids.map(id => D.robots.find(r => r.id === id)).filter(Boolean);
+  if (list.length < 2) {
+    app.innerHTML = `<div class="page"><div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/robots">${t('robots')}</a> / ${t('cmpTitle')}</div>
+      <h1>${t('cmpTitle')}</h1><p class="sub">${t('cmpHint')}</p></div>
+      <div class="detail-actions"><a class="btn" href="#/robots">${t('backToList')}</a></div></div>`;
+    return;
+  }
+  compareIds = list.map(r => r.id); saveCompare();
+  const head = list.map(r => `<th class="cmp-head">
+      <a href="#/robots/${esc(r.id)}"><img src="${esc(r.image || '')}" alt="${esc(r.name)}" onerror="this.style.visibility='hidden'">
+      <span>${esc(r.name)}</span></a>
+      <span class="rc-co">${esc(r.companyShort || r.company)}</span> ${statusBadge(r, true)}
+      <button type="button" class="cmp-btn" data-cmp-remove="${esc(r.id)}">${t('cmpRemove')}</button>
+    </th>`).join('');
+  const rows = SPEC_ORDER.map(k => {
+    const vals = list.map(r => specValue(r, k));
+    const diff = new Set(vals.map(v => v || '')).size > 1;
+    return `<tr><th>${t('spec_' + k)}</th>${vals.map(v =>
+      `<td class="${diff ? 'cmp-diff' : ''}">${v ? esc(v) : `<span class="spec-na">${t('notPublic')}</span>`}</td>`).join('')}</tr>`;
+  }).join('');
+  app.innerHTML = `<div class="page">
+    <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/robots">${t('robots')}</a> / ${t('cmpTitle')}</div>
+      <h1>${t('cmpTitle')}</h1><p class="sub">${t('cmpHint')} ${t('cmpDiff')}。</p></div>
+    <div class="cmp-wrap"><table class="cmp-table"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="detail-actions"><a class="btn ghost" href="#/robots">${t('backToList')}</a></div>
+  </div>`;
+  $$('[data-cmp-remove]').forEach(b => b.addEventListener('click', () => {
+    const rest = list.map(r => r.id).filter(id => id !== b.dataset.cmpRemove);
+    compareIds = rest; saveCompare();
+    location.hash = rest.length >= 2 ? '#/robots/compare?ids=' + rest.join(',') : '#/robots';
+  }));
+}
+/* 交叉索引（学 Humano 五维关联）：详情页底部关联零部件/AI模型/术语/拆解课，关键词匹配现有数据 */
+function robotCrossLinks(r) {
+  const text = [r.name, r.summary, r.fields && r.fields.sensors, r.fields && r.fields.compute, r.fields && r.fields.use].filter(Boolean).join(' ');
+  const kw = [
+    [/灵巧手|五指|手指/, ['inspire-rh56f1', 'brainco-revo3', 'oymotion-rohand', 'paxini-dexh13', 'linkerbot-l20'], ['hand'], ['end-effector', 'tendon-drive', 'grasp']],
+    [/夹爪|电爪/, ['dh-pge-100-26', 'jodell-epg50-100', 'hitbot-efg-80-200', 'robotiq-2f85'], ['gripper'], ['end-effector', 'grasp']],
+    [/谐波/, ['eyou-phu-f'], ['harmonic'], ['harmonic-reducer', 'flexspline', 'wave-generator']],
+    [/关节|力矩|电机/, ['laifu-joint-dc', 'kinco-fmk', 'maxon-eci40', 'kollmorgen-akm'], ['joint', 'internal-driver'], ['joint-module', 'frameless-motor', 'torque', 'servo-motor']],
+    [/激光雷达|LiDAR/i, ['hesai-at128'], ['lidar'], ['lidar', 'point-cloud', 'slam']],
+    [/深度相机|双目|Gemini|RealSense/i, ['orbbec-gemini335'], ['depth-camera'], ['depth-camera', 'rgbd', 'tof']],
+    [/触觉/, ['tashan-tsf', 'paxini-dexh13'], ['tactile-force'], ['tactile-sensor', 'compliance']],
+    [/六维力|力传感器|力控/, ['kunwei-kwr'], ['tactile-force'], ['force-sensor', 'impedance-control']],
+    [/IMU|陀螺仪/, [], ['imu'], ['imu', 'calibration']],
+    [/减速器/, [], ['joint', 'harmonic', 'rv'], ['planetary-reducer', 'harmonic-reducer', 'rv-reducer', 'gear-ratio']],
+  ];
+  const partIds = new Set(), courseIds = new Set(), termIds = new Set(['dof', 'payload']);
+  for (const [re, p, c, tm] of kw) if (re.test(text)) { p.forEach(x => partIds.add(x)); c.forEach(x => courseIds.add(x)); tm.forEach(x => termIds.add(x)); }
+  if (!courseIds.size) ['joint', 'hand'].forEach(x => courseIds.add(x));
+  const parts = (D.parts || []).filter(p => partIds.has(p.id)).slice(0, 4);
+  const courses = (D.courses || []).filter(c => courseIds.has(c.id) && c.id !== 'roller-screw').slice(0, 4);
+  const terms = ((window.GLOSSARY && window.GLOSSARY.terms) || []).filter(x => termIds.has(x.id)).slice(0, 6);
+  const ai = D.aiCards.filter(a => /VLA|具身/.test(a.kind || '')).slice(0, 4);
+  const group = (title, items) => items.length
+    ? `<div class="rel-group"><h3>${title}</h3><div class="chip-row">${items.join('')}</div></div>` : '';
+  return `<section class="section rel-links">
+    ${group(t('relParts'), parts.map(p => `<a class="chip" href="#/robots/${esc(p.id)}">${esc(p.name)}</a>`))}
+    ${group(t('relAi'), ai.map(a => `<a class="chip" href="#/ai/${esc(a.id)}">${esc(a.name)}</a>`))}
+    ${group(t('relTerms'), terms.map(x => `<a class="chip" href="#/glossary/${esc(x.id)}">${esc(x.t)}</a>`))}
+    ${group(t('relCourses'), courses.map(c => `<a class="chip" href="#/course/${esc(c.id)}">${esc(c.title)}</a>`))}
+  </section>`;
 }
 function viewRobot(id) {
   const r = D.robots.find(x => x.id === id) || D.arms.find(x => x.id === id) || (D.parts || []).find(x => x.id === id);
   if (!r) return viewNotFound();
   const isArm = D.arms.some(x => x.id === id);
   const isPart = (D.parts || []).some(x => x.id === id);
-  const labels = {};
-  for (const k of ['height', 'weight', 'dof', 'compute', 'payload', 'price', 'release', 'runtime', 'sensors', 'speed', 'use', 'model_alias', 'company_en']) labels[k] = t('spec_' + k);
-  const rows = Object.entries(r.fields || {}).filter(([, v]) => v).map(([k, v]) => `<tr><th>${labels[k] || k}</th><td>${esc(v)}</td></tr>`).join('');
+  const rows = specRows(r);
   const pool = isArm ? D.arms : isPart ? (D.parts || []) : D.robots;
   const sameCo = pool.filter(x => x.companyShort === r.companyShort && x.id !== r.id);
+  const comparable = !isArm && !isPart;
+  const on = compareIds.includes(r.id);
   app.innerHTML = `<div class="page">
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/robots">${t('robots')}</a> / ${esc(r.name)}</div></div>
     <div class="robot-detail">
       <div><img class="main" src="${esc(r.image || '')}" alt="${esc(r.name)}" onerror="this.style.visibility='hidden'">
         <p class="search-meta">${t('robotImgNote')}</p></div>
       <div>
-        <h1 style="font-size:24px">${esc(r.name)}</h1>
+        <h1 style="font-size:24px">${esc(r.name)} ${statusBadge(r, true)}</h1>
         <p style="color:var(--ink-soft)">${esc(r.company)}</p>
         <p>${esc(r.summary || '')}</p>
         ${rows ? `<table class="spec-table"><tbody>${rows}</tbody></table>` : ''}
         <div class="detail-actions">
           <button type="button" class="btn ghost${isFav('robot:' + r.id) ? ' on' : ''}" id="fav-robot">${isFav('robot:' + r.id) ? t('favdThis') : '♡ ' + t('favThis')}</button>
+          ${comparable ? `<button type="button" class="btn ghost${on ? ' on' : ''}" data-cmp="${esc(r.id)}">${on ? t('cmpAdded') : t('cmpAdd')}</button>` : ''}
           <a class="btn ghost" href="#/robots">${t('backToList')}</a>
         </div>
       </div>
     </div>
+    ${comparable ? robotCrossLinks(r) : ''}
     ${sameCo.length ? `<section class="section"><h2>${tf('otherModels', { co: esc(r.companyShort) })}</h2><div class="robot-grid">${sameCo.map(robotCard).join('')}</div></section>` : ''}
     ${isArm || isPart ? '' : `<section class="section"><h2>${t('armsSection')}</h2><p class="search-meta">${tf('armsNote', { n: D.arms.length })}<a href="#/robots">${t('goArmsList')}</a></p></section>`}
-  </div>`;
+  </div>${compareBarHtml()}`;
   $('#fav-robot').addEventListener('click', (e) => {
     toggleFav('robot:' + r.id);
     e.target.classList.toggle('on', isFav('robot:' + r.id));
     e.target.textContent = isFav('robot:' + r.id) ? t('favdThis') : '♡ ' + t('favThis');
   });
+  bindCompareButtons(app);
 }
 
 /* ---------------- 了解 AI 大模型 ---------------- */
@@ -2039,6 +2244,14 @@ function viewArticle(id) {
     <div class="page-head"><div class="crumb"><a href="#/">${t('home')}</a> / <a href="#/ai">${t('ai')}</a> / ${t('industryPoints')}</div>
       <h1>${esc(a.title)}</h1><p class="sub"><span class="tag">${esc(articleTagLabel(a))}</span> · ${t('industryArticle')}</p></div>
     <div class="article-body">${a.body.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('')}</div>
+    ${(() => {
+      const rel = D.articles.filter(x => x.id !== a.id);
+      const relNews = (cloudNews.length ? cloudNews : D.news)
+        .filter(n => newsTags(n).some(tag => (a.tag + a.title).includes(tag)) || (n.title + (n.summary || '')).includes(a.tag))
+        .slice(0, 3);
+      return `${rel.length ? `<section class="section"><h2>${t('relArticles')}</h2><div class="article-list">${rel.map(x => `<a class="article-item" href="#/article/${esc(x.id)}"><h3>${esc(x.title)}</h3><p><span class="tag">${esc(articleTagLabel(x))}</span></p></a>`).join('')}</div></section>` : ''}
+      ${relNews.length ? `<section class="section"><h2>${t('relNews')}</h2><div class="news-list">${relNews.map(newsItemHtml).join('')}</div></section>` : ''}`;
+    })()}
     <div class="detail-actions"><a class="btn ghost" href="#/ai">${t('backToAi')}</a></div>
   </div>`;
 }
@@ -2050,15 +2263,49 @@ let cloudNews = [];
 // 原英文题保留在 origTitle（云端映射）或 title（本地快照）里，详情页「英文原文」里展示，搜索也匹配。
 const newsTitle = (n) => n.title_zh || n.title;
 const newsOrigTitle = (n) => n.origTitle || (n.title_zh && n.title !== n.title_zh ? n.title : '');
+/* 文章库专题（学机器之心/智东西文章库组织）：标签由标题+摘要+正文关键词在前端派生，不编造内容。
+   两组专题：机器人厂商、技术方向。命中才打标；专题筛选与相关推荐共用。 */
+const NEWS_TOPICS = [
+  ['宇树', /宇树|Unitree/i], ['乐聚夸父', /乐聚|夸父|Kuavo/i], ['智元', /智元|远征|灵犀|AgiBot/i],
+  ['优必选', /优必选|Walker|UBTECH/i], ['特斯拉', /特斯拉|Optimus|Tesla/i], ['Figure', /Figure/i],
+  ['波士顿动力', /波士顿动力|Atlas|Boston Dynamics/i], ['傅利叶', /傅利叶|GR-?[123]|Fourier/i],
+  ['众擎', /众擎|EngineAI|PM01|T800/i], ['小鹏', /小鹏|Iron/i], ['小米', /小米|CyberOne/i],
+  ['银河通用', /银河通用|Galbot/i], ['星动纪元', /星动纪元|RobotEra|STAR1/i], ['魔法原子', /魔法原子|MagicBot/i],
+  ['VLA', /VLA|视觉.?语言.?动作/i], ['世界模型', /世界模型|world model/i], ['灵巧手', /灵巧手/],
+  ['减速器', /减速器/], ['量产', /量产|产能|出货|交付/], ['融资', /融资|估值|投资/],
+  ['开源', /开源|open.?source/i], ['数据集', /数据集|数据采集|数采/], ['仿真', /仿真|Isaac|MuJoCo|sim2real/i],
+  ['触觉', /触觉|力控|力传感器/], ['大模型', /大模型|GPT|Claude|Gemini|DeepSeek/i],
+];
+function newsTags(n) {
+  const hay = [n.title, n.title_zh, n.summary, n.content_zh].filter(Boolean).join(' ');
+  return NEWS_TOPICS.filter(([, re]) => re.test(hay)).map(([name]) => name);
+}
+function newsTagChips(n, link) {
+  const tags = newsTags(n).slice(0, 4);
+  if (!tags.length) return '';
+  return `<div class="news-tags">${tags.map(tag => link
+    ? `<a class="chip" href="#/news?tag=${encodeURIComponent(tag)}">${esc(tag)}</a>`
+    : `<span class="chip">${esc(tag)}</span>`).join('')}</div>`;
+}
+function relatedNewsHtml(n) {
+  const pool = (newsAll.length ? newsAll : cloudNews.concat(D.news));
+  const myTags = new Set(newsTags(n));
+  const scored = pool.filter(x => String(x.id) !== String(n.id)).map(x => {
+    const shared = newsTags(x).filter(tag => myTags.has(tag)).length;
+    return { x, score: shared * 2 + (newsCatKey(x) === newsCatKey(n) ? 1 : 0) };
+  }).filter(o => o.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
+  if (!scored.length) return '';
+  return `<section class="section"><h2>${t('relNews')}</h2><div class="news-list">${scored.map(o => newsItemHtml(o.x)).join('')}</div></section>`;
+}
 function newsItemHtml(n) {
   return `<a class="news-item" href="#/news/${esc(n.id)}">
       ${n.image_url ? `<img class="news-thumb" src="${esc(n.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
       <div class="news-text"><h3>${esc(newsTitle(n))}</h3><p>${esc(n.summary || '')}</p>
-      <div class="n-meta">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</div></div>
+      <div class="n-meta">${[n.source ? `<b>${esc(n.source)}</b>` : '', esc(fmtAt(n.published) || ''), esc(newsCatLabel(n))].filter(Boolean).join(' · ')}</div>${newsTagChips(n, false)}</div>
     </a>`;
 }
 // 新闻筛选状态（来源 + 主题 + 搜索 + 时间，四条件取交集；进 hash，刷新不丢）
-let newsFilter = { src: '', cat: '', q: '', time: '' };
+let newsFilter = { src: '', cat: '', q: '', time: '', tag: '' };
 const NEWS_TIME_VALUES = ['', 'today', '7d', '30d'];
 // 时间筛选：按 published 的本地日期与今天比较；无日期的旧条目只在"全部"出现
 function newsDateOf(n) {
@@ -2082,7 +2329,7 @@ function newsTimeMatch(n, time) {
 // 搜索：中英文标题 + 摘要 + 正文（content / content_zh），大小写不敏感
 function newsSearchMatch(n, q) {
   if (!q) return true;
-  const hay = [n.title, n.title_zh, n.origTitle, n.summary, n.content, n.content_zh].filter(Boolean).join(' ').toLowerCase();
+  const hay = [n.title, n.title_zh, n.origTitle, n.summary, n.content, n.content_zh, newsTags(n).join(' ')].filter(Boolean).join(' ').toLowerCase();
   return hay.includes(String(q).toLowerCase());
 }
 let newsAll = [];   // 当前列表全部条目（云端 + 本地快照）
@@ -2117,6 +2364,18 @@ function renderNewsFilters() {
       syncNewsHash(); renderNewsFilters(); renderNewsList();
     }));
   }
+  const tagBox = $('#filter-tag');
+  if (tagBox) {
+    const tagCounts = {};
+    for (const n of newsAll) for (const tag of newsTags(n)) tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+    const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
+    tagBox.innerHTML = [`<button type="button" class="chip${!newsFilter.tag ? ' on' : ''}" data-tag="">${t('filterAll')}</button>`]
+      .concat(tags.map(tag => `<button type="button" class="chip${newsFilter.tag === tag ? ' on' : ''}" data-tag="${esc(tag)}">${esc(tag)} (${tagCounts[tag]})</button>`)).join('');
+    $$('#filter-tag .chip').forEach(ch => ch.addEventListener('click', () => {
+      newsFilter.tag = ch.dataset.tag || '';
+      syncNewsHash(); renderNewsFilters(); renderNewsList();
+    }));
+  }
 }
 function syncNewsHash() {
   const q = new URLSearchParams();
@@ -2124,17 +2383,18 @@ function syncNewsHash() {
   if (newsFilter.cat) q.set('cat', newsFilter.cat);
   if (newsFilter.q) q.set('q', newsFilter.q.slice(0, 20));
   if (newsFilter.time) q.set('time', newsFilter.time);
+  if (newsFilter.tag) q.set('tag', newsFilter.tag);
   const s = q.toString();
   history.replaceState(null, '', '#/news' + (s ? '?' + s : ''));
 }
 function renderNewsList() {
   const listEl = document.querySelector('.news-list');
   if (!listEl) return;
-  const items = newsAll.filter(n => (!newsFilter.src || n.source === newsFilter.src) && (!newsFilter.cat || newsCatKey(n) === newsFilter.cat) && newsSearchMatch(n, newsFilter.q) && newsTimeMatch(n, newsFilter.time));
+  const items = newsAll.filter(n => (!newsFilter.src || n.source === newsFilter.src) && (!newsFilter.cat || newsCatKey(n) === newsFilter.cat) && newsSearchMatch(n, newsFilter.q) && newsTimeMatch(n, newsFilter.time) && (!newsFilter.tag || newsTags(n).includes(newsFilter.tag)));
   listEl.innerHTML = items.length ? items.map(newsItemHtml).join('') : `<p class="empty">${t('filterNone')}</p>`;
   const sub = $('#news-sub');
   if (sub) {
-    if (newsFilter.src || newsFilter.cat || newsFilter.q || newsFilter.time) sub.textContent = tf('newsFiltered', { n: items.length });
+    if (newsFilter.src || newsFilter.cat || newsFilter.q || newsFilter.time || newsFilter.tag) sub.textContent = tf('newsFiltered', { n: items.length });
     else if (newsCloud.length) sub.textContent = tf('newsSynced', { n: newsAll.length });
   }
 }
@@ -2208,7 +2468,7 @@ function bindSummaries() {
 }
 function viewNews(params) {
   const timeParam = (params && params.get('time')) || '';
-  newsFilter = { src: (params && params.get('src')) || '', cat: (params && params.get('cat')) || '', q: (params && params.get('q')) || '', time: NEWS_TIME_VALUES.includes(timeParam) ? timeParam : '' };
+  newsFilter = { src: (params && params.get('src')) || '', cat: (params && params.get('cat')) || '', q: (params && params.get('q')) || '', time: NEWS_TIME_VALUES.includes(timeParam) ? timeParam : '', tag: (params && params.get('tag')) || '' };
   newsAll = D.news;
   newsCloud = [];
   app.innerHTML = `<div class="page">
@@ -2220,6 +2480,7 @@ function viewNews(params) {
       <div class="filter-row"><span class="filter-label">${t('filterSource')}</span><div class="chip-row" id="filter-src"></div></div>
       <div class="filter-row"><span class="filter-label">${t('filterCat')}</span><div class="chip-row" id="filter-cat"></div></div>
       <div class="filter-row"><span class="filter-label">${t('filterTime')}</span><div class="chip-row" id="filter-time"></div></div>
+      <div class="filter-row"><span class="filter-label">${t('filterTopic')}</span><div class="chip-row" id="filter-tag"></div></div>
     </div>
     <div class="news-list"></div>
   </div>`;
@@ -2264,10 +2525,20 @@ async function viewNewsDetail(id) {
     if (better) n = better;
   }
   if ((!n || (!n.content && !n.content_zh)) && cloud.enabled()) {
-    const fresh = await cloud.loadNews();
-    if (fresh && location.hash === '#/news/' + id) {
+    // 先用本地快照渲染（不白等云端），全文回来且仍在本页时再升级重渲染
+    const local = n;
+    cloud.loadNews().then(fresh => {
+      if (!fresh) return;
       cloudNews = fresh;
-      n = cloudNews.find(x => x.id === id) || byUrl(n && n.url) || n;
+      const better = cloudNews.find(x => x.id === id) || byUrl(local && local.url);
+      if (better && (better.content || better.content_zh) && location.hash === '#/news/' + id) viewNewsDetail(id);
+    }).catch(() => {});
+    if (!n) {
+      const fresh = await cloud.loadNews().catch(() => null);
+      if (fresh && location.hash === '#/news/' + id) {
+        cloudNews = fresh;
+        n = cloudNews.find(x => x.id === id) || byUrl(n && n.url) || n;
+      }
     }
   }
   // 云端加载期间用户已跳去别的页面：别把新闻详情盖到当前页上
@@ -2319,6 +2590,8 @@ async function viewNewsDetail(id) {
       ${n.url ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">${tf('readFull', { source: esc(n.source) || t('sourceFallback') })}</a>` : ''}
       <a class="btn ghost" href="#/news">${t('backToNews')}</a>
     </div>
+    ${newsTagChips(n, true)}
+    ${relatedNewsHtml(n)}
   </div>`;
 }
 

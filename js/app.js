@@ -435,6 +435,31 @@ function applyLang() {
 /* ---------------- 路由 ---------------- */
 let currentViewer = null;
 let currentRobot3D = null; // 机器人详情 3D 操控/拆解（js/robot3d.js，懒加载）
+// 已接入 3D 操控/拆解的机器人配置（新机器人建好模型后在此加一条）
+const ROBOT3D = {
+  'unitree-g1': {
+    intro: '在浏览器里操控宇树 G1：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、按官方电机编号点选零件。模型约 4.3MB，点开才加载。',
+    foot: '官方规格：身高 132cm · 重约 35kg · 23 自由度 · 膝关节扭矩 90N·m · 手臂负载约 2kg · 电池 9000mAh 快拆续航约 2h · 深度相机+3D 激光雷达 · 行走约 2m/s（来源：宇树官网 G1 产品页）。模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修；内部件外形为通用示意。',
+    robot: null, // robot3d.js 默认即 G1
+  },
+  'leju-kuavo-4pro': {
+    intro: '在浏览器里操控乐聚夸父 Kuavo 4Pro：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；末端可在「二指夹爪 / 五指灵巧手」间自由更换；切到拆解模式可爆炸拆开、按官方关节序号点选零件。模型约 2.7MB，点开才加载。',
+    foot: '官方规格：身高 166cm · 重 55kg · 28 自由度（头2+单臂7×2+单腿6×2）· 电池 60V/6Ah 续航约 1h · D435 深度相机+MID-360 激光雷达（来源：乐聚官方手册《KUAVO_4pro 产品介绍》）。机身网格源自乐聚官方开源 kuavo-ros-opensource biped_s47（MIT License，Copyright 2026 Leju (Shenzhen) Robotics Co.Ltd.），经减面/材质/绑骨精修；灵巧手末端为参数化五指手示意；内部件外形为通用示意。',
+    robot: {
+      name: '乐聚夸父 Kuavo 4Pro', loading: '正在加载夸父 Kuavo 4Pro 模型（约 2.7MB）…', draco: true,
+      centerY: .83, headY: 1.52, camDist: 3.9,
+      specsHtml: `<b>乐聚夸父 Kuavo 4Pro（官方规格）</b><br>身高 166cm · 重 55kg · 28自由度<br>
+        头2+单臂7×2+单腿6×2 · 长臂单臂长 790mm<br>电池 60V/6Ah · 续航约1h · 充电 ≤1.5h<br>
+        D435 深度相机+MID-360 激光雷达<br><span style="color:#8fb3d9">来源：乐聚官方手册《KUAVO_4pro 产品介绍》；机身网格源自乐聚开源 kuavo-ros-opensource biped_s47（MIT，Copyright 2026 Leju (Shenzhen) Robotics Co.Ltd.），经减面/材质/绑骨精修；灵巧手末端为参数化五指手示意</span>`,
+      noteHtml: '电机编号为乐聚官方手册关节序号 0–27（头0–1、左臂2–8、右臂9–15、左腿16–21、右腿22–27）。内部件外形为通用示意，非夸父真实内部构造。',
+      motorNote: '编号为乐聚官方手册关节序号。', internalNote: '内部结构为通用示意，非夸父真实构造。',
+      variants: [
+        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb' },
+        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb' },
+      ],
+    },
+  },
+};
 let tfRunToken = 0; // 触觉课演示动画的运行令牌：切走标签页后旧动画回调直接退出
 function disposeViewer() { if (currentViewer) { try { currentViewer.dispose(); } catch (e) {} currentViewer = null; } }
 function disposeRobot3D() { if (currentRobot3D) { try { currentRobot3D.dispose(); } catch (e) {} currentRobot3D = null; } }
@@ -2200,11 +2225,11 @@ function viewRobot(id) {
         </div>
       </div>
     </div>
-    ${r.id === 'unitree-g1' ? `<section class="section" id="robot3d-section">
+    ${ROBOT3D[r.id] ? `<section class="section" id="robot3d-section">
       <h2>3D 操控 / 拆解</h2>
-      <p class="search-meta">在浏览器里操控宇树 G1：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、按官方电机编号点选零件。模型约 4.3MB，点开才加载。</p>
+      <p class="search-meta">${ROBOT3D[r.id].intro}</p>
       <div id="robot3d-mount"><button type="button" class="btn" id="robot3d-open">🎮 进入 3D 操控 / 拆解</button></div>
-      <p class="search-meta">官方规格：身高 132cm · 重约 35kg · 23 自由度 · 膝关节扭矩 90N·m · 手臂负载约 2kg · 电池 9000mAh 快拆续航约 2h · 深度相机+3D 激光雷达 · 行走约 2m/s（来源：宇树官网 G1 产品页）。模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修；内部件外形为通用示意。</p>
+      <p class="search-meta">${ROBOT3D[r.id].foot}</p>
     </section>` : ''}
     ${comparable ? robotCrossLinks(r) : ''}
     ${sameCo.length ? `<section class="section"><h2>${tf('otherModels', { co: esc(r.companyShort) })}</h2><div class="robot-grid">${sameCo.map(robotCard).join('')}</div></section>` : ''}
@@ -2221,10 +2246,10 @@ function viewRobot(id) {
     const mount = $('#robot3d-mount');
     r3dBtn.disabled = true; r3dBtn.textContent = '正在加载 3D…';
     try {
-      const { mountRobot3D } = await import('./robot3d.js?v=20261229g1b');
+      const { mountRobot3D } = await import('./robot3d.js?v=20261229scene2');
       if (!document.body.contains(mount)) return; // 已切走页面
       mount.innerHTML = '';
-      currentRobot3D = mountRobot3D(mount);
+      currentRobot3D = mountRobot3D(mount, { robot: ROBOT3D[r.id].robot });
       mount.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {
       r3dBtn.disabled = false; r3dBtn.textContent = '🎮 进入 3D 操控 / 拆解（加载失败，点此重试）';

@@ -1,11 +1,25 @@
-// 机器人 3D 操控/拆解（样板：宇树 G1）
+// 机器人 3D 操控/拆解（多机器人配置：宇树 G1 / 乐聚夸父 Kuavo 4Pro）
 // 逻辑源自 joint-explorer-build/robot-3d-20261228/control-test.html，作用域化进平台：
 // 容器内渲染、键盘仅在舞台激活时接管、dispose 释放全部监听与 WebGL 资源。
-// 模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu
-// TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修；参数面板保留版权声明。
+// G1 网格源自宇树开源 unitree_ros（BSD-3-Clause）；夸父网格源自乐聚开源
+// kuavo-ros-opensource biped_s47（MIT，Copyright 2026 Leju (Shenzhen) Robotics
+// Co.Ltd.），Draco 压缩需 vendor/draco 解码器；参数面板保留版权声明。
+// mountRobot3D(stage, { robot: {...} })，不传 robot 时默认 G1（兼容旧调用）。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
+import { DRACOLoader } from 'three/addons/DRACOLoader.js';
+
+const ROBOT_DEFAULTS = {
+  name: '宇树 G1', loading: '正在加载宇树 G1 模型（约 4.3MB）…',
+  specsHtml: `<b>宇树 G1（官方规格）</b><br>身高 132cm · 重约35kg · 23自由度<br>
+      膝关节扭矩 90N·m · 手臂负载约2kg<br>电池 9000mAh快拆 · 续航约2h<br>
+      深度相机+3D激光雷达 · 行走约2m/s<br><span style="color:#8fb3d9">来源：宇树官网 G1 产品页；模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修</span>`,
+  noteHtml: '电机编号为宇树官方 SDK 关节索引（左腿0–5、右腿6–11、腰12、左臂15–19、右臂22–26；13/14/20/21/27/28 为 29 自由度版才有）。内部件外形为通用示意，非 G1 真实内部构造。',
+  motorNote: '编号为宇树官方 SDK 关节索引。', internalNote: '内部结构为通用示意，非 G1 真实构造。',
+  centerY: .66, headY: 1.24, camDist: 3.1, draco: false,
+  variants: [{ key: 'default', label: '', modelUrl: 'assets/models/unitree-g1.glb?v=20261229wave2', explodeUrl: 'assets/models/unitree-g1-explode.glb' }],
+};
 
 const CSS = `
 .r3d-stage{position:relative;height:min(72vh,640px);min-height:420px;border-radius:16px;overflow:hidden;background:#0d1420;color:#e8eef7;outline:none}
@@ -34,6 +48,10 @@ const CSS = `
 .r3d-partinfo{font-size:12.5px;line-height:1.6;color:#cfe4ff}
 .r3d-note{font-size:11.5px;color:#8fb3d9;line-height:1.55}
 .r3d-tip{position:absolute;z-index:7;pointer-events:none;background:rgba(8,20,36,.92);color:#bfe6ff;border:1px solid #35b6ff;font-size:12.5px;border-radius:8px;padding:3px 9px;transform:translate(12px,14px);display:none;white-space:nowrap}
+.r3d-prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:118px;z-index:7;background:rgba(8,24,42,.9);border:1px solid #35b6ff;color:#d8f2ff;font-size:13.5px;border-radius:999px;padding:7px 16px;display:none;white-space:nowrap;box-shadow:0 0 18px rgba(53,182,255,.35)}
+.r3d-battery{position:absolute;right:12px;bottom:12px;z-index:5;background:rgba(10,18,30,.78);border-radius:10px;padding:7px 11px;font-size:12.5px;color:#cfe4ff}
+.r3d-battery .bar{display:inline-block;vertical-align:middle;width:64px;height:9px;border:1px solid #4a7ca8;border-radius:5px;margin-left:6px;overflow:hidden}
+.r3d-battery .fill{display:block;height:100%;background:linear-gradient(90deg,#2ee66b,#8dff57);transition:width .3s}
 .r3d-mlabel{position:absolute;z-index:4;pointer-events:none;background:#ff8c1a;color:#111;font-weight:700;font-size:11px;border-radius:999px;padding:1px 6px;transform:translate(-50%,-50%);display:none}
 .r3d-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:9;background:#0d1420;font-size:15px;text-align:center;padding:20px}
 @media (max-width:640px){.r3d-stage{height:78vh;min-height:480px}.r3d-explode{width:178px}.r3d-specs,.r3d-keys{display:none}.r3d-seqbar{bottom:8px;padding:7px 8px}.r3d-stage button{padding:6px 9px;font-size:12.5px}}
@@ -44,22 +62,27 @@ export function mountRobot3D(stage, opts = {}) {
     const st = document.createElement('style'); st.id = 'r3d-style'; st.textContent = CSS;
     document.head.appendChild(st);
   }
-  const modelUrl = opts.modelUrl || 'assets/models/unitree-g1.glb';
-  const explodeUrl = opts.explodeUrl || 'assets/models/unitree-g1-explode.glb';
+  const R = { ...ROBOT_DEFAULTS, ...(opts.robot || {}) };
+  if (opts.modelUrl || opts.explodeUrl) { // 旧调用兼容
+    R.variants = [{ key: 'default', label: '', modelUrl: opts.modelUrl || R.variants[0].modelUrl,
+      explodeUrl: opts.explodeUrl || R.variants[0].explodeUrl }];
+  }
+  let variant = R.variants[0];
+  const variantBtns = R.variants.length > 1
+    ? R.variants.map((v, i) => `<button data-variant="${v.key}" class="${i === 0 ? 'on' : ''}">${v.label}</button>`).join('')
+    : '';
   stage.classList.add('r3d-stage');
   stage.tabIndex = 0;
   stage.innerHTML = `
-    <div class="r3d-loading">正在加载宇树 G1 模型（约 4.3MB）…</div>
-    <div class="r3d-bar"><h3>宇树 G1 · 3D 操控</h3>
+    <div class="r3d-loading">${R.loading}</div>
+    <div class="r3d-bar"><h3>${R.name} · 3D 操控</h3>
       <button data-r3d="modeGame" class="on">🎮 操控</button>
       <button data-r3d="modeExplode">🔧 拆解</button>
-      <button data-r3d="viewToggle">👁 第一人称</button>
+      <button data-r3d="viewToggle">👁 第一人称</button>${variantBtns}
       <button data-act="wave">挥手</button><button data-act="bow">鞠躬</button>
       <button data-act="dance">舞蹈</button><button data-act="jump">跳</button></div>
-    <div class="r3d-hint r3d-specs"><b>宇树 G1（官方规格）</b><br>身高 132cm · 重约35kg · 23自由度<br>
-      膝关节扭矩 90N·m · 手臂负载约2kg<br>电池 9000mAh快拆 · 续航约2h<br>
-      深度相机+3D激光雷达 · 行走约2m/s<br><span style="color:#8fb3d9">来源：宇树官网 G1 产品页；模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修</span></div>
-    <div class="r3d-hint r3d-keys">点一下舞台后：W/A/S/D 按视角方向移动 · Shift 疾跑 · 空格 跳 · 1/2/3 挥手/鞠躬/舞蹈<br>拖动旋转视角 · 滚轮缩放</div>
+    <div class="r3d-hint r3d-specs">${R.specsHtml}</div>
+    <div class="r3d-hint r3d-keys">点一下舞台后：W/A/S/D 按视角方向移动 · Shift 疾跑 · 空格 跳 · E 交互（充电桩/全息牌/踢球）· 1/2/3 挥手/鞠躬/舞蹈<br>推箱子滚球、站上传送带、走上台阶试试 · 拖动旋转视角 · 滚轮缩放</div>
     <div class="r3d-seqbar">
       <div class="row"><span style="font-size:13px">动作编排：</span>
         <button data-add="wave">+挥手</button><button data-add="bow">+鞠躬</button>
@@ -69,12 +92,14 @@ export function mountRobot3D(stage, opts = {}) {
         <button data-r3d="playSeq" class="on">▶ 表演</button><button data-r3d="clearSeq">清空</button></div>
     </div>
     <div class="r3d-tip"></div>
+    <div class="r3d-prompt"></div>
+    <div class="r3d-battery">🔋 电量 <span data-r3d="battVal">68%</span><span class="bar"><span class="fill" data-r3d="battFill" style="width:68%"></span></span></div>
     <div class="r3d-joy"><div class="r3d-stick"></div></div>
-    <div class="r3d-touch"><button data-r3d="tRun">跑</button><button data-r3d="tJump">跳</button><button data-r3d="tWave">挥手</button></div>
+    <div class="r3d-touch"><button data-r3d="tInteract">交互</button><button data-r3d="tRun">跑</button><button data-r3d="tJump">跳</button><button data-r3d="tWave">挥手</button></div>
     <div class="r3d-explode">
       <div><b>爆炸拆解</b> <span data-r3d="exVal">0%</span></div>
       <input data-r3d="exSlider" type="range" min="0" max="100" value="0" aria-label="爆炸拆解程度">
-      <div class="r3d-note">电机编号为宇树官方 SDK 关节索引（左腿0–5、右腿6–11、腰12、左臂15–19、右臂22–26；13/14/20/21/27/28 为 29 自由度版才有）。内部件外形为通用示意，非 G1 真实内部构造。</div>
+      <div class="r3d-note">${R.noteHtml}</div>
       <div class="r3d-partinfo">点零件清单任意一件，单独居中放大查看。</div>
       <button data-r3d="showAll">显示全部</button>
       <div class="r3d-partlist"></div>
@@ -94,9 +119,9 @@ export function mountRobot3D(stage, opts = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x5d84a8, 18, 46);
   const camera = new THREE.PerspectiveCamera(48, 1, .05, 120);
-  camera.position.set(2.0, 1.45, 3.1);
+  camera.position.set(R.camDist*.65, R.centerY+.8, R.camDist);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, .68, 0); controls.enableDamping = true; controls.dampingFactor = .08;
+  controls.target.set(0, R.centerY, 0); controls.enableDamping = true; controls.dampingFactor = .08;
   controls.maxPolarAngle = Math.PI * .52; controls.minDistance = .5; controls.maxDistance = 14;
 
   // 环境光照：程序化 PMREM（等效 RoomEnvironment，无外部资源），银灰金属靠它出质感
@@ -240,9 +265,219 @@ export function mountRobot3D(stage, opts = {}) {
     animated.push({ fn: t => { dust.rotation.y = t * .02; } });
   }
 
+  // ---------- 可交互场景（推箱子/滚球/充电桩/全息牌/传送带/台阶/感应门） ----------
+  const interact = {
+    battery: 68, charging: false, holoOn: false, gateCount: 0, gateInside: false,
+    crates: [], ball: null, prompt: '', groundY: 0, onConveyor: false,
+  };
+  const colliders = []; // {x,z,r} 静态圆形碰撞
+  const propGroup = new THREE.Group(); scene.add(propGroup);
+  const stdMat = (c, r = .45, m = .3) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMapIntensity: .8 });
+  function textTexture(lines, w = 512, h = 320, bg = '#0a1c30', fg = '#bfe6ff') {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#35b6ff'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = fg; g.textAlign = 'center';
+    lines.forEach((ln, i) => {
+      g.font = `${ln.big ? 'bold 54px' : '30px'} sans-serif`;
+      g.fillText(ln.text, w / 2, 78 + i * 52);
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  // 可推箱子 ×3（带发光边框与标识）
+  {
+    const crateTex = textTexture([{ text: 'EIHK', big: true }, { text: '机器人零件' }, { text: '可推动' }], 256, 256, '#274b6e', '#eaf6ff');
+    const crateMat = new THREE.MeshStandardMaterial({ map: crateTex, roughness: .55, metalness: .25, envMapIntensity: .7 });
+    const edgeMat = glowMat(0x35b6ff, 1.2);
+    for (const [x, z, ry] of [[2.6, 2.4, .4], [-3.2, 3.4, -.3], [4.2, -1.6, .9]]) {
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(.76, .76, .76), crateMat);
+      box.position.y = .38; box.castShadow = true; box.receiveShadow = true; g.add(box);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry),
+        new THREE.LineBasicMaterial({ color: 0x6fd2ff }));
+      edges.position.y = .38; g.add(edges);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(.8, .05, .8), edgeMat);
+      lid.position.y = .79; g.add(lid);
+      g.position.set(x, 0, z); g.rotation.y = ry;
+      propGroup.add(g);
+      interact.crates.push({ obj: g, x, z, vx: 0, vz: 0, r: .52, spin: 0 });
+    }
+  }
+  // 可滚/可踢的球
+  {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(.3, 28, 20),
+      new THREE.MeshStandardMaterial({ color: 0xff8c1a, roughness: .35, metalness: .15, emissive: 0x662f00, emissiveIntensity: .5, envMapIntensity: .9 }));
+    ball.castShadow = true;
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(.302, .022, 8, 40), glowMat(0x54c8ff, 1.3));
+    ball.add(stripe);
+    const stripe2 = stripe.clone(); stripe2.rotation.x = Math.PI / 2; ball.add(stripe2);
+    ball.position.set(-2.2, .3, -3);
+    propGroup.add(ball);
+    interact.ball = { obj: ball, x: -2.2, z: -3, vx: 0, vz: 0, r: .3 };
+  }
+  // 充电桩：站上充电垫自动充电，拱门光环+光柱
+  const charger = { x: -7.4, z: -5.8, r: 1.05 };
+  let chargerRing, chargerBeam;
+  {
+    const g = new THREE.Group(); g.position.set(charger.x, 0, charger.z);
+    g.rotation.y = Math.atan2(-charger.x, -charger.z);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, .09, 36), stdMat(0x2c4a68, .35, .5));
+    pad.position.y = .045; pad.receiveShadow = true; g.add(pad);
+    chargerRing = new THREE.Mesh(new THREE.RingGeometry(.72, .86, 40), glowMat(0x2ee66b, 1.2));
+    chargerRing.rotation.x = -Math.PI / 2; chargerRing.position.y = .095; g.add(chargerRing);
+    const boltTex = textTexture([{ text: '⚡', big: true }, { text: '充电桩' }, { text: '站上来充电' }], 256, 256, '#0d2b1a', '#8dff57');
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(.85, .85),
+      new THREE.MeshBasicMaterial({ map: boltTex, transparent: true, opacity: .95, side: THREE.DoubleSide }));
+    sign.position.set(0, 1.85, -.95); g.add(sign);
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.14, 2.3, .14), stdMat(0xdfeaf4, .35, .3));
+      post.position.set(sx * .95, 1.15, -.95); post.castShadow = true; g.add(post);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(.05, 2.1, .05), glowMat(0x2ee66b, 1.5));
+      strip.position.set(sx * .86, 1.15, -.9); g.add(strip);
+      colliders.push({ x: charger.x + Math.cos(g.rotation.y) * sx * .95 - Math.sin(g.rotation.y) * -.95,
+                       z: charger.z - Math.sin(g.rotation.y) * sx * .95 - Math.cos(g.rotation.y) * -.95, r: .22 });
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.05, .16, .16), stdMat(0xdfeaf4, .35, .3));
+    top.position.set(0, 2.34, -.95); g.add(top);
+    chargerBeam = new THREE.Mesh(new THREE.CylinderGeometry(.55, .8, 2.1, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x2ee66b, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    chargerBeam.position.y = 1.1; g.add(chargerBeam);
+    propGroup.add(g);
+    animated.push({ fn: t => {
+      const on = interact.charging;
+      chargerRing.material.color.setHex(0x2ee66b).multiplyScalar(on ? 1.9 + Math.sin(t * 7) * .6 : 1.05 + Math.sin(t * 2) * .25);
+      chargerBeam.material.opacity += ((on ? .16 : 0) - chargerBeam.material.opacity) * .12;
+      chargerBeam.rotation.y = t * 1.6;
+    }});
+  }
+  // 全息信息牌：E 开关，显示当前机器人规格
+  const holo = { x: 6.6, z: -4.8 };
+  let holoScreen;
+  {
+    const g = new THREE.Group(); g.position.set(holo.x, 0, holo.z);
+    g.rotation.y = Math.atan2(-holo.x, -holo.z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.42, .55, .5, 8), stdMat(0x39506b, .4, .5));
+    base.position.y = .25; base.castShadow = true; g.add(base);
+    const emitter = new THREE.Mesh(new THREE.CylinderGeometry(.16, .3, .18, 8), glowMat(0x35b6ff, 1.4));
+    emitter.position.y = .58; g.add(emitter);
+    const plain = R.specsHtml.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '');
+    const lines = plain.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 5)
+      .map((text, i) => ({ text: text.length > 18 ? text.slice(0, 18) + '…' : text, big: i === 0 }));
+    holoScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.45),
+      new THREE.MeshBasicMaterial({ map: textTexture(lines, 640, 400, 'rgba(8,28,48,0.92)'),
+        transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    holoScreen.position.y = 1.65; holoScreen.name = 'holoScreen'; g.add(holoScreen);
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(holoScreen.geometry),
+      new THREE.LineBasicMaterial({ color: 0x54c8ff, transparent: true, opacity: 0 }));
+    frame.position.copy(holoScreen.position); g.add(frame);
+    holoScreen.userData.frame = frame;
+    propGroup.add(g);
+    colliders.push({ x: holo.x, z: holo.z, r: .6 });
+    animated.push({ fn: t => {
+      const target = interact.holoOn ? .96 : 0;
+      holoScreen.material.opacity += (target - holoScreen.material.opacity) * .14;
+      frame.material.opacity = holoScreen.material.opacity;
+      holoScreen.position.y = 1.65 + Math.sin(t * 1.7) * .045;
+      frame.position.y = holoScreen.position.y;
+      holoScreen.visible = frame.visible = holoScreen.material.opacity > .02;
+    }});
+  }
+  // 传送带：站上去被带走（+X 方向），滚筒+流动条纹
+  const conveyor = { x0: -3.4, x1: 3.4, z: 6.6, halfW: .85, h: .2, speed: 1.5 };
+  let beltTex;
+  {
+    const g = new THREE.Group();
+    const len = conveyor.x1 - conveyor.x0;
+    const frameM = stdMat(0x39506b, .4, .55);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(len, .16, conveyor.halfW * 2), frameM);
+    bed.position.set(0, conveyor.h - .08, conveyor.z); bed.castShadow = true; bed.receiveShadow = true; g.add(bed);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1d2f45'; ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#35b6ff';
+    for (let x = 0; x < 256; x += 64) { ctx.beginPath(); ctx.moveTo(x + 8, 10); ctx.lineTo(x + 34, 32); ctx.lineTo(x + 8, 54); ctx.lineTo(x + 20, 32); ctx.fill(); }
+    beltTex = new THREE.CanvasTexture(c); beltTex.colorSpace = THREE.SRGBColorSpace;
+    beltTex.wrapS = THREE.RepeatWrapping; beltTex.repeat.set(6, 1);
+    const belt = new THREE.Mesh(new THREE.PlaneGeometry(len, conveyor.halfW * 2 - .12),
+      new THREE.MeshStandardMaterial({ map: beltTex, roughness: .6, metalness: .2, emissive: 0x0a2c44, emissiveIntensity: .6 }));
+    belt.rotation.x = -Math.PI / 2; belt.position.set(0, conveyor.h + .005, conveyor.z);
+    belt.receiveShadow = true; g.add(belt);
+    for (const sz of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, .07, .07), glowMat(0x54c8ff, 1.1));
+      rail.position.set(0, conveyor.h + .1, conveyor.z + sz * (conveyor.halfW - .03)); g.add(rail);
+      for (let i = 0; i <= 6; i++) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(.09, conveyor.h, .09), frameM);
+        leg.position.set(conveyor.x0 + i * len / 6, conveyor.h / 2 - .02, conveyor.z + sz * (conveyor.halfW - .12));
+        g.add(leg);
+      }
+    }
+    const signTex = textTexture([{ text: '传送带 →', big: true }, { text: '站上去试试' }], 384, 192, '#0a1c30', '#bfe6ff');
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .75),
+      new THREE.MeshBasicMaterial({ map: signTex, transparent: true, side: THREE.DoubleSide }));
+    sign.position.set(conveyor.x0 - .4, 1.05, conveyor.z); sign.rotation.y = Math.PI / 2; g.add(sign);
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.05, .07), frameM);
+    pole.position.set(conveyor.x0 - .4, .52, conveyor.z); g.add(pole);
+    propGroup.add(g);
+    animated.push({ fn: (t, dt) => { beltTex.offset.x -= dt * conveyor.speed / len * 6; } });
+  }
+  // 台阶观景台：三级台阶可走上去
+  const steps = { x: 7.2, z: 4.6, w: 2.6, d: 1.05, h: .17 };
+  {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const s = new THREE.Mesh(new THREE.BoxGeometry(steps.w, steps.h * (i + 1), steps.d),
+        stdMat(i === 2 ? 0x4a7396 : 0x5d84a8, .4, .3));
+      s.position.set(steps.x, steps.h * (i + 1) / 2, steps.z + (2 - i) * steps.d);
+      s.castShadow = true; s.receiveShadow = true; g.add(s);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(steps.w, .03, .05), glowMat(0x54c8ff, 1.3));
+      glow.position.set(steps.x, steps.h * (i + 1) + .01, steps.z + (2 - i) * steps.d + steps.d / 2);
+      g.add(glow);
+    }
+    propGroup.add(g);
+  }
+  // 感应门：穿过计数，光幕变色
+  const gate = { x: 0, z: -7.2, halfW: 1.15 };
+  let gateCurtain;
+  {
+    const g = new THREE.Group(); g.position.set(gate.x, 0, gate.z);
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.16, 2.5, .16), stdMat(0xdfeaf4, .35, .3));
+      post.position.set(sx * gate.halfW, 1.25, 0); post.castShadow = true; g.add(post);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(.05, 2.3, .05), glowMat(0xffb84d, 1.4));
+      strip.position.set(sx * (gate.halfW - .1), 1.25, 0); g.add(strip);
+      colliders.push({ x: gate.x + sx * gate.halfW, z: gate.z, r: .24 });
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(gate.halfW * 2 + .3, .18, .18), stdMat(0xdfeaf4, .35, .3));
+    top.position.y = 2.56; g.add(top);
+    gateCurtain = new THREE.Mesh(new THREE.PlaneGeometry(gate.halfW * 2, 2.4),
+      new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false }));
+    gateCurtain.position.y = 1.25; g.add(gateCurtain);
+    propGroup.add(g);
+    animated.push({ fn: t => {
+      gateCurtain.material.opacity = .1 + Math.sin(t * 3) * .04 + (interact.gateInside ? .22 : 0);
+      gateCurtain.material.color.setHex(interact.gateInside ? 0x2ee66b : 0xffb84d);
+    }});
+  }
+  function groundHeightAt(x, z) {
+    if (x >= conveyor.x0 && x <= conveyor.x1 && Math.abs(z - conveyor.z) <= conveyor.halfW) return conveyor.h;
+    if (Math.abs(x - steps.x) <= steps.w / 2) {
+      for (let i = 0; i < 3; i++) {
+        const cz = steps.z + (2 - i) * steps.d;
+        if (Math.abs(z - cz) <= steps.d / 2) return steps.h * (i + 1);
+      }
+    }
+    return 0;
+  }
+
   const loader = new GLTFLoader();
+  if (R.draco) {
+    const draco = new DRACOLoader();
+    draco.setDecoderPath('vendor/draco/');
+    loader.setDRACOLoader(draco);
+  }
   let robot = null, mixer = null, actions = {}, current = null, currentName = '';
-  const state = { mode: 'game', heading: 0, speed: 0, performing: false, jumping: false, ready: false, disposed: false };
+  const state = { mode: 'game', heading: 0, speed: 0, performing: false, jumping: false, ready: false, disposed: false, variant: variant.key };
   stage.__r3dState = state;
 
   function play(name, { loop = true, fade = .22, timeScale = 1 } = {}) {
@@ -263,8 +498,8 @@ export function mountRobot3D(stage, opts = {}) {
     });
   }
 
-  loader.load(modelUrl, gltf => {
-    if (state.disposed) return;
+  const variantCache = {}; // key -> gltf（操控模型，切换不重复下载）
+  function installRobot(gltf, keep) {
     robot = gltf.scene;
     robot.traverse(o => {
       if (o.isMesh) {
@@ -273,14 +508,61 @@ export function mountRobot3D(stage, opts = {}) {
         mats.forEach(m => { if (m && 'envMapIntensity' in m) m.envMapIntensity = .85; });
       }
     });
+    if (keep) { robot.position.copy(keep.pos); robot.rotation.y = state.heading; }
+    robot.visible = state.mode === 'game';
     scene.add(robot);
     mixer = new THREE.AnimationMixer(robot);
+    actions = {}; current = null; currentName = '';
     for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
     state.clips = Object.keys(actions);
-    play('idle');
+    const a = play(keep?.anim && actions[keep.anim] ? keep.anim : 'idle',
+      { loop: !(keep?.anim && ['wave', 'bow', 'dance', 'jump'].includes(keep.anim)), fade: .05 });
+    if (a && keep?.time) a.time = keep.time % a.getClip().duration;
+  }
+  function loadVariantModel(v) {
+    if (variantCache[v.key]) return Promise.resolve(variantCache[v.key]);
+    return new Promise((res, rej) => loader.load(v.modelUrl, g => { variantCache[v.key] = g; res(g); }, undefined, rej));
+  }
+  // 末端/变体切换（夸父 夹爪⇄灵巧手）：保位置/朝向/速度/当前动画与时刻，拆解同步换
+  async function switchVariant(key) {
+    const v = R.variants.find(x => x.key === key);
+    if (!v || v === variant || state.switching || state.disposed) return;
+    state.switching = true;
+    $$('[data-variant]').forEach(b => { b.disabled = true; b.classList.toggle('on', b.dataset.variant === key); });
+    try {
+      const gltf = await loadVariantModel(v);
+      if (state.disposed) return;
+      const keep = robot ? { pos: robot.position.clone(), anim: currentName, time: current?.time || 0 } : null;
+      if (robot) { scene.remove(robot); clearHover(); }
+      variant = v; state.variant = key;
+      installRobot(gltf, keep);
+      if (explodeGroup) { // 拆解已加载：换变体拆解，保爆炸程度
+        scene.remove(explodeGroup); explodeGroup = null; parts = [];
+        motorLabels.forEach(l => l.el.remove()); motorLabels = []; isolated = null;
+        if (state.mode === 'explode') {
+          await loadExplode();
+          if (state.disposed) return;
+          explodeGroup.visible = true; applyExplode();
+        }
+      }
+      state.ready = true;
+    } catch (e) {
+      state.error = String(e && e.message || e);
+      $$('[data-variant]').forEach(b => b.classList.toggle('on', b.dataset.variant === variant.key));
+    } finally {
+      state.switching = false;
+      $$('[data-variant]').forEach(b => { b.disabled = false; });
+    }
+  }
+  stage.__r3dSwitch = switchVariant;
+  $$('[data-variant]').forEach(b => b.onclick = () => switchVariant(b.dataset.variant));
+
+  loadVariantModel(variant).then(gltf => {
+    if (state.disposed) return;
+    installRobot(gltf, null);
     state.ready = true;
     loading.style.display = 'none';
-  }, undefined, e => { loading.textContent = '模型加载失败，请检查网络后刷新页面重试。'; state.error = String(e && e.message || e); });
+  }).catch(e => { loading.textContent = '模型加载失败，请检查网络后刷新页面重试。'; state.error = String(e && e.message || e); });
 
   // ---------- 操控（键盘仅舞台激活时接管，避免劫持页面滚动/搜索） ----------
   const keys = {};
@@ -292,6 +574,7 @@ export function mountRobot3D(stage, opts = {}) {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.code === 'Space') doJump();
     if (e.code === 'KeyV') toggleView();
+    if (e.code === 'KeyE' && !e.repeat) doInteract();
     if (e.code === 'Digit1') doAction('wave');
     if (e.code === 'Digit2') doAction('bow');
     if (e.code === 'Digit3') doAction('dance');
@@ -381,10 +664,10 @@ export function mountRobot3D(stage, opts = {}) {
   function classify(name) {
     if (name.startsWith('Motor')) return '关节电机';
     if (name.startsWith('Internal')) return '内部件（通用示意）';
-    if (/Helmet|Visor|Face|Light|Sensor|Chin|Neck/.test(name)) return '头部';
-    if (/Torso|Chest|Pelvis|Waist|Backpack|Side/.test(name)) return '躯干';
-    if (/Shoulder|UpperArm|Elbow|Forearm|Wrist|Palm|Finger|Thumb/.test(name)) return '手臂';
-    if (/Hip|Thigh|Knee|Shin|Ankle|Foot/.test(name)) return '腿';
+    if (/Helmet|Visor|Face|Light|Sensor|Chin|Neck|head|camera|radar/.test(name)) return '头部';
+    if (/Torso|Chest|Pelvis|Waist|Backpack|Side|base_link/.test(name)) return '躯干';
+    if (/Shoulder|UpperArm|Elbow|Forearm|Wrist|Palm|Finger|Thumb|Knuckle|zarm|bar|finger|hand/.test(name)) return '手臂';
+    if (/Hip|Thigh|Knee|Shin|Ankle|Foot|leg_/.test(name)) return '腿';
     return '其他';
   }
   const CN = { Helmet: '头盔', Visor: '面罩', FaceLoop: '面部环框', LightArc: '蓝色光圈', LightBar: '光带',
@@ -393,7 +676,8 @@ export function mountRobot3D(stage, opts = {}) {
     Backpack: '背部电池仓外壳', BackpackSeam: '电池仓接缝', Pelvis: '骨盆', WaistRing: '腰部环', WaistPost: '腰椎柱',
     WaistTrim: '腰部饰环', Shoulder: '肩关节壳', ShoulderCap: '肩盖', UpperArm: '大臂', Elbow: '肘关节',
     ElbowRing: '肘部黑环', Forearm: '小臂', ForearmSeam: '小臂接缝', Wrist: '腕部', Palm: '手掌', Finger: '手指',
-    Thumb: '拇指', HipDisc: '髋关节盘', Thigh: '大腿', ThighCap: '大腿白色圆盖', ThighSeam: '大腿接缝',
+    Thumb: '拇指', WristCuff: '腕部连接环', PalmBack: '手背外壳', Knuckle: '指关节', HeadLightArc: '头部青色光弧',
+    ChestGrille: '胸口扬声器格栅', HipDisc: '髋关节盘', Thigh: '大腿', ThighCap: '大腿白色圆盖', ThighSeam: '大腿接缝',
     KneeDisc: '膝关节盘', KneeBall: '膝关节球', Shin: '小腿', AnkleMech: '踝部机构', AnkleDisc: '踝关节盘', Foot: '脚' };
   function partLabel(name) {
     if (name.startsWith('Motor')) {
@@ -412,6 +696,22 @@ export function mountRobot3D(stage, opts = {}) {
       if (n.startsWith('left_')) { side = '左'; n = n.slice(5); } else if (n.startsWith('right_')) { side = '右'; n = n.slice(6); }
       return side + (LINK[n] || n);
     }
+    if (name.startsWith('Kuavo_')) {
+      const KL = { base_link: '躯干外壳', camera: '深度相机', radar: '激光雷达',
+        zhead_1_link: '头部旋转机构', zhead_2_link: '头部俯仰机构',
+        l_hand_camera: '左腕相机', r_hand_camera: '右腕相机' };
+      if (KL[name.slice(6)]) return KL[name.slice(6)];
+      const m = name.slice(6).match(/^(leg|zarm)_([lr])(\d)_link$/);
+      if (m) {
+        const side = m[2] === 'l' ? '左' : '右', n = +m[3];
+        const leg = ['髋侧摆连杆', '髋旋转连杆', '大腿（髋前摆连杆）', '小腿（膝连杆）', '踝上连杆', '脚（踝下连杆）'];
+        const arm = ['肩前摆连杆', '肩侧摆连杆', '大臂（臂旋转连杆）', '小臂（肘连杆）', '腕旋转连杆', '腕前摆连杆', '腕侧摆连杆'];
+        return side + (m[1] === 'leg' ? leg[n - 1] : arm[n - 1]);
+      }
+      const g = name.slice(6).match(/^([lr])_([fb])_(bar-\d|bar_\d|fingers|finger)$/);
+      if (g) return (g[1] === 'l' ? '左' : '右') + '二指夹爪' + (g[3].includes('finger') ? '指' : '连杆');
+      return name.slice(6);
+    }
     const WORD = { pelvis: '骨盆', torso: '躯干', head: '头部', waist: '腰部', chest: '胸口',
       thigh: '大腿', shin: '小腿', knee: '膝关节', ankle: '踝关节', foot: '脚', hip: '髋关节',
       shoulder: '肩关节', elbow: '肘关节', wrist: '腕部', hand: '手', arm: '手臂', leg: '腿' };
@@ -423,9 +723,9 @@ export function mountRobot3D(stage, opts = {}) {
   }
   function loadExplode() {
     if (explodeGroup) return Promise.resolve();
-    return new Promise((res, rej) => loader.load(explodeUrl, gltf => {
+    return new Promise((res, rej) => loader.load(variant.explodeUrl, gltf => {
       explodeGroup = gltf.scene; explodeGroup.visible = false;
-      const center = new THREE.Vector3(0, .66, 0);
+      const center = new THREE.Vector3(0, R.centerY, 0);
       explodeGroup.traverse(o => {
         if (!o.isMesh) return;
         o.material = o.material.clone(); o.castShadow = true;
@@ -477,18 +777,18 @@ export function mountRobot3D(stage, opts = {}) {
     }
     const target = p.center.clone().add(p.dir.clone().multiplyScalar(p.dist * explodeK));
     controls.target.copy(target);
-    const d = Math.max(.55, p.center.distanceTo(new THREE.Vector3(0, .66, 0)) + .9);
+    const d = Math.max(.55, p.center.distanceTo(new THREE.Vector3(0, R.centerY, 0)) + .9);
     camera.position.copy(target).add(new THREE.Vector3(d * .55, d * .38, d * .85));
     $('.r3d-partinfo').innerHTML =
       `<b>${p.label}</b><br>` + (p.isMotor
-        ? `负责关节：${p.label.split('· ')[1] || ''}。编号为宇树官方 SDK 关节索引。`
-        : p.group.includes('内部') ? '内部结构为通用示意，非 G1 真实构造。' : '已单独居中放大，拖动可旋转查看。');
+        ? `负责关节：${p.label.split('· ')[1] || ''}。${R.motorNote}`
+        : p.group.includes('内部') ? R.internalNote : '已单独居中放大，拖动可旋转查看。');
     state.isolated = p.label;
   }
   $('[data-r3d="showAll"]').onclick = () => {
     isolated = null;
     for (const q of parts) { q.obj.material.opacity = 1; q.obj.material.transparent = false; q.obj.material.depthWrite = true; }
-    controls.target.set(0, .66, 0); camera.position.set(1.7, 1.25, 2.6);
+    controls.target.set(0, R.centerY, 0); camera.position.set(R.camDist*.55, R.centerY+.6, R.camDist*.85);
     $('.r3d-partinfo').textContent = '点零件清单任意一件，单独居中放大查看。';
   };
   exSlider.oninput = () => {
@@ -512,7 +812,7 @@ export function mountRobot3D(stage, opts = {}) {
       explodeGroup.visible = true;
       explodeUI.style.display = 'flex';
       if (explodeK === 0) { exSlider.value = 65; exSlider.oninput(); }
-      controls.target.set(0, .66, 0); camera.position.set(1.9, 1.35, 2.9);
+      controls.target.set(0, R.centerY, 0); camera.position.set(R.camDist*.62, R.centerY+.7, R.camDist*.95);
     } else {
       if (explodeGroup) explodeGroup.visible = false;
       if (robot) robot.visible = true;
@@ -600,7 +900,7 @@ export function mountRobot3D(stage, opts = {}) {
   function headWorldPos() {
     const fwdv = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
     const base = robot ? robot.position.clone() : new THREE.Vector3();
-    return { pos: base.add(new THREE.Vector3(0, 1.24, 0)).addScaledVector(fwdv, .1), fwd: fwdv };
+    return { pos: base.add(new THREE.Vector3(0, R.headY, 0)).addScaledVector(fwdv, .1), fwd: fwdv };
   }
   function toggleView() {
     if (state.mode !== 'game' || !robot) return;
@@ -616,8 +916,8 @@ export function mountRobot3D(stage, opts = {}) {
       controls.enabled = false;
     } else {
       const back = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
-      toTgt = robot.position.clone().add(new THREE.Vector3(0, .68, 0));
-      toPos = toTgt.clone().addScaledVector(back, -3.1).add(new THREE.Vector3(0, 1.0, 0));
+      toTgt = robot.position.clone().add(new THREE.Vector3(0, R.centerY, 0));
+      toPos = toTgt.clone().addScaledVector(back, -R.camDist).add(new THREE.Vector3(0, 1.0, 0));
       controls.enabled = true;
     }
     camAnim = { t: 0, fromPos, fromTgt, toPos, toTgt };
@@ -638,12 +938,193 @@ export function mountRobot3D(stage, opts = {}) {
   const camFwd = new THREE.Vector3(), camRight = new THREE.Vector3(), wish = new THREE.Vector3();
   const WALK = 2.2, RUN = 4.6; // m/s：游戏手感（真机约2m/s，操控演示提速）
   let raf = 0, elapsed = 0;
+  // ---------- 交互逻辑（物理/触发/HUD） ----------
+  const promptEl = $('.r3d-prompt'), battVal = $('[data-r3d="battVal"]'), battFill = $('[data-r3d="battFill"]');
+  function nearestAction() {
+    if (!robot || state.mode !== 'game') return null;
+    const p = robot.position;
+    if (Math.hypot(p.x - holo.x, p.z - holo.z) < 2.4)
+      return { id: 'holo', text: interact.holoOn ? 'E 关闭全息信息牌' : 'E 打开全息信息牌（机器人规格）' };
+    const b = interact.ball;
+    if (Math.hypot(p.x - b.x, p.z - b.z) < 1.5) return { id: 'kick', text: 'E 踢球' };
+    if (Math.hypot(p.x - charger.x, p.z - charger.z) < charger.r)
+      return { id: 'charge', text: interact.battery >= 99.5 ? '⚡ 已充满电' : `⚡ 充电中 ${Math.floor(interact.battery)}%… 站着别动` };
+    if (interact.onConveyor) return { id: 'belt', text: '传送带带着你走 →' };
+    return null;
+  }
+  function doInteract() {
+    const a = nearestAction();
+    if (!a) return false;
+    if (a.id === 'holo') { interact.holoOn = !interact.holoOn; return true; }
+    if (a.id === 'kick') {
+      const b = interact.ball;
+      b.vx = Math.sin(state.heading) * 4.6; b.vz = Math.cos(state.heading) * 4.6;
+      return true;
+    }
+    return false;
+  }
+  $('[data-r3d="tInteract"]').onclick = () => doInteract();
+  // 点击全息牌/球/箱子也能触发（与拖动旋转区分：位移小才算点击）
+  let downPos = null;
+  renderer.domElement.addEventListener('pointerdown', e => { downPos = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!downPos || state.mode !== 'game') return;
+    const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
+    downPos = null;
+    if (moved > 6) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    hoverRay.setFromCamera(new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
+    const hits = hoverRay.intersectObjects(propGroup.children, true);
+    if (!hits.length) return;
+    let o = hits[0].object;
+    if (o === holoScreen) { interact.holoOn = !interact.holoOn; return; }
+    if (o === interact.ball.obj || o.parent === interact.ball.obj) {
+      const b = interact.ball, d = hits[0].point;
+      const dx = b.x - d.x, dz = b.z - d.z, l = Math.hypot(dx, dz) || 1;
+      b.vx = dx / l * 3.6; b.vz = dz / l * 3.6; return;
+    }
+    for (const c of interact.crates) {
+      let n = o; while (n && n !== c.obj) n = n.parent;
+      if (n === c.obj) {
+        const d = hits[0].point, dx = c.x - d.x, dz = c.z - d.z, l = Math.hypot(dx, dz) || 1;
+        c.vx += dx / l * 1.6; c.vz += dz / l * 1.6; return;
+      }
+    }
+  });
+  stage.__r3dDebug = {
+    setPos(x, z, heading) { if (robot) { robot.position.x = x; robot.position.z = z; if (heading !== undefined) state.heading = heading; } },
+    doInteract, interact,
+  };
+  function updateInteract(dt) {
+    if (!robot) return;
+    const p = robot.position;
+    if (state.mode === 'game') {
+      // 高台阻挡：目标地面比当前高太多（台阶侧面）则退回
+      const targetH = groundHeightAt(p.x, p.z);
+      if (targetH - interact.groundY > .34 && state._px !== undefined) {
+        p.x = state._px; p.z = state._pz;
+      }
+      interact.onConveyor = groundHeightAt(p.x, p.z) === conveyor.h &&
+        p.x >= conveyor.x0 && p.x <= conveyor.x1 && Math.abs(p.z - conveyor.z) <= conveyor.halfW;
+      if (interact.onConveyor && !state.performing) p.x = Math.min(p.x + conveyor.speed * dt, conveyor.x1 + .6);
+      const gh = groundHeightAt(p.x, p.z);
+      interact.groundY += (gh - interact.groundY) * Math.min(1, dt * 10);
+      p.y = interact.groundY;
+      // 静态碰撞（充电桩立柱/全息台/感应门柱）
+      for (const c of colliders) {
+        const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + .3;
+        if (d > .001 && d < min) { p.x = c.x + dx / d * min; p.z = c.z + dz / d * min; }
+      }
+      // 充电
+      interact.charging = Math.hypot(p.x - charger.x, p.z - charger.z) < charger.r && interact.battery < 100;
+      if (interact.charging) interact.battery = Math.min(100, interact.battery + dt * 7);
+      else interact.battery = Math.max(0, interact.battery - dt * (state.speed > .3 ? .3 : .03));
+      // 感应门计数
+      const inGate = Math.abs(p.x - gate.x) < gate.halfW && Math.abs(p.z - gate.z) < .4;
+      if (inGate && !interact.gateInside) interact.gateCount++;
+      interact.gateInside = inGate;
+    } else {
+      interact.charging = false; interact.onConveyor = false;
+      p.y += (0 - p.y) * Math.min(1, dt * 8); interact.groundY = p.y;
+    }
+    // 箱子物理：摩擦、被机器人推、互撞、边界
+    for (const c of interact.crates) {
+      if (state.mode === 'game') {
+        const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz), min = c.r + .3;
+        if (d > .001 && d < min) {
+          const push = Math.max(state.speed * 1.05, .8);
+          c.vx = dx / d * push + vel.x * .35; c.vz = dz / d * push + vel.z * .35;
+          c.spin = (Math.random() - .5) * 1.4;
+          c.x = p.x + dx / d * min; c.z = p.z + dz / d * min;
+        }
+      }
+      c.x += c.vx * dt; c.z += c.vz * dt;
+      const fr = Math.exp(-3.2 * dt); c.vx *= fr; c.vz *= fr;
+      const rr = Math.hypot(c.x, c.z);
+      if (rr > ARENA_R - .6) { const s = (ARENA_R - .6) / rr; c.x *= s; c.z *= s; c.vx *= -.3; c.vz *= -.3; }
+      for (const o of colliders) {
+        const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), min = c.r + o.r;
+        if (d > .001 && d < min) { c.x = o.x + dx / d * min; c.z = o.z + dz / d * min; c.vx *= -.25; c.vz *= -.25; }
+      }
+      c.obj.position.set(c.x, groundHeightAt(c.x, c.z), c.z);
+      c.obj.rotation.y += c.spin * dt * Math.min(1, Math.hypot(c.vx, c.vz));
+    }
+    for (let i = 0; i < interact.crates.length; i++) for (let j = i + 1; j < interact.crates.length; j++) {
+      const a = interact.crates[i], b = interact.crates[j];
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = a.r + b.r;
+      if (d > .001 && d < min) {
+        const push = (min - d) / 2, nx = dx / d, nz = dz / d;
+        a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+        const tvx = a.vx; a.vx = b.vx * .6; b.vx = tvx * .6;
+        const tvz = a.vz; a.vz = b.vz * .6; b.vz = tvz * .6;
+      }
+    }
+    // 球物理：滚动、弹跳、被推
+    const b = interact.ball;
+    if (state.mode === 'game') {
+      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz), min = b.r + .32;
+      if (d > .001 && d < min) {
+        const push = Math.max(state.speed * 1.25, 1.1);
+        b.vx = dx / d * push + vel.x * .4; b.vz = dz / d * push + vel.z * .4;
+        b.x = p.x + dx / d * min; b.z = p.z + dz / d * min;
+      }
+    }
+    b.x += b.vx * dt; b.z += b.vz * dt;
+    const bfr = Math.exp(-.9 * dt); b.vx *= bfr; b.vz *= bfr;
+    const br = Math.hypot(b.x, b.z);
+    if (br > ARENA_R - .45) {
+      const nx = b.x / br, nz = b.z / br, s = (ARENA_R - .45) / br;
+      b.x *= s; b.z *= s;
+      const dot = b.vx * nx + b.vz * nz;
+      if (dot > 0) { b.vx -= 1.7 * dot * nx; b.vz -= 1.7 * dot * nz; }
+    }
+    for (const o of [...colliders, ...interact.crates]) {
+      const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz), min = b.r + o.r;
+      if (d > .001 && d < min) {
+        const nx = dx / d, nz = dz / d;
+        b.x = o.x + nx * min; b.z = o.z + nz * min;
+        const dot = b.vx * nx + b.vz * nz;
+        if (dot < 0) { b.vx -= 1.65 * dot * nx; b.vz -= 1.65 * dot * nz; }
+      }
+    }
+    const bs = Math.hypot(b.vx, b.vz);
+    if (bs > .01) {
+      const axis = new THREE.Vector3(b.vz / bs, 0, -b.vx / bs);
+      b.obj.rotateOnWorldAxis(axis, bs * dt / b.r);
+    }
+    b.obj.position.set(b.x, groundHeightAt(b.x, b.z) + b.r, b.z);
+    // HUD
+    const act = nearestAction();
+    const txt = act ? act.text : '';
+    if (txt !== interact.prompt) {
+      interact.prompt = txt;
+      promptEl.textContent = txt;
+      promptEl.style.display = txt ? 'block' : 'none';
+    }
+    const pct = Math.floor(interact.battery);
+    if (battVal.textContent !== pct + '%') {
+      battVal.textContent = pct + '%';
+      battFill.style.width = pct + '%';
+      battFill.style.background = pct < 20 ? 'linear-gradient(90deg,#ff5a3c,#ffb84d)' : '';
+    }
+    state.pos = { x: +p.x.toFixed(2), z: +p.z.toFixed(2) };
+    state.interact = {
+      battery: +interact.battery.toFixed(1), charging: interact.charging, holoOn: interact.holoOn,
+      gateCount: interact.gateCount, onConveyor: interact.onConveyor, groundY: +interact.groundY.toFixed(2),
+      prompt: interact.prompt,
+      crates: interact.crates.map(c => [+c.x.toFixed(2), +c.z.toFixed(2)]),
+      ball: [+b.x.toFixed(2), +b.z.toFixed(2)],
+    };
+  }
+
   function tick() {
     if (state.disposed) return;
     raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), .5); // 低帧率不慢动作：指数阻尼公式大步长仍稳定
     elapsed += dt;
-    for (const a of animated) a.fn(elapsed);
+    for (const a of animated) a.fn(elapsed, dt);
     if (mixer && state.mode === 'game') mixer.update(dt);
     if (robot && state.mode === 'game' && !state.performing) {
       // 相机相对方向：W 朝视角前方，A/D 横移转向（主流第三人称手感）
@@ -674,6 +1155,7 @@ export function mountRobot3D(stage, opts = {}) {
       vel.lerp(targetVel, 1 - Math.exp(-lambda * dt));
       if (vel.lengthSq() < .0004 && inputMag <= .01) vel.set(0, 0, 0);
       state.speed = vel.length();
+      state._px = robot.position.x; state._pz = robot.position.z;
       robot.position.addScaledVector(vel, dt);
       const r = Math.hypot(robot.position.x, robot.position.z);
       if (r > ARENA_R - .35) {
@@ -693,7 +1175,7 @@ export function mountRobot3D(stage, opts = {}) {
       robot.rotation.y = state.heading;
       state.pos = { x: +robot.position.x.toFixed(2), z: +robot.position.z.toFixed(2) };
       // 相机跟随（平滑，不抢视角方向）
-      const want = new THREE.Vector3(robot.position.x, .68, robot.position.z);
+      const want = new THREE.Vector3(robot.position.x, R.centerY, robot.position.z);
       const delta = want.sub(controls.target);
       if (delta.lengthSq() > 0.000001) {
         const step = delta.multiplyScalar(1 - Math.exp(-7 * dt));
@@ -703,6 +1185,7 @@ export function mountRobot3D(stage, opts = {}) {
       sun.target.position.copy(robot.position);
     }
     if (robot && state.performing) robot.rotation.y = state.heading;
+    updateInteract(dt);
     if (pointerDirty && !lookDrag) { pointerDirty = false; doHoverRaycast(); }
     if (camAnim) {
       camAnim.t += dt / .55;
@@ -737,7 +1220,7 @@ export function mountRobot3D(stage, opts = {}) {
   tick();
 
   return {
-    state,
+    state, switchVariant,
     dispose() {
       state.disposed = true;
       cancelAnimationFrame(raf);

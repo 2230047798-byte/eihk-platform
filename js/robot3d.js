@@ -33,6 +33,7 @@ const CSS = `
 .r3d-partlist button{text-align:left;padding:6px 9px;font-size:12.5px;border-radius:8px}
 .r3d-partinfo{font-size:12.5px;line-height:1.6;color:#cfe4ff}
 .r3d-note{font-size:11.5px;color:#8fb3d9;line-height:1.55}
+.r3d-tip{position:absolute;z-index:7;pointer-events:none;background:rgba(8,20,36,.92);color:#bfe6ff;border:1px solid #35b6ff;font-size:12.5px;border-radius:8px;padding:3px 9px;transform:translate(12px,14px);display:none;white-space:nowrap}
 .r3d-mlabel{position:absolute;z-index:4;pointer-events:none;background:#ff8c1a;color:#111;font-weight:700;font-size:11px;border-radius:999px;padding:1px 6px;transform:translate(-50%,-50%);display:none}
 .r3d-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:9;background:#0d1420;font-size:15px;text-align:center;padding:20px}
 @media (max-width:640px){.r3d-stage{height:78vh;min-height:480px}.r3d-explode{width:178px}.r3d-specs,.r3d-keys{display:none}.r3d-seqbar{bottom:8px;padding:7px 8px}.r3d-stage button{padding:6px 9px;font-size:12.5px}}
@@ -52,12 +53,13 @@ export function mountRobot3D(stage, opts = {}) {
     <div class="r3d-bar"><h3>宇树 G1 · 3D 操控</h3>
       <button data-r3d="modeGame" class="on">🎮 操控</button>
       <button data-r3d="modeExplode">🔧 拆解</button>
+      <button data-r3d="viewToggle">👁 第一人称</button>
       <button data-act="wave">挥手</button><button data-act="bow">鞠躬</button>
       <button data-act="dance">舞蹈</button><button data-act="jump">跳</button></div>
     <div class="r3d-hint r3d-specs"><b>宇树 G1（官方规格）</b><br>身高 132cm · 重约35kg · 23自由度<br>
       膝关节扭矩 90N·m · 手臂负载约2kg<br>电池 9000mAh快拆 · 续航约2h<br>
       深度相机+3D激光雷达 · 行走约2m/s<br><span style="color:#8fb3d9">来源：宇树官网 G1 产品页；模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修</span></div>
-    <div class="r3d-hint r3d-keys">点一下舞台后：W 前进 · S 后退 · A/D 转向 · Shift 跑 · 空格 跳<br>拖动旋转视角 · 滚轮缩放</div>
+    <div class="r3d-hint r3d-keys">点一下舞台后：W/A/S/D 按视角方向移动 · Shift 疾跑 · 空格 跳 · 1/2/3 挥手/鞠躬/舞蹈<br>拖动旋转视角 · 滚轮缩放</div>
     <div class="r3d-seqbar">
       <div class="row"><span style="font-size:13px">动作编排：</span>
         <button data-add="wave">+挥手</button><button data-add="bow">+鞠躬</button>
@@ -66,6 +68,7 @@ export function mountRobot3D(stage, opts = {}) {
       <div class="row"><span class="r3d-seqlist">（点上面按钮把动作排进来）</span>
         <button data-r3d="playSeq" class="on">▶ 表演</button><button data-r3d="clearSeq">清空</button></div>
     </div>
+    <div class="r3d-tip"></div>
     <div class="r3d-joy"><div class="r3d-stick"></div></div>
     <div class="r3d-touch"><button data-r3d="tRun">跑</button><button data-r3d="tJump">跳</button><button data-r3d="tWave">挥手</button></div>
     <div class="r3d-explode">
@@ -83,39 +86,158 @@ export function mountRobot3D(stage, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.18;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   stage.prepend(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x101a2a);
-  scene.fog = new THREE.Fog(0x101a2a, 9, 22);
-  const camera = new THREE.PerspectiveCamera(45, 1, .05, 60);
-  camera.position.set(1.7, 1.25, 2.6);
+  scene.fog = new THREE.Fog(0x5d84a8, 18, 46);
+  const camera = new THREE.PerspectiveCamera(48, 1, .05, 120);
+  camera.position.set(2.0, 1.45, 3.1);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, .68, 0); controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI * .52; controls.minDistance = .5; controls.maxDistance = 9;
+  controls.target.set(0, .68, 0); controls.enableDamping = true; controls.dampingFactor = .08;
+  controls.maxPolarAngle = Math.PI * .52; controls.minDistance = .5; controls.maxDistance = 14;
 
-  scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x2a3340, .95));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
-  sun.position.set(3, 5, 2.5); sun.castShadow = true;
+  // 环境光照：程序化 PMREM（等效 RoomEnvironment，无外部资源），银灰金属靠它出质感
+  {
+    const env = new THREE.Scene();
+    env.background = new THREE.Color(0x9db8d4);
+    const panel = (w, h, d, x, y, z, c, i) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) }));
+      m.position.set(x, y, z); env.add(m);
+    };
+    panel(10, .2, 10, 0, 6, 0, 0xffffff, 5);        // 顶光
+    panel(8, 3, .2, 0, 2.5, -6, 0xd6ecff, 2.2);    // 正面冷光墙
+    panel(.2, 3, 8, -6, 2.5, 0, 0x9fd0ff, 1.6);
+    panel(.2, 3, 8, 6, 2.5, 0, 0xffe2b8, 1.3);     // 侧面暖光
+    panel(10, .2, 10, 0, -2, 0, 0x5a6b7d, 1);      // 地面反光
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(env, .04).texture;
+    pmrem.dispose();
+  }
+
+  scene.add(new THREE.HemisphereLight(0xd8ecff, 0x51606f, .75));
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.6);
+  sun.position.set(4, 6.5, 3); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -4; sun.shadow.camera.right = 4; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4;
-  scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x66aaff, 1.0); rim.position.set(-3, 2.5, -3); scene.add(rim);
+  sun.shadow.camera.left = -5; sun.shadow.camera.right = 5; sun.shadow.camera.top = 5; sun.shadow.camera.bottom = -5;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun); scene.add(sun.target);
+  const fill = new THREE.DirectionalLight(0xbfe0ff, .8); fill.position.set(-4, 3, 4); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0x7fc4ff, 1.1); rim.position.set(-3, 3.5, -4); scene.add(rim);
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(6.4, 64),
-    new THREE.MeshStandardMaterial({ color: 0x1a2739, roughness: .95 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const grid = new THREE.GridHelper(12.8, 32, 0x2e5f9e, 0x22384f);
-  grid.position.y = .002; scene.add(grid);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(6.28, 6.4, 72),
-    new THREE.MeshBasicMaterial({ color: 0x2e9eff, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = .004; scene.add(ring);
-  for (let i = 0; i < 10; i++) {
-    const a = i / 10 * Math.PI * 2, h = .5 + ((i * 37) % 10) / 10 * 1.1;
-    const p = new THREE.Mesh(new THREE.BoxGeometry(.28, h, .28),
-      new THREE.MeshStandardMaterial({ color: i % 2 ? 0x243650 : 0x1d4d6e, roughness: .8 }));
-    p.position.set(Math.cos(a) * 5.4, h / 2, Math.sin(a) * 5.4); p.castShadow = true; scene.add(p);
+  // ---------- 科幻展厅场景（全程序化，无外部资源） ----------
+  const ARENA_R = 11;
+  const animated = []; // {obj, fn(t)}
+  { // 天空渐变穹顶
+    const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#1d3f63'); gr.addColorStop(.45, '#4a7ca8');
+    gr.addColorStop(.72, '#8fb6d4'); gr.addColorStop(1, '#c2d9ea');
+    g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(55, 32, 16),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
+    scene.add(sky);
+  }
+  { // 地面：大理石感展厅地 + 中央展台圆盘（canvas 纹理同心环/放射线）
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48),
+      new THREE.MeshStandardMaterial({ color: 0x4d657c, roughness: .32, metalness: .12, envMapIntensity: .7 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -.02; floor.receiveShadow = true; scene.add(floor);
+    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const g = c.getContext('2d');
+    g.fillStyle = '#7d97ad'; g.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 2600; i++) { // 石纹噪点
+      g.fillStyle = `rgba(${120 + Math.random() * 80 | 0},${140 + Math.random() * 70 | 0},${160 + Math.random() * 60 | 0},.10)`;
+      g.fillRect(Math.random() * 1024, Math.random() * 1024, 2.5, 2.5);
+    }
+    g.translate(512, 512);
+    for (let r = 70; r <= 500; r += 62) {
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
+      g.strokeStyle = r % 124 < 62 ? 'rgba(70,110,150,.30)' : 'rgba(70,110,150,.16)';
+      g.lineWidth = 2; g.stroke();
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2;
+      g.beginPath(); g.moveTo(Math.cos(a) * 70, Math.sin(a) * 70);
+      g.lineTo(Math.cos(a) * 500, Math.sin(a) * 500);
+      g.strokeStyle = 'rgba(70,110,150,.13)'; g.lineWidth = 2; g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + .6, 72),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: .26, metalness: .18, envMapIntensity: .9 }));
+    disc.rotation.x = -Math.PI / 2; disc.receiveShadow = true; scene.add(disc);
+  }
+  const glowMat = (c, i = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) });
+  { // 边界光环（双层，呼吸脉冲）+ 地面放射灯带
+    const ring1 = new THREE.Mesh(new THREE.RingGeometry(ARENA_R - .07, ARENA_R + .07, 96), glowMat(0x35b6ff, 1.5));
+    ring1.rotation.x = -Math.PI / 2; ring1.position.y = .012; scene.add(ring1);
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(ARENA_R - .55, ARENA_R - .48, 96), glowMat(0x7fd8ff, .9));
+    ring2.rotation.x = -Math.PI / 2; ring2.position.y = .01; scene.add(ring2);
+    animated.push({ fn: t => { const s = 1.25 + Math.sin(t * 2.2) * .35; ring1.material.color.setHex(0x35b6ff).multiplyScalar(s); } });
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_R - 1.2, .07), glowMat(0x54c8ff, .75));
+      strip.rotation.x = -Math.PI / 2; strip.rotation.z = -a;
+      strip.position.set(Math.cos(a) * (ARENA_R / 2 + .4), .008, Math.sin(a) * (ARENA_R / 2 + .4));
+      scene.add(strip);
+    }
+    const center = new THREE.Mesh(new THREE.RingGeometry(.95, 1.05, 64), glowMat(0x35b6ff, 1.1));
+    center.rotation.x = -Math.PI / 2; center.position.y = .01; scene.add(center);
+  }
+  { // 环形立柱 + 灯带、远景建筑剪影（窗格发光纹理）、漂浮全息环、尘埃粒子
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xe4edf5, roughness: .35, metalness: .25, envMapIntensity: .8 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x39506b, roughness: .5, metalness: .4 });
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2 + Math.PI / 12;
+      const x = Math.cos(a) * (ARENA_R + 1.7), z = Math.sin(a) * (ARENA_R + 1.7);
+      const p = new THREE.Mesh(new THREE.BoxGeometry(.42, 5.6, .42), pillarMat);
+      p.position.set(x, 2.8, z); p.rotation.y = -a; p.castShadow = true; scene.add(p);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(.07, 5.2, .07), glowMat(0x54c8ff, 1.6));
+      strip.position.set(Math.cos(a) * (ARENA_R + 1.44), 2.7, Math.sin(a) * (ARENA_R + 1.44)); scene.add(strip);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(.8, .35, .8), darkMat);
+      base.position.set(x, .17, z); base.rotation.y = -a; scene.add(base);
+    }
+    const beam = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.7, .09, 10, 96), darkMat);
+    beam.rotation.x = Math.PI / 2; beam.position.y = 5.6; scene.add(beam);
+    const beamGlow = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.7, .035, 8, 96), glowMat(0x54c8ff, 1.4));
+    beamGlow.rotation.x = Math.PI / 2; beamGlow.position.y = 5.45; scene.add(beamGlow);
+
+    const wc = document.createElement('canvas'); wc.width = 128; wc.height = 256;
+    const wg = wc.getContext('2d');
+    wg.fillStyle = '#2e4d6e'; wg.fillRect(0, 0, 128, 256);
+    for (let y = 8; y < 248; y += 14) for (let x = 8; x < 120; x += 14) {
+      wg.fillStyle = Math.random() < .55 ? 'rgba(255,240,200,.95)' : 'rgba(190,220,245,.5)';
+      wg.fillRect(x, y, 8, 9);
+    }
+    const wtex = new THREE.CanvasTexture(wc); wtex.colorSpace = THREE.SRGBColorSpace;
+    const bMat = new THREE.MeshStandardMaterial({ map: wtex, roughness: .8, emissive: 0x8899aa, emissiveMap: wtex, emissiveIntensity: .35 });
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * Math.PI * 2 + (i % 3) * .06;
+      const r = 24 + (i * 53 % 9), h = 5 + (i * 37 % 11), w = 2.6 + (i * 29 % 3);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
+      b.position.set(Math.cos(a) * r, h / 2 - .1, Math.sin(a) * r); b.rotation.y = -a; scene.add(b);
+    }
+    for (let i = 0; i < 3; i++) { // 全息环
+      const holo = new THREE.Mesh(new THREE.TorusGeometry(1.5 + i * .55, .014, 8, 80),
+        new THREE.MeshBasicMaterial({ color: 0x54c8ff, transparent: true, opacity: .5 - i * .12 }));
+      holo.rotation.x = Math.PI / 2 + (i - 1) * .16; holo.position.y = 3.1 + i * .5; scene.add(holo);
+      animated.push({ fn: t => { holo.rotation.z = t * (.25 + i * .12) * (i % 2 ? -1 : 1); holo.position.y = 3.1 + i * .5 + Math.sin(t * .8 + i) * .09; } });
+    }
+    const N = 420, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (ARENA_R + 2);
+      pos.set([Math.cos(a) * r, .2 + Math.random() * 4.6, Math.sin(a) * r], i * 3);
+    }
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dust = new THREE.Points(dg, new THREE.PointsMaterial({
+      color: 0xcfeaff, size: .035, transparent: true, opacity: .55, depthWrite: false }));
+    scene.add(dust);
+    animated.push({ fn: t => { dust.rotation.y = t * .02; } });
   }
 
   const loader = new GLTFLoader();
@@ -144,7 +266,13 @@ export function mountRobot3D(stage, opts = {}) {
   loader.load(modelUrl, gltf => {
     if (state.disposed) return;
     robot = gltf.scene;
-    robot.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    robot.traverse(o => {
+      if (o.isMesh) {
+        o.castShadow = true; o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => { if (m && 'envMapIntensity' in m) m.envMapIntensity = .85; });
+      }
+    });
     scene.add(robot);
     mixer = new THREE.AnimationMixer(robot);
     for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
@@ -163,6 +291,7 @@ export function mountRobot3D(stage, opts = {}) {
     keys[e.code] = true;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.code === 'Space') doJump();
+    if (e.code === 'KeyV') toggleView();
     if (e.code === 'Digit1') doAction('wave');
     if (e.code === 'Digit2') doAction('bow');
     if (e.code === 'Digit3') doAction('dance');
@@ -194,10 +323,17 @@ export function mountRobot3D(stage, opts = {}) {
 
   async function doAction(name) {
     if (state.mode !== 'game' || state.performing || !robot || state.disposed) return;
+    if (name === 'jump') { // 跳跃不锁移动：边跑边跳，落地自动回 locomotion
+      if (state.jumping) return;
+      state.jumping = true;
+      const a = play('jump', { loop: false, fade: .12, timeScale: 1.3 });
+      const dur = a ? a.getClip().duration / 1.3 * 1000 : 600;
+      setTimeout(() => { state.jumping = false; }, dur);
+      return;
+    }
     state.performing = true;
-    if (name === 'jump') state.jumping = true;
     await playOnce(name);
-    state.jumping = false; state.performing = false;
+    state.performing = false;
     if (!state.disposed) play('idle');
   }
   function doJump() { doAction('jump'); }
@@ -276,9 +412,14 @@ export function mountRobot3D(stage, opts = {}) {
       if (n.startsWith('left_')) { side = '左'; n = n.slice(5); } else if (n.startsWith('right_')) { side = '右'; n = n.slice(6); }
       return side + (LINK[n] || n);
     }
-    const base = name.replace(/[LR]\d*$/, '').replace(/\d+$/, '');
-    const side = name.match(/([LR])\d*$/)?.[1];
-    return (side ? (side === 'L' ? '左' : '右') : '') + (CN[base] || base);
+    const WORD = { pelvis: '骨盆', torso: '躯干', head: '头部', waist: '腰部', chest: '胸口',
+      thigh: '大腿', shin: '小腿', knee: '膝关节', ankle: '踝关节', foot: '脚', hip: '髋关节',
+      shoulder: '肩关节', elbow: '肘关节', wrist: '腕部', hand: '手', arm: '手臂', leg: '腿' };
+    const clean = name.replace(/_?\d+_?$/, '').replace(/_$/, '');
+    const base = clean.replace(/[LR]$/, '');
+    const side = clean.match(/([LR])$/)?.[1];
+    const word = Object.keys(WORD).find(k => base.toLowerCase().includes(k));
+    return (side ? (side === 'L' ? '左' : '右') : '') + (CN[base] || (word ? WORD[word] : base));
   }
   function loadExplode() {
     if (explodeGroup) return Promise.resolve();
@@ -362,6 +503,8 @@ export function mountRobot3D(stage, opts = {}) {
     $('[data-r3d="modeGame"]').classList.toggle('on', mode === 'game');
     $('[data-r3d="modeExplode"]').classList.toggle('on', mode === 'explode');
     $('.r3d-seqbar').style.display = mode === 'game' ? 'flex' : 'none';
+    if (mode === 'explode' && viewMode === 'fps') toggleView();
+    clearHover();
     if (mode === 'explode') {
       try { await loadExplode(); } catch (e) { $('.r3d-partinfo').textContent = '拆解模型加载失败，请检查网络后重试。'; return; }
       if (state.disposed) return;
@@ -381,6 +524,106 @@ export function mountRobot3D(stage, opts = {}) {
   $('[data-r3d="modeGame"]').onclick = () => setMode('game');
   $('[data-r3d="modeExplode"]').onclick = () => setMode('explode');
 
+
+  // ---------- 零件 hover 轮廓描边（保留原色，不洗白）+ 名称 tooltip ----------
+  const tip = $('.r3d-tip');
+  const raycaster = new THREE.Raycaster();
+  const pointerNDC = new THREE.Vector2();
+  let hoverMesh = null, hoverOutline = null, pointerDirty = false, pointerClient = { x: 0, y: 0 };
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x35c8ff, side: THREE.BackSide, depthTest: true });
+  outlineMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n transformed += normal * 0.012;');
+  };
+  function clearHover() {
+    if (hoverOutline) { hoverOutline.parent?.remove(hoverOutline); hoverOutline.geometry?.dispose?.(); }
+    hoverOutline = null; hoverMesh = null; tip.style.display = 'none'; state.hover = '';
+  }
+  function setHover(mesh, label) {
+    if (hoverMesh === mesh) return;
+    clearHover();
+    if (!mesh) return;
+    hoverMesh = mesh;
+    let o;
+    if (mesh.isSkinnedMesh) {
+      o = new THREE.SkinnedMesh(mesh.geometry, outlineMat);
+      o.bind(mesh.skeleton, mesh.bindMatrix);
+    } else {
+      o = new THREE.Mesh(mesh.geometry, outlineMat);
+    }
+    o.raycast = () => {}; o.frustumCulled = false; o.renderOrder = 5;
+    if (mesh.isSkinnedMesh && mesh.parent) { // 与原网格同父级同变换，避免蒙皮双重变换
+      o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale);
+      mesh.parent.add(o);
+    } else mesh.add(o);
+    hoverOutline = o;
+    tip.textContent = label; tip.style.display = 'block'; state.hover = label;
+  }
+  function hoverTargets() {
+    if (state.mode === 'explode') return explodeGroup && explodeGroup.visible ? parts.map(p => p.obj) : [];
+    const arr = [];
+    if (robot && robot.visible) robot.traverse(o => { if (o.isMesh) arr.push(o); });
+    return arr;
+  }
+  function doHoverRaycast() {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointerNDC.set(((pointerClient.x - rect.left) / rect.width) * 2 - 1,
+      -((pointerClient.y - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObjects(hoverTargets(), false);
+    if (hits.length) {
+      const m = hits[0].object;
+      const part = parts.find(p => p.obj === m);
+      setHover(m, part ? part.label : partLabel(m.name || '零件'));
+      tip.style.left = (pointerClient.x - stage.getBoundingClientRect().left) + 'px';
+      tip.style.top = (pointerClient.y - stage.getBoundingClientRect().top) + 'px';
+    } else clearHover();
+  }
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    pointerClient = { x: e.clientX, y: e.clientY }; pointerDirty = true;
+    if (viewMode === 'fps' && lookDrag) {
+      lookYaw -= (e.clientX - lookDrag.x) * .005;
+      lookPitch = THREE.MathUtils.clamp(lookPitch - (e.clientY - lookDrag.y) * .004, -.7, .7);
+      lookDrag = { x: e.clientX, y: e.clientY };
+    }
+  });
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    pointerClient = { x: e.clientX, y: e.clientY }; pointerDirty = true; // 手机点选同样高亮
+    if (viewMode === 'fps') lookDrag = { x: e.clientX, y: e.clientY };
+  });
+  addEventListener('pointerup', () => { lookDrag = null; });
+  renderer.domElement.addEventListener('pointerleave', clearHover);
+
+  // ---------- 第一/第三人称切换（按钮 + V 键，平滑过渡） ----------
+  let viewMode = 'tps', lookYaw = 0, lookPitch = 0, lookDrag = null, camAnim = null;
+  state.view = 'tps';
+  function headWorldPos() {
+    const fwdv = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
+    const base = robot ? robot.position.clone() : new THREE.Vector3();
+    return { pos: base.add(new THREE.Vector3(0, 1.24, 0)).addScaledVector(fwdv, .1), fwd: fwdv };
+  }
+  function toggleView() {
+    if (state.mode !== 'game' || !robot) return;
+    const fromPos = camera.position.clone(), fromTgt = controls.target.clone();
+    viewMode = viewMode === 'tps' ? 'fps' : 'tps';
+    state.view = viewMode;
+    $('[data-r3d="viewToggle"]').textContent = viewMode === 'fps' ? '👁 第三人称' : '👁 第一人称';
+    $('[data-r3d="viewToggle"]').classList.toggle('on', viewMode === 'fps');
+    lookYaw = 0; lookPitch = 0; clearHover();
+    let toPos, toTgt;
+    if (viewMode === 'fps') {
+      const h = headWorldPos(); toPos = h.pos; toTgt = h.pos.clone().addScaledVector(h.fwd, 3);
+      controls.enabled = false;
+    } else {
+      const back = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
+      toTgt = robot.position.clone().add(new THREE.Vector3(0, .68, 0));
+      toPos = toTgt.clone().addScaledVector(back, -3.1).add(new THREE.Vector3(0, 1.0, 0));
+      controls.enabled = true;
+    }
+    camAnim = { t: 0, fromPos, fromTgt, toPos, toTgt };
+  }
+  $('[data-r3d="viewToggle"]').onclick = toggleView;
+
   // ---------- 尺寸与主循环 ----------
   function resize() {
     const w = stage.clientWidth || 1, h = stage.clientHeight || 1;
@@ -391,41 +634,94 @@ export function mountRobot3D(stage, opts = {}) {
   const ro = new ResizeObserver(resize); ro.observe(stage);
 
   const clock = new THREE.Clock();
-  const fwd = new THREE.Vector3();
-  let raf = 0;
+  const vel = new THREE.Vector3();
+  const camFwd = new THREE.Vector3(), camRight = new THREE.Vector3(), wish = new THREE.Vector3();
+  const WALK = 2.2, RUN = 4.6; // m/s：游戏手感（真机约2m/s，操控演示提速）
+  let raf = 0, elapsed = 0;
   function tick() {
     if (state.disposed) return;
     raf = requestAnimationFrame(tick);
-    const dt = Math.min(clock.getDelta(), .05);
+    const dt = Math.min(clock.getDelta(), .5); // 低帧率不慢动作：指数阻尼公式大步长仍稳定
+    elapsed += dt;
+    for (const a of animated) a.fn(elapsed);
     if (mixer && state.mode === 'game') mixer.update(dt);
     if (robot && state.mode === 'game' && !state.performing) {
-      let f = 0, turn = 0;
-      if (keys.KeyW || keys.ArrowUp) f += 1;
-      if (keys.KeyS || keys.ArrowDown) f -= 1;
-      if (keys.KeyA || keys.ArrowLeft) turn += 1;
-      if (keys.KeyD || keys.ArrowRight) turn -= 1;
-      if (Math.abs(joyVec.y) > .18) f += -joyVec.y;
-      if (Math.abs(joyVec.x) > .18) turn += -joyVec.x;
-      f = THREE.MathUtils.clamp(f, -1, 1);
-      const run = keys.ShiftLeft || keys.ShiftRight || touchRun;
-      state.heading += turn * 2.1 * dt;
-      const target = f * (run ? 2.3 : 1.05);
-      state.speed += (target - state.speed) * Math.min(1, dt * 7);
-      if (Math.abs(state.speed) > .04) {
-        fwd.set(Math.sin(state.heading), 0, Math.cos(state.heading));
-        robot.position.addScaledVector(fwd, state.speed * dt);
-        const r = Math.hypot(robot.position.x, robot.position.z);
-        if (r > 5.9) { robot.position.x *= 5.9 / r; robot.position.z *= 5.9 / r; }
-        const movingRun = run && f > 0;
-        play(movingRun ? 'run' : 'walk', { timeScale: (f < 0 ? -.75 : 1) * (movingRun ? 1.05 : .95) });
-      } else if (currentName === 'walk' || currentName === 'run') play('idle');
+      // 相机相对方向：W 朝视角前方，A/D 横移转向（主流第三人称手感）
+      let ix = 0, iz = 0;
+      if (keys.KeyW || keys.ArrowUp) iz += 1;
+      if (keys.KeyS || keys.ArrowDown) iz -= 1;
+      if (keys.KeyD || keys.ArrowRight) ix += 1;
+      if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+      const joyMag = Math.hypot(joyVec.x, joyVec.y);
+      if (joyMag > .15) { ix += joyVec.x; iz += -joyVec.y; }
+      const inputMag = Math.min(1, Math.hypot(ix, iz));
+      const run = keys.ShiftLeft || keys.ShiftRight || touchRun || joyMag > .92;
+      wish.set(0, 0, 0);
+      if (inputMag > .01) {
+        camera.getWorldDirection(camFwd); camFwd.y = 0; camFwd.normalize();
+        camRight.crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).negate();
+        wish.addScaledVector(camFwd, iz).addScaledVector(camRight, -ix);
+        if (wish.lengthSq() > 0) wish.normalize();
+        // 朝向平滑转向移动方向（灵敏但不瞬移）
+        const targetHeading = Math.atan2(wish.x, wish.z);
+        let dh = targetHeading - state.heading;
+        dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        state.heading += dh * Math.min(1, dt * 11);
+      }
+      const maxSpeed = (run ? RUN : WALK) * inputMag;
+      const targetVel = wish.multiplyScalar(maxSpeed);
+      const lambda = inputMag > .01 ? 9 : 11; // 起步快、停步干脆
+      vel.lerp(targetVel, 1 - Math.exp(-lambda * dt));
+      if (vel.lengthSq() < .0004 && inputMag <= .01) vel.set(0, 0, 0);
+      state.speed = vel.length();
+      robot.position.addScaledVector(vel, dt);
+      const r = Math.hypot(robot.position.x, robot.position.z);
+      if (r > ARENA_R - .35) {
+        const s = (ARENA_R - .35) / r;
+        robot.position.x *= s; robot.position.z *= s;
+      }
+      if (!state.jumping) {
+        if (state.speed > 2.7) play('run', { timeScale: THREE.MathUtils.clamp(state.speed / 2.9, .85, 1.65) });
+        else if (state.speed > .18) play('walk', { timeScale: THREE.MathUtils.clamp(state.speed / 1.35, .65, 1.95) });
+        else if (currentName === 'walk' || currentName === 'run' || currentName === 'jump') play('idle');
+        else if (currentName === 'walk' || currentName === 'run') { /* 步频随速 */ }
+        if ((currentName === 'walk' || currentName === 'run') && actions[currentName])
+          actions[currentName].timeScale = currentName === 'run'
+            ? THREE.MathUtils.clamp(state.speed / 2.9, .85, 1.65)
+            : THREE.MathUtils.clamp(state.speed / 1.35, .65, 1.95);
+      }
       robot.rotation.y = state.heading;
-      const delta = robot.position.clone().sub(controls.target).setY(0);
-      if (delta.lengthSq() > 0.0001) { camera.position.add(delta); controls.target.add(delta); }
-      controls.target.y = .68;
+      state.pos = { x: +robot.position.x.toFixed(2), z: +robot.position.z.toFixed(2) };
+      // 相机跟随（平滑，不抢视角方向）
+      const want = new THREE.Vector3(robot.position.x, .68, robot.position.z);
+      const delta = want.sub(controls.target);
+      if (delta.lengthSq() > 0.000001) {
+        const step = delta.multiplyScalar(1 - Math.exp(-7 * dt));
+        camera.position.add(step); controls.target.add(step);
+      }
+      sun.position.set(robot.position.x + 4, 6.5, robot.position.z + 3);
+      sun.target.position.copy(robot.position);
     }
     if (robot && state.performing) robot.rotation.y = state.heading;
-    controls.update();
+    if (pointerDirty && !lookDrag) { pointerDirty = false; doHoverRaycast(); }
+    if (camAnim) {
+      camAnim.t += dt / .55;
+      const k = Math.min(1, camAnim.t), e = k * k * (3 - 2 * k);
+      camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
+      controls.target.lerpVectors(camAnim.fromTgt, camAnim.toTgt, e);
+      camera.lookAt(controls.target);
+      if (k >= 1) camAnim = null;
+    } else if (viewMode === 'fps' && robot && state.mode === 'game') {
+      const h = headWorldPos();
+      const bob = state.speed > .3 ? Math.sin(elapsed * (state.speed > 2.7 ? 11 : 8)) * .012 : 0;
+      camera.position.copy(h.pos); camera.position.y += bob;
+      const dir = new THREE.Vector3(
+        Math.sin(state.heading + lookYaw) * Math.cos(lookPitch),
+        Math.sin(lookPitch),
+        Math.cos(state.heading + lookYaw) * Math.cos(lookPitch));
+      camera.lookAt(camera.position.clone().add(dir));
+      controls.target.copy(camera.position).add(dir);
+    } else controls.update();
     if (state.mode === 'explode' && explodeK > .12) {
       const v = new THREE.Vector3();
       const w = stage.clientWidth, h = stage.clientHeight;

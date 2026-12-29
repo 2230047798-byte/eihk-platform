@@ -145,8 +145,8 @@ const I18N = {
     sortLabel: '排序', sortDefault: '默认排序', sortPriceAsc: '价格从低到高', sortPriceDesc: '价格从高到低',
     sortHeight: '身高从高到低', sortDof: '自由度从多到少', notPublic: '未公开',
     armsNote: '人形机器人之外，{n} 款机械臂也在列表里：', goArmsList: '去机械臂列表 →',
-    aiSub: '{n} 张模型卡片：通用大模型与具身大模型（VLA）并行；下面还有 8 篇行业要点文章。',
-    aiArticles: '行业要点文章 · 8 篇',
+    aiSub: '{n} 张模型卡片：通用大模型与具身大模型（VLA）并行；下面还有 11 篇行业要点文章。',
+    aiArticles: '行业要点文章 · 11 篇',
     aiNote: '聊天类模型卡片使用官方图标（共 14 张），研究型模型与 Llama 卡片使用中性字母标识，不冒用官方 Logo；简介为公开信息的概括，不含未公开的版本号与参数。',
     chatUI: '聊天界面', chatShotNote: '下载 {name} 后打开，就是这样的对话界面（截图来自官方应用页 / 产品实拍）。',
     prosTitle: '优势', consTitle: '不足',
@@ -303,8 +303,8 @@ const I18N = {
     sortLabel: 'Sort', sortDefault: 'Default order', sortPriceAsc: 'Price: low to high', sortPriceDesc: 'Price: high to low',
     sortHeight: 'Height: tall to short', sortDof: 'DOF: most to fewest', notPublic: 'Not published',
     armsNote: 'Besides humanoids, {n} robotic arms are in the list too: ', goArmsList: 'See the arm list →',
-    aiSub: '{n} model cards: general-purpose models and embodied (VLA) models side by side — plus 8 industry briefing articles below.',
-    aiArticles: 'Industry briefings · 8 articles',
+    aiSub: '{n} model cards: general-purpose models and embodied (VLA) models side by side — plus 11 industry briefing articles below.',
+    aiArticles: 'Industry briefings · 11 articles',
     aiNote: 'The 14 chat-model cards use official icons; research-model cards and Llama use neutral letter marks and never borrow official logos. Intros summarize public information, with no unpublished version numbers or specs.',
     chatUI: 'Chat interface', chatShotNote: 'This is what you see after downloading {name} and opening it (screenshot from the official app page / product shots).',
     prosTitle: 'Strengths', consTitle: 'Limitations',
@@ -2026,7 +2026,7 @@ function viewQc() {
 const ROBOT_STATUS = {
   'tesla-optimus': 'upcoming', 'xpeng-iron': 'upcoming', 'agility-digit5': 'upcoming',
   'boston-dynamics-atlas': 'released', 'one-x-neo': 'released',
-  'kepler-k2': 'mass', 'xiaomi-cyberone': 'concept',
+  'kepler-k2': 'mass', 'xiaomi-cyberone': 'concept', 'agibot-nora': 'concept',
 };
 function robotStatus(r) {
   if (ROBOT_STATUS[r.id]) return ROBOT_STATUS[r.id];

@@ -476,7 +476,7 @@ const ROBOT3D = {
     },
   },
   'leju-kuavo-5': {
-    intro: '在浏览器里操控乐聚夸父五代 Kuavo-5：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 358 个部件、按官方电机编号点选。Blender 逐件建模高精模型约 13MB，点开才加载，请耐心等进度条。',
+    intro: '在浏览器里操控乐聚夸父五代 Kuavo-5：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 359 个部件、按官方电机编号点选。Blender 逐件建模高精模型约 13MB，点开才加载，请耐心等进度条。',
     foot: '官方规格：身高 173cm · 重 63.5kg（进阶版）· 29 自由度（头2+腰1+单臂7×2+单腿6×2）· 电池 60V/6Ah 可换 · Gemini 335L 深度相机+MID-360 激光雷达（来源：乐聚官方手册）。模型为 Blender 逐关节/逐部件单独建模装配，关节尺寸源自乐聚官方开源 biped_s50 URDF（MIT License，Copyright Leju (Shenzhen) Robotics Co.Ltd.）；内部件外形为通用示意。',
     robot: {
       name: '乐聚夸父五代 Kuavo-5', loading: '正在加载夸父五代高精模型（约 13MB）…', draco: true,
@@ -487,7 +487,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册 ID 0–28（头0–1、腰2、左臂3–9、右臂10–16、左腿17–22、右腿23–28）。内部件外形为通用示意，非夸父五代真实内部构造。',
       motorNote: '编号为乐聚官方手册电机 ID。', internalNote: '内部结构为通用示意，非夸父五代真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229aaa1' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229remodel1', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229remodel1' },
       ],
     },
   },

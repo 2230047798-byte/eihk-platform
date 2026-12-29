@@ -89,14 +89,19 @@ export function mountRobot3D(stage, opts = {}) {
       <button data-r3d="viewToggle">👁 第一人称</button>${variantBtns}
       <button data-act="wave">挥手</button><button data-act="bow">鞠躬</button>
       <button data-act="dance">舞蹈</button><button data-act="jump">跳</button>
+      <button data-posture="crouch">蹲</button><button data-posture="prone">趴</button>
+      <button data-posture="sit">坐</button><button data-posture="lie">躺</button>
+      <button data-posture="crawl">爬</button><button data-posture="stand">站起</button>
       <button data-r3d="mute" title="音效开关">🔊</button></div>
     <div class="r3d-hint r3d-specs">${R.specsHtml}</div>
-    <div class="r3d-hint r3d-keys">点一下舞台后：W/A/S/D 按视角方向移动 · Shift 疾跑 · 空格 跳 · E 交互（充电桩/全息牌/踢球）· 1/2/3 挥手/鞠躬/舞蹈<br>推箱子滚球、站上传送带、走上台阶试试 · 拖动旋转视角 · 滚轮缩放</div>
+    <div class="r3d-hint r3d-keys">点一下舞台后：W/A/S/D 按视角方向移动 · Shift 疾跑 · 空格 跳 · E 交互（充电桩/全息牌/踢训练足球）· 1/2/3 挥手/鞠躬/舞蹈<br>推箱子（空格跨箱）、踢训练足球、站上传送带 · C 蹲（可蹲行）X 趴 Z 坐 · 拖动旋转视角 · 滚轮缩放</div>
     <div class="r3d-seqbar">
       <div class="row"><span style="font-size:13px">动作编排：</span>
         <button data-add="wave">+挥手</button><button data-add="bow">+鞠躬</button>
         <button data-add="dance">+舞蹈</button><button data-add="jump">+跳</button>
-        <button data-add="turn">+转圈</button></div>
+        <button data-add="turn">+转圈</button><button data-add="crouch">+蹲</button>
+        <button data-add="prone">+趴</button><button data-add="sit">+坐</button>
+        <button data-add="lie">+躺</button><button data-add="crawl">+爬</button></div>
       <div class="row"><span class="r3d-seqlist">（点上面按钮把动作排进来）</span>
         <button data-r3d="playSeq" class="on">▶ 表演</button><button data-r3d="clearSeq">清空</button></div>
     </div>
@@ -356,7 +361,7 @@ export function mountRobot3D(stage, opts = {}) {
     floor.rotation.x = -Math.PI / 2; floor.position.y = -.02; floor.receiveShadow = true; scene.add(floor);
     const c = document.createElement('canvas'); c.width = c.height = 1024;
     const g = c.getContext('2d');
-    g.fillStyle = '#7d97ad'; g.fillRect(0, 0, 1024, 1024);
+    g.fillStyle = '#5f7f9c'; g.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 2600; i++) { // 石纹噪点
       g.fillStyle = `rgba(${120 + Math.random() * 80 | 0},${140 + Math.random() * 70 | 0},${160 + Math.random() * 60 | 0},.10)`;
       g.fillRect(Math.random() * 1024, Math.random() * 1024, 2.5, 2.5);
@@ -376,7 +381,7 @@ export function mountRobot3D(stage, opts = {}) {
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + .6, 72),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: .26, metalness: .18, envMapIntensity: .9 }));
+      new THREE.MeshStandardMaterial({ map: tex, roughness: .2, metalness: .22, envMapIntensity: 1.0 }));
     disc.rotation.x = -Math.PI / 2; disc.receiveShadow = true; scene.add(disc);
   }
   const glowMat = (c, i = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) });
@@ -450,11 +455,165 @@ export function mountRobot3D(stage, opts = {}) {
     animated.push({ fn: t => { dust.rotation.y = t * .02; } });
   }
 
+  // ---------- 展厅丰富化（墙面/全息屏/展台/绿植/远景，静态合并保帧率） ----------
+  {
+    const stdMat = (c, r = .45, m = .3) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMapIntensity: .8 });
+    // 地面反射感：展台盘降粗糙度 + 中央柔光反射晕（假反射，不开实时反射探头）
+    const haloC = document.createElement('canvas'); haloC.width = haloC.height = 256;
+    const hg = haloC.getContext('2d');
+    const hgr = hg.createRadialGradient(128, 128, 10, 128, 128, 128);
+    hgr.addColorStop(0, 'rgba(120,200,255,.10)'); hgr.addColorStop(.55, 'rgba(80,160,230,.04)');
+    hgr.addColorStop(1, 'rgba(80,160,230,0)');
+    hg.fillStyle = hgr; hg.fillRect(0, 0, 256, 256);
+    const haloTex = new THREE.CanvasTexture(haloC);
+    const halo = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + .4, 48),
+      new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = .006; scene.add(halo);
+
+    // 环形墙面：分格面板 + 发光窗带 + 顶部光环（内侧可见，雾化融入远景）
+    const wc2 = document.createElement('canvas'); wc2.width = 1024; wc2.height = 256;
+    const wg2 = wc2.getContext('2d');
+    const wgr = wg2.createLinearGradient(0, 0, 0, 256);
+    wgr.addColorStop(0, '#27435f'); wgr.addColorStop(.7, '#33597c'); wgr.addColorStop(1, '#1d3349');
+    wg2.fillStyle = wgr; wg2.fillRect(0, 0, 1024, 256);
+    for (let i = 0; i < 16; i++) { // 面板竖缝 + 窗格
+      wg2.fillStyle = 'rgba(10,22,36,.55)'; wg2.fillRect(i * 64, 0, 3, 256);
+      for (let r = 0; r < 3; r++) {
+        wg2.fillStyle = (i + r) % 3 ? 'rgba(150,210,250,.28)' : 'rgba(255,232,190,.34)';
+        wg2.fillRect(i * 64 + 10, 34 + r * 46, 44, 30);
+      }
+    }
+    wg2.fillStyle = 'rgba(84,200,255,.85)'; wg2.fillRect(0, 196, 1024, 5); // 腰线光带
+    wg2.fillStyle = 'rgba(84,200,255,.35)'; wg2.fillRect(0, 210, 1024, 3);
+    const wallTex = new THREE.CanvasTexture(wc2); wallTex.colorSpace = THREE.SRGBColorSpace;
+    wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.x = 3;
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(17.5, 17.5, 8.5, 64, 1, true),
+      new THREE.MeshBasicMaterial({ map: wallTex, side: THREE.BackSide, fog: true }));
+    wall.position.y = 4.25; scene.add(wall);
+    const ceilRing = new THREE.Mesh(new THREE.TorusGeometry(6.4, .07, 10, 96), glowMat(0x9fdcff, 1.5));
+    ceilRing.rotation.x = Math.PI / 2; ceilRing.position.y = 6.6; scene.add(ceilRing);
+    const ceilRing2 = new THREE.Mesh(new THREE.TorusGeometry(3.4, .05, 8, 72), glowMat(0x54c8ff, 1.2));
+    ceilRing2.rotation.x = Math.PI / 2; ceilRing2.position.y = 6.9; scene.add(ceilRing2);
+    animated.push({ fn: t => { ceilRing.rotation.z = t * .05; ceilRing2.rotation.z = -t * .08; } });
+
+    // 氛围点光（无阴影，2 盏）：青蓝 + 暖金，呼吸脉冲
+    const pl1 = new THREE.PointLight(0x35b6ff, 7, 24, 2); pl1.position.set(-6.5, 4.2, -6.5); scene.add(pl1);
+    const pl2 = new THREE.PointLight(0xffc98a, 5, 22, 2); pl2.position.set(6.5, 3.6, 5.5); scene.add(pl2);
+    animated.push({ fn: t => { pl1.intensity = 7 + Math.sin(t * 1.3) * 1.6; pl2.intensity = 5 + Math.sin(t * 1.1 + 2) * 1.2; } });
+
+    // 大型全息屏 ×3：展厅主题/部件/数据闭环（canvas 内容，浮动）
+    const screenDefs = [
+      { title: '具身智能展厅', sub: '人形机器人 · 拆解 · 操控', bars: [.86, .64, .92, .5] },
+      { title: '关节模组', sub: '谐波 / RV / 行星减速器', bars: [.7, .95, .58, .8] },
+      { title: '数据闭环', sub: '采集 → 质检 → 训练 → 部署', bars: [.55, .78, .66, .9] },
+    ];
+    screenDefs.forEach((def, i) => {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(7,26,46,.92)'; g.fillRect(0, 0, 640, 360);
+      g.strokeStyle = '#35b6ff'; g.lineWidth = 5; g.strokeRect(8, 8, 624, 344);
+      g.fillStyle = '#d8f2ff'; g.textAlign = 'center';
+      g.font = 'bold 58px sans-serif'; g.fillText(def.title, 320, 92);
+      g.font = '30px sans-serif'; g.fillStyle = '#8fd4ff'; g.fillText(def.sub, 320, 142);
+      def.bars.forEach((b, j) => {
+        g.fillStyle = 'rgba(84,200,255,.22)'; g.fillRect(90, 182 + j * 40, 460, 20);
+        g.fillStyle = j % 2 ? '#2ee66b' : '#35b6ff'; g.fillRect(90, 182 + j * 40, 460 * b, 20);
+      });
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const a = i / 3 * Math.PI * 2 + .55;
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.02),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .94, side: THREE.DoubleSide, depthWrite: false }));
+      scr.position.set(Math.cos(a) * 10.1, 3.35, Math.sin(a) * 10.1);
+      scr.lookAt(0, 3.0, 0); scene.add(scr);
+      const fr = new THREE.LineSegments(new THREE.EdgesGeometry(scr.geometry),
+        new THREE.LineBasicMaterial({ color: 0x54c8ff, transparent: true, opacity: .8 }));
+      fr.position.copy(scr.position); fr.quaternion.copy(scr.quaternion); scene.add(fr);
+      animated.push({ fn: t => { const y = 3.35 + Math.sin(t * .7 + i * 2.1) * .09;
+        scr.position.y = y; fr.position.y = y; } });
+    });
+
+    // 展台 ×4：底座 + 光环 + 部件展品 + 标签（谐波/电机/相机/灵巧手抽象件）
+    const pedMat = stdMat(0x39506b, .4, .5), exhibitMat = stdMat(0xc7d5e2, .3, .75);
+    const darkEx = stdMat(0x22344a, .45, .6);
+    const exhibits = ['谐波减速器', '关节电机', '深度相机', '灵巧手'];
+    const mergeItems = [];
+    exhibits.forEach((label, i) => {
+      const a = i / 4 * Math.PI * 2 + Math.PI / 4 + .35;
+      const x = Math.cos(a) * 8.9, z = Math.sin(a) * 8.9;
+      mergeItems.push({ geo: new THREE.CylinderGeometry(.52, .62, .92, 24), mat: pedMat, x, y: .46, z });
+      mergeItems.push({ geo: new THREE.TorusGeometry(.54, .028, 8, 40), mat: glowMat(0x54c8ff, 1.25), rx: Math.PI / 2, x, y: .94, z });
+      if (i === 0) { // 齿轮环
+        mergeItems.push({ geo: new THREE.TorusGeometry(.3, .09, 12, 36), mat: exhibitMat, x, y: 1.32, z, ry: -a });
+        for (let tI = 0; tI < 12; tI++) { const ta = tI / 12 * Math.PI * 2;
+          mergeItems.push({ geo: new THREE.BoxGeometry(.09, .09, .1), mat: darkEx,
+            x: x + Math.cos(ta) * .38, y: 1.32 + Math.sin(ta) * .38, z, rz: ta }); }
+      } else if (i === 1) { // 电机圆筒 + 轴
+        mergeItems.push({ geo: new THREE.CylinderGeometry(.26, .26, .44, 28), mat: exhibitMat, x, y: 1.24, z });
+        mergeItems.push({ geo: new THREE.CylinderGeometry(.07, .07, .3, 16), mat: darkEx, x, y: 1.6, z });
+        mergeItems.push({ geo: new THREE.TorusGeometry(.27, .03, 8, 32), mat: glowMat(0xff8c1a, 1.1), rx: Math.PI / 2, x, y: 1.24, z });
+      } else if (i === 2) { // 相机盒 + 双镜头
+        mergeItems.push({ geo: new THREE.BoxGeometry(.58, .3, .24), mat: darkEx, x, y: 1.24, z, ry: -a + Math.PI / 2 });
+        for (const sgn of [-1, 1])
+          mergeItems.push({ geo: new THREE.CylinderGeometry(.075, .075, .06, 20), mat: glowMat(0x54c8ff, 1.3),
+            rx: Math.PI / 2, ry: -a, x: x + Math.cos(a + Math.PI / 2) * sgn * .16 - Math.cos(a) * .14,
+            y: 1.24, z: z + Math.sin(a + Math.PI / 2) * sgn * .16 - Math.sin(a) * .14 });
+      } else { // 灵巧手抽象：掌 + 五指节
+        mergeItems.push({ geo: new THREE.BoxGeometry(.3, .36, .12), mat: exhibitMat, x, y: 1.22, z, ry: -a + Math.PI / 2 });
+        for (let fI = 0; fI < 5; fI++)
+          mergeItems.push({ geo: new THREE.CylinderGeometry(.032, .028, .3 - Math.abs(fI - 2) * .035, 10), mat: darkEx,
+            x: x + Math.cos(a + Math.PI / 2) * (fI - 2) * .075, y: 1.55, z: z + Math.sin(a + Math.PI / 2) * (fI - 2) * .075 });
+      }
+      const lt = textTexture([{ text: label, big: true }], 384, 128, '#0a1c30', '#bfe6ff');
+      const lab = new THREE.Mesh(new THREE.PlaneGeometry(.86, .29),
+        new THREE.MeshBasicMaterial({ map: lt, transparent: true, side: THREE.DoubleSide }));
+      lab.position.set(x - Math.cos(a) * .58, .62, z - Math.sin(a) * .58);
+      lab.lookAt(0, .62, 0); scene.add(lab);
+    });
+
+    // 绿植 ×6 + 长椅/信息台：合并静态
+    const potMat = stdMat(0xe8eef4, .5, .15);
+    const leafMats = [stdMat(0x2e7d4f, .8, 0), stdMat(0x3da35d, .8, 0), stdMat(0x256b45, .85, 0)];
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + .28;
+      const x = Math.cos(a) * 10.25, z = Math.sin(a) * 10.25;
+      mergeItems.push({ geo: new THREE.CylinderGeometry(.34, .27, .52, 18), mat: potMat, x, y: .26, z });
+      mergeItems.push({ geo: new THREE.CylinderGeometry(.035, .05, .55, 8), mat: darkEx, x, y: .78, z });
+      for (let j = 0; j < 4; j++) {
+        const la = j / 4 * Math.PI * 2 + i;
+        mergeItems.push({ geo: new THREE.SphereGeometry(.34 - j * .045, 14, 10), mat: leafMats[(i + j) % 3],
+          x: x + Math.cos(la) * .17, y: 1.18 + j * .17, z: z + Math.sin(la) * .17 });
+      }
+    }
+    for (let i = 0; i < 3; i++) { // 长椅
+      const a = i / 3 * Math.PI * 2 + 1.15;
+      const x = Math.cos(a) * 9.7, z = Math.sin(a) * 9.7;
+      mergeItems.push({ geo: new THREE.BoxGeometry(1.7, .09, .46), mat: stdMat(0x8a6a4a, .65, .1), x, y: .46, z, ry: -a + Math.PI / 2 });
+      mergeItems.push({ geo: new THREE.BoxGeometry(1.7, .4, .07), mat: stdMat(0x8a6a4a, .65, .1),
+        x: x + Math.cos(a) * .24, y: .78, z: z + Math.sin(a) * .24, ry: -a + Math.PI / 2 });
+      for (const sgn of [-1, 1])
+        mergeItems.push({ geo: new THREE.BoxGeometry(.08, .46, .42), mat: darkEx,
+          x: x + Math.cos(a + Math.PI / 2) * sgn * .72, y: .23, z: z + Math.sin(a + Math.PI / 2) * sgn * .72, ry: -a + Math.PI / 2 });
+    }
+    mergeStatic(mergeItems);
+
+    // 远景第二层天际线（墙外高楼剪影 + 航空灯点）
+    const farMat = new THREE.MeshBasicMaterial({ color: 0x2c4a68, fog: true });
+    const farItems = [];
+    for (let i = 0; i < 30; i++) {
+      const a = i / 30 * Math.PI * 2 + (i % 4) * .045;
+      const r = 34 + (i * 41 % 8), h = 9 + (i * 37 % 13);
+      farItems.push({ geo: new THREE.BoxGeometry(3.4, h, 3.4), mat: farMat,
+        x: Math.cos(a) * r, y: h / 2 - .2, z: Math.sin(a) * r, ry: -a });
+    }
+    mergeStatic(farItems);
+  }
+
   // ---------- 可交互场景（推箱子/滚球/充电桩/全息牌/传送带/台阶/感应门） ----------
   const interact = {
     battery: 68, charging: false, holoOn: false, gateCount: 0, gateInside: false,
     dead: false, deadK: 0, power: 'normal', // normal|low|dead|recovering；deadK 0站立→1倒地
     crates: [], ball: null, prompt: '', groundY: 0, onConveyor: false,
+    pushUntil: -9, pushK: 0, vault: null, vaultY: 0, // 推箱姿态权重 / 跨箱序列
   };
   const colliders = []; // {x,z,r} 静态圆形碰撞
   const propGroup = new THREE.Group(); scene.add(propGroup);
@@ -490,17 +649,38 @@ export function mountRobot3D(stage, opts = {}) {
       interact.crates.push({ obj: g, x, z, vx: 0, vz: 0, r: .52, spin: 0 });
     }
   }
-  // 可滚/可踢的球
+  // 训练足球：可滚/可踢（黑白五边形贴图，一眼认出是足球，不是莫名大球）
   {
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(.3, 28, 20),
-      new THREE.MeshStandardMaterial({ color: 0xff8c1a, roughness: .35, metalness: .15, emissive: 0x662f00, emissiveIntensity: .5, envMapIntensity: .9 }));
-    ball.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(.302, .022, 8, 40), glowMat(0x54c8ff, 1.3));
-    ball.add(stripe);
-    const stripe2 = stripe.clone(); stripe2.rotation.x = Math.PI / 2; ball.add(stripe2);
-    ball.position.set(-2.2, .3, -3);
+    const bc = document.createElement('canvas'); bc.width = 512; bc.height = 256;
+    const bg = bc.getContext('2d');
+    bg.fillStyle = '#f4f7fa'; bg.fillRect(0, 0, 512, 256);
+    const pent = (cx, cy, r, rot) => { bg.beginPath();
+      for (let i = 0; i < 5; i++) { const a = rot + i / 5 * Math.PI * 2;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        i ? bg.lineTo(x, y) : bg.moveTo(x, y); }
+      bg.closePath(); bg.fill(); };
+    bg.fillStyle = '#16202c';
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++)
+      pent(42 + col * 86 + (row % 2) * 43, 42 + row * 86, 30, row * .7 + col);
+    bg.strokeStyle = 'rgba(22,32,44,.35)'; bg.lineWidth = 2;
+    for (let i = 0; i <= 6; i++) { bg.beginPath(); bg.moveTo(i * 86, 0); bg.lineTo(i * 86, 256); bg.stroke(); }
+    const ballTex = new THREE.CanvasTexture(bc); ballTex.colorSpace = THREE.SRGBColorSpace;
+    const BALL_R = .19; // 直径 38cm 训练足球（旧版 60cm 橙球过大、看不出用途）
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 36, 24),
+      new THREE.MeshStandardMaterial({ map: ballTex, roughness: .42, metalness: .05, envMapIntensity: .8 }));
+    ball.castShadow = true; ball.name = 'trainingSoccerBall';
+    ball.position.set(-3.3, BALL_R, 1.4);
     propGroup.add(ball);
-    interact.ball = { obj: ball, x: -2.2, z: -3, vx: 0, vz: 0, r: .3 };
+    interact.ball = { obj: ball, x: -3.3, z: 1.4, vx: 0, vz: 0, r: BALL_R };
+    // 训练区地面圈 + 小标识牌：说明这球是干嘛的（球踢走后标识留在训练点）
+    const spot = new THREE.Mesh(new THREE.RingGeometry(.42, .5, 40), glowMat(0x2ee66b, .9));
+    spot.rotation.x = -Math.PI / 2; spot.position.set(-3.3, .014, 1.4); propGroup.add(spot);
+    const signTex = textTexture([{ text: '⚽ 训练足球', big: true }, { text: '走近按 E 踢球' }], 384, 192, '#0d2b1a', '#b9ffd2');
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.05, .52),
+      new THREE.MeshBasicMaterial({ map: signTex, transparent: true, side: THREE.DoubleSide }));
+    sign.position.set(-4.25, .78, .85); sign.rotation.y = Math.PI / 4; propGroup.add(sign);
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(.05, .78, .05), stdMat(0xdfeaf4, .35, .3));
+    pole.position.set(-4.25, .39, .85); propGroup.add(pole);
   }
   // 充电桩：站上充电垫自动充电，拱门光环+光柱
   const charger = { x: -7.4, z: -5.8, r: 1.05 };
@@ -664,6 +844,36 @@ export function mountRobot3D(stage, opts = {}) {
     loader.setDRACOLoader(draco);
   }
   let robot = null, mixer = null, actions = {}, current = null, currentName = '';
+  let headBone = null; // 第一人称眼位锚点
+  let bones = {}; // 程序化姿态叠加（推箱/跨箱）
+  // 第一人称隐藏头部：单网格蒙皮模型无法单独藏头网格，用 shader 丢弃以 head 骨为主权重的顶点
+  const fpsHideUniforms = { uHideHead: { value: 0 }, uHeadBone: { value: -1 } };
+  function patchHeadHide(mat) {
+    if (!mat || mat.userData.fpsHidePatched) return;
+    mat.userData.fpsHidePatched = true;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uHideHead = fpsHideUniforms.uHideHead;
+      shader.uniforms.uHeadBone = fpsHideUniforms.uHeadBone;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vFpsHeadW;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vFpsHeadW = 0.0;
+          #ifdef USE_SKINNING
+            if (int(skinIndex.x) == int(uHeadBoneV)) vFpsHeadW += skinWeight.x;
+            if (int(skinIndex.y) == int(uHeadBoneV)) vFpsHeadW += skinWeight.y;
+            if (int(skinIndex.z) == int(uHeadBoneV)) vFpsHeadW += skinWeight.z;
+            if (int(skinIndex.w) == int(uHeadBoneV)) vFpsHeadW += skinWeight.w;
+          #endif`)
+        .replace('#include <common>', '#include <common>\nuniform float uHeadBoneV;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vFpsHeadW;\nuniform float uHideHead;')
+        .replace('#include <clipping_planes_fragment>',
+          'if (uHideHead > 0.5 && vFpsHeadW > 0.45) discard;\n#include <clipping_planes_fragment>');
+      // 顶点侧骨序号走同一 uniform 对象（uHeadBoneV 别名到 uHeadBone）
+      shader.uniforms.uHeadBoneV = fpsHideUniforms.uHeadBone;
+    };
+    mat.customProgramCacheKey = () => 'fps-head-hide';
+  }
   const state = { mode: 'game', heading: 0, speed: 0, performing: false, jumping: false, ready: false, disposed: false, variant: variant.key };
   stage.__r3dState = state;
   stage.__r3dRenderer = renderer; stage.__r3dScene = scene; stage.__r3dCamera = camera; // 性能调试/审计用
@@ -690,8 +900,18 @@ export function mountRobot3D(stage, opts = {}) {
   const variantCache = {}; // key -> gltf（操控模型，切换不重复下载）
   function installRobot(gltf, keep) {
     robot = gltf.scene;
+    headBone = robot.getObjectByName('head') || null;
+    bones = {};
+    for (const bn of ['root','pelvis','spine','chest','neck','head','upper_arm.L','forearm.L','hand.L',
+      'upper_arm.R','forearm.R','hand.R','thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'])
+      bones[bn] = robot.getObjectByName(bn) || robot.getObjectByName(bn.replace('.', '')) || null; // GLTFLoader 会去掉骨名里的点：hand.L→handL
     let casters = 0, meshCount = 0;
     robot.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton) {
+        const hi = o.skeleton.bones.findIndex(b => b.name === 'head');
+        if (hi >= 0) fpsHideUniforms.uHeadBone.value = hi;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(patchHeadHide);
+      }
       if (o.isMesh) {
         meshCount++;
         // 微小零件（螺丝/标签等）不进阴影通道：影子肉眼无差，省大量 shadow draw call；几何/材质不动
@@ -785,6 +1005,9 @@ export function mountRobot3D(stage, opts = {}) {
     if (e.code === 'Digit1') doAction('wave');
     if (e.code === 'Digit2') doAction('bow');
     if (e.code === 'Digit3') doAction('dance');
+    if (e.code === 'KeyC' && !e.repeat) setPosture('crouch');
+    if (e.code === 'KeyX' && !e.repeat) setPosture('prone');
+    if (e.code === 'KeyZ' && !e.repeat) setPosture('sit');
   };
   const onKeyUp = (e) => { keys[e.code] = false; };
   addEventListener('keydown', onKeyDown);
@@ -811,16 +1034,31 @@ export function mountRobot3D(stage, opts = {}) {
   $('[data-r3d="tJump"]').onclick = () => doJump();
   $('[data-r3d="tWave"]').onclick = () => doAction('wave');
 
+  // ---------- 动作库姿态：蹲/趴/坐/躺/爬（程序化姿态+权重过渡） ----------
+  const POSTURES = ['crouch', 'prone', 'sit', 'lie', 'crawl'];
+  interact.postureW = { crouch: 0, prone: 0, sit: 0, lie: 0, crawl: 0 };
+  interact.postureY = 0; interact.crawlPhase = 0;
+  state.posture = 'stand';
+  function setPosture(name) {
+    if (state.mode !== 'game' || !robot || interact.dead || state.vaulting) return;
+    state.posture = (name === state.posture) ? 'stand' : name; // 再点一次站起
+    $$('[data-posture]').forEach(b => b.classList.toggle('on', b.dataset.posture === state.posture));
+    if (state.posture !== 'stand' && currentName !== 'idle' && currentName !== 'walk') play('idle');
+  }
+  $$('[data-posture]').forEach(b => b.onclick = () => setPosture(b.dataset.posture));
   async function doAction(name) {
     if (state.mode !== 'game' || state.performing || !robot || state.disposed || interact.dead) return;
     if (name === 'jump') { // 跳跃不锁移动：边跑边跳，落地自动回 locomotion
-      if (state.jumping) return;
+      if (state.jumping || state.vaulting) return;
+      if (['prone', 'sit', 'lie', 'crawl'].includes(state.posture)) { setPosture('stand'); return; } // 先站起再跳
+      if (tryVault()) return; // 面向箱子：撑箱跨越到另一侧
       state.jumping = true;
       const a = play('jump', { loop: false, fade: .12, timeScale: 1.3 });
       const dur = a ? a.getClip().duration / 1.3 * 1000 : 600;
       setTimeout(() => { state.jumping = false; }, dur);
       return;
     }
+    if (state.posture !== 'stand') setPosture('stand'); // 表演动作先站起
     state.performing = true;
     await playOnce(name);
     state.performing = false;
@@ -830,7 +1068,7 @@ export function mountRobot3D(stage, opts = {}) {
   $$('[data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
 
   // ---------- 动作编排 ----------
-  const NAMES = { wave: '挥手', bow: '鞠躬', dance: '舞蹈', jump: '跳', turn: '转圈' };
+  const NAMES = { wave: '挥手', bow: '鞠躬', dance: '舞蹈', jump: '跳', turn: '转圈', crouch: '蹲', prone: '趴', sit: '坐', lie: '躺', crawl: '爬' };
   let seq = [];
   const seqList = $('.r3d-seqlist');
   function renderSeq() {
@@ -844,7 +1082,12 @@ export function mountRobot3D(stage, opts = {}) {
     state.performing = true; state.seqPlaying = true;
     for (const s of seq) {
       if (state.disposed || interact.dead) break; // 表演中没电：停演倒地
-      if (s === 'turn') {
+      if (POSTURES.includes(s)) {
+        setPosture(s);
+        await new Promise(r => setTimeout(r, 1800));
+        setPosture('stand');
+        await new Promise(r => setTimeout(r, 700));
+      } else if (s === 'turn') {
         play('walk');
         const t0 = performance.now(), h0 = state.heading;
         await new Promise(r => {
@@ -1106,24 +1349,172 @@ export function mountRobot3D(stage, opts = {}) {
   addEventListener('pointerup', () => { lookDrag = null; });
   renderer.domElement.addEventListener('pointerleave', clearHover);
 
+  // ---------- 程序化姿态叠加：推箱（双手前推+前倾）/ 跨箱（撑箱收腿翻越） ----------
+  const _pq = new THREE.Quaternion(), _wq = new THREE.Quaternion(), _rq = new THREE.Quaternion();
+  function pitchBone(bone, angle) { // 绕机器人左轴旋转：正=躯干前倾/小腿后折，负=手臂/大腿前抬（骨名点号问题修复后实测）
+    if (!bone || !angle) return;
+    const axis = _axis.set(Math.cos(state.heading), 0, -Math.sin(state.heading));
+    bone.updateWorldMatrix(true, false);
+    bone.parent.getWorldQuaternion(_pq);
+    bone.getWorldQuaternion(_wq);
+    _rq.setFromAxisAngle(axis, angle);
+    bone.quaternion.copy(_pq.invert().multiply(_rq).multiply(_wq));
+  }
+  function tryVault() {
+    if (!robot || state.mode !== 'game' || interact.dead || state.performing) return false;
+    const fwd = { x: Math.sin(state.heading), z: Math.cos(state.heading) };
+    for (const c of interact.crates) {
+      const dx = c.x - robot.position.x, dz = c.z - robot.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1.75 && d > .2 && (dx * fwd.x + dz * fwd.z) / d > .5) {
+        interact.vault = { t: 0, dur: .82,
+          from: { x: robot.position.x, z: robot.position.z },
+          to: { x: c.x + fwd.x * (c.r + .68), z: c.z + fwd.z * (c.r + .68) } };
+        state.vaulting = true; state.anim = 'vault';
+        SFX.jump?.(); play('jump', { loop: false, fade: .1, timeScale: 1.15 });
+        return true;
+      }
+    }
+    return false;
+  }
+  function pitchLeg(side, thighA, shinA, footA = 0) { // 先小腿后大腿：世界轴叠加顺序决定最终朝向
+    pitchBone(bones['shin.' + side], shinA);
+    if (footA) pitchBone(bones['foot.' + side], footA);
+    pitchBone(bones['thigh.' + side], thighA);
+  }
+  function applyActionPose(dt) {
+    if (!robot || state.mode !== 'game') return;
+    // 推箱权重平滑进出
+    const pushing = !interact.dead && ((elapsed < interact.pushUntil && state.speed > .12) || elapsed < (interact.forcePushUntil || -9));
+    interact.pushK += ((pushing ? 1 : 0) - interact.pushK) * Math.min(1, dt * 7);
+    if (interact.pushK < .01 && !pushing) interact.pushK = 0;
+    state.pushing = pushing; state.pushK = +interact.pushK.toFixed(2);
+    // 跨箱序列推进
+    let vaultK = 0;
+    if (interact.vault) {
+      const v = interact.vault;
+      v.t += dt / v.dur;
+      const t = Math.min(1, v.t), e = t * t * (3 - 2 * t);
+      robot.position.x = v.from.x + (v.to.x - v.from.x) * e;
+      robot.position.z = v.from.z + (v.to.z - v.from.z) * e;
+      interact.vaultY = Math.sin(Math.PI * t) * 1.02; // 弧线峰值脚高过箱顶(.82)
+      vaultK = Math.sin(Math.PI * t);
+      state.vaultT = +t.toFixed(2);
+      if (v.t >= 1) {
+        interact.vault = null; interact.vaultY = 0; state.vaulting = false;
+        vel.set(Math.sin(state.heading) * .6, 0, Math.cos(state.heading) * .6);
+        SFX.thud?.(); play('idle');
+      }
+    }
+    if (viewMode === 'fps' && !interact.dead) { // 第一人称双手入画：手臂微抬+走路摆臂（真机摆臂在视野外，游戏惯例抬臂）
+      const sw = state.speed > .3 ? Math.sin(elapsed * (state.speed > 2.7 ? 11 : 8)) * .22 : 0;
+      pitchBone(bones['upper_arm.L'], -.42 - sw);
+      pitchBone(bones['upper_arm.R'], -.42 + sw);
+      pitchBone(bones['forearm.L'], -.55 + sw * .6);
+      pitchBone(bones['forearm.R'], -.55 - sw * .6);
+    }
+    const pk = interact.pushK;
+    if (pk > .01) { // 推箱：身体前倾、双手前推抵箱、头抬起看前方
+      pitchBone(bones.spine, .16 * pk);
+      pitchBone(bones.chest, .24 * pk);
+      pitchBone(bones.head, -.18 * pk);
+      pitchBone(bones['upper_arm.L'], -1.08 * pk);
+      pitchBone(bones['upper_arm.R'], -1.08 * pk);
+      pitchBone(bones['forearm.L'], -.22 * pk);
+      pitchBone(bones['forearm.R'], -.22 * pk);
+    }
+    if (vaultK > .01) { // 跨箱：撑箱前倾、双手下撑、收腿跨越
+      pitchBone(bones.spine, .2 * vaultK);
+      pitchBone(bones.chest, .3 * vaultK);
+      pitchBone(bones.head, -.22 * vaultK);
+      pitchBone(bones['upper_arm.L'], -.72 * vaultK);
+      pitchBone(bones['upper_arm.R'], -.72 * vaultK);
+      pitchBone(bones['forearm.L'], -.3 * vaultK);
+      pitchBone(bones['forearm.R'], -.3 * vaultK);
+      pitchLeg('L', -.95 * vaultK, -1.15 * vaultK);
+      pitchLeg('R', -.7 * vaultK, -.95 * vaultK);
+    }
+    // 动作库姿态权重过渡 + 姿态叠加
+    for (const pn of POSTURES) {
+      const target = (!interact.dead && state.posture === pn) ? 1 : 0;
+      interact.postureW[pn] += (target - interact.postureW[pn]) * Math.min(1, dt * 4.2);
+      if (Math.abs(interact.postureW[pn] - target) < .01) interact.postureW[pn] = target;
+    }
+    const W = interact.postureW;
+    state.postureW = { ...Object.fromEntries(Object.entries(W).map(([k, v]) => [k, +v.toFixed(2)])) };
+    if (!interact.dead) {
+      robot.rotation.x = W.prone * 1.3 - W.lie * 1.36 + W.crawl * .94; // 趴/躺/爬根节点俯仰
+      if (bones.root) bones.root.position.z = -0.6 * W.prone + 0.6 * W.lie - 0.45 * W.crawl; // 身体居中于站位，不穿身后箱子
+      interact.postureY = -W.crouch * .45 - W.sit * .42 - W.prone * .4 - W.lie * .41 - W.crawl * .16;
+    }
+    if (W.crouch > .01) { const k = W.crouch; // 深蹲：屈髋屈膝、躯干前倾、手垂膝前
+      pitchBone(bones.spine, .3 * k); pitchBone(bones.chest, .22 * k); pitchBone(bones.head, -.34 * k);
+      pitchLeg('L', -1.6 * k, -2.35 * k, -.3 * k);
+      pitchLeg('R', -1.6 * k, -2.35 * k, -.3 * k);
+      pitchBone(bones['upper_arm.L'], -.38 * k); pitchBone(bones['upper_arm.R'], -.38 * k);
+      pitchBone(bones['forearm.L'], -.3 * k); pitchBone(bones['forearm.R'], -.3 * k);
+    }
+    if (W.sit > .01) { const k = W.sit; // 坐：髋膝各屈90°、手搭膝
+      pitchBone(bones.spine, .1 * k); pitchBone(bones.head, -.1 * k);
+      pitchLeg('L', -1.45 * k, -2.2 * k);
+      pitchLeg('R', -1.45 * k, -2.2 * k); // 小腿叠加角经骨骼坐标实测标定（-2.2 时小腿竖直向下）
+      pitchBone(bones['upper_arm.L'], -.3 * k); pitchBone(bones['upper_arm.R'], -.3 * k);
+      pitchBone(bones['forearm.L'], -.5 * k); pitchBone(bones['forearm.R'], -.5 * k);
+    }
+    if (W.prone > .01) { const k = W.prone; // 趴/卧倒：双臂前伸撑地、抬头
+      pitchBone(bones.head, -.6 * k); pitchBone(bones.chest, -.12 * k);
+      pitchBone(bones['upper_arm.L'], -.95 * k); pitchBone(bones['upper_arm.R'], -.95 * k);
+      pitchBone(bones['forearm.L'], -.35 * k); pitchBone(bones['forearm.R'], -.35 * k);
+      pitchBone(bones['shin.L'], -.07 * k); pitchBone(bones['shin.R'], -.07 * k);
+    }
+    if (W.lie > .01) { const k = W.lie; // 躺：仰卧放松
+      pitchBone(bones.head, .12 * k);
+      pitchBone(bones['upper_arm.L'], -.14 * k); pitchBone(bones['upper_arm.R'], -.14 * k);
+      pitchBone(bones['forearm.L'], -.22 * k); pitchBone(bones['forearm.R'], -.22 * k);
+      pitchLeg('L', -.07 * k, -.12 * k);
+      pitchLeg('R', -.07 * k, -.12 * k);
+    }
+    if (W.crawl > .01) { const k = W.crawl; // 爬行：四肢交替（移动时相位推进）
+      if (state.speed > .08) interact.crawlPhase += dt * state.speed * 5.2;
+      const ph = Math.sin(interact.crawlPhase);
+      pitchBone(bones.head, -.55 * k); pitchBone(bones.chest, -.1 * k);
+      pitchBone(bones['upper_arm.L'], -(.95 + ph * .42) * k);
+      pitchBone(bones['upper_arm.R'], -(.95 - ph * .42) * k);
+      pitchBone(bones['forearm.L'], -(.4 - ph * .25) * k);
+      pitchBone(bones['forearm.R'], -(.4 + ph * .25) * k);
+      pitchLeg('L', -(.55 - ph * .38) * k, -(1.55 - ph * .3) * k);
+      pitchLeg('R', -(.55 + ph * .38) * k, -(1.55 + ph * .3) * k);
+    }
+  }
+
   // ---------- 第一/第三人称切换（按钮 + V 键，平滑过渡） ----------
   let viewMode = 'tps', lookYaw = 0, lookPitch = 0, lookDrag = null, camAnim = null;
   state.view = 'tps';
-  const FPS_FOV = 96, TPS_FOV = 48;
+  const FPS_FOV = 100, TPS_FOV = 48;
+  const _eye = new THREE.Vector3();
   function headWorldPos() {
     const fwdv = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
+    // 真第一人称：相机贴到头部眼睛位置（头骨世界坐标 + 眼高微抬 + 前移 4cm 到面罩内侧），
+    // 头部网格由 shader 按 head 骨权重丢弃，只剩双手/身体下部入画——不再是越肩俯瞰
+    if (headBone) {
+      headBone.getWorldPosition(_eye);
+      _eye.y += .035;
+      _eye.addScaledVector(fwdv, .04);
+      return { pos: _eye.clone(), fwd: fwdv };
+    }
     const base = robot ? robot.position.clone() : new THREE.Vector3();
-    // 相机后移 0.3m + 高于头顶俯瞰，配合下倾视角与 96° FOV，走路摆臂的双手与身体下部入画
-    return { pos: base.add(new THREE.Vector3(0, R.headY + .2, 0)).addScaledVector(fwdv, -.3), fwd: fwdv };
+    return { pos: base.add(new THREE.Vector3(0, R.headY, 0)).addScaledVector(fwdv, .04), fwd: fwdv };
   }
   function toggleView() {
     if (state.mode !== 'game' || !robot) return;
     const fromPos = camera.position.clone(), fromTgt = controls.target.clone();
     viewMode = viewMode === 'tps' ? 'fps' : 'tps';
-    state.view = viewMode;
+    state.view = viewMode; state.fpsHeadHidden = viewMode === 'fps';
     $('[data-r3d="viewToggle"]').textContent = viewMode === 'fps' ? '👁 第三人称' : '👁 第一人称';
     $('[data-r3d="viewToggle"]').classList.toggle('on', viewMode === 'fps');
-    lookYaw = 0; lookPitch = viewMode === 'fps' ? -.52 : 0; clearHover(); // 第一人称默认下倾，看得到手
+    lookYaw = 0; lookPitch = viewMode === 'fps' ? -.45 : 0; clearHover(); // 第一人称默认微下倾：地平线在上、双手/身体下部在下
+    fpsHideUniforms.uHideHead.value = viewMode === 'fps' ? 1 : 0;
+    camera.near = viewMode === 'fps' ? .015 : .05; camera.updateProjectionMatrix(); // 眼位近裁剪：胸口/手臂不被切
     let toPos, toTgt;
     if (viewMode === 'fps') {
       const h = headWorldPos(); toPos = h.pos; toTgt = h.pos.clone().addScaledVector(h.fwd, 3);
@@ -1221,8 +1612,11 @@ export function mountRobot3D(stage, opts = {}) {
         : { id: 'drag', text: '🪫 电量耗尽，去充电桩充电（按 E 拖过去）' };
     if (Math.hypot(p.x - holo.x, p.z - holo.z) < 2.4)
       return { id: 'holo', text: interact.holoOn ? 'E 关闭全息信息牌' : 'E 打开全息信息牌（机器人规格）' };
+    for (const c of interact.crates)
+      if (Math.hypot(p.x - c.x, p.z - c.z) < 1.7)
+        return { id: 'crate', text: '推箱子：走动推 · 面向箱子按空格跨越 📦' };
     const b = interact.ball;
-    if (Math.hypot(p.x - b.x, p.z - b.z) < 1.5) return { id: 'kick', text: 'E 踢球' };
+    if (Math.hypot(p.x - b.x, p.z - b.z) < 1.5) return { id: 'kick', text: 'E 踢训练足球 ⚽' };
     if (Math.hypot(p.x - charger.x, p.z - charger.z) < charger.r)
       return { id: 'charge', text: interact.battery >= 99.5 ? '⚡ 已充满电' : `⚡ 充电中 ${Math.floor(interact.battery)}%… 站着别动` };
     if (interact.onConveyor) return { id: 'belt', text: '传送带带着你走 →' };
@@ -1273,7 +1667,13 @@ export function mountRobot3D(stage, opts = {}) {
   stage.__r3dDebug = {
     setPos(x, z, heading) { if (robot) { robot.position.x = x; robot.position.z = z; if (heading !== undefined) state.heading = heading; } },
     setBattery(v) { interact.battery = Math.max(0, Math.min(100, v)); },
-    doInteract, interact,
+    doInteract, interact, tryVault,
+    snapCam() { if (robot) { controls.target.set(robot.position.x, R.centerY, robot.position.z);
+      camera.position.set(robot.position.x + R.camDist * .55, R.centerY + .7, robot.position.z + R.camDist * .85); } },
+    forcePush(sec = 3) { interact.forcePushUntil = elapsed + sec; }, setPosture,
+    bonePos(name) { const b = bones[name]; if (!b) return null; const v = new THREE.Vector3();
+      b.getWorldPosition(v); return { x: +v.x.toFixed(3), y: +v.y.toFixed(3), z: +v.z.toFixed(3) }; },
+    setCrate(i, x, z) { const c = interact.crates[i]; if (c) { c.x = x; c.z = z; c.vx = c.vz = 0; c.obj.position.set(x, 0, z); } },
   };
   function updateInteract(dt) {
     if (!robot) return;
@@ -1289,7 +1689,7 @@ export function mountRobot3D(stage, opts = {}) {
       if (interact.onConveyor && !state.performing && !interact.dead) p.x = Math.min(p.x + conveyor.speed * dt, conveyor.x1 + .6);
       const gh = groundHeightAt(p.x, p.z);
       interact.groundY += (gh - interact.groundY) * Math.min(1, dt * 10);
-      p.y = interact.groundY + interact.deadK * .1; // 倒地时抬高一点，身体厚度不穿地面
+      p.y = interact.groundY + interact.deadK * .1 + interact.vaultY + interact.postureY; // 倒地抬高不穿地；vaultY 跨箱弧线
       // 静态碰撞（充电桩立柱/全息台/感应门柱）
       for (const c of colliders) {
         const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + .3;
@@ -1341,6 +1741,7 @@ export function mountRobot3D(stage, opts = {}) {
         if (d > .001 && d < min) {
           const push = Math.max(state.speed * 1.05, .8);
           c.vx = dx / d * push + vel.x * .35; c.vz = dz / d * push + vel.z * .35;
+          interact.pushUntil = elapsed + .3; // 正在推箱：触发双手前推姿态
           c.spin = (Math.random() - .5) * 1.4;
           if (state.speed > .5 && elapsed - (c._sfxT || -9) > .45) { c._sfxT = elapsed; SFX.crate(); }
           c.x = p.x + dx / d * min; c.z = p.z + dz / d * min;
@@ -1468,7 +1869,7 @@ export function mountRobot3D(stage, opts = {}) {
     elapsed += dt;
     for (const a of animated) a.fn(elapsed, dt);
     if (mixer && state.mode === 'game') mixer.update(dt);
-    if (robot && state.mode === 'game' && !state.performing && !interact.dead && interact.deadK <= .02) {
+    if (robot && state.mode === 'game' && !state.performing && !state.vaulting && !interact.dead && interact.deadK <= .02 && !['prone','sit','lie'].includes(state.posture)) {
       // 相机相对方向：W 朝视角前方，A/D 横移转向（主流第三人称手感）
       let ix = 0, iz = 0;
       if (keys.KeyW || keys.ArrowUp) iz += 1;
@@ -1497,7 +1898,8 @@ export function mountRobot3D(stage, opts = {}) {
           if (viewMode === 'fps') lookYaw -= dHeading;
         }
       }
-      const maxSpeed = (run ? RUN : WALK) * inputMag;
+      const postureSlow = state.posture === 'crouch' ? .42 : state.posture === 'crawl' ? .3 : 1;
+      const maxSpeed = (postureSlow < 1 ? WALK : run ? RUN : WALK) * inputMag * postureSlow * (interact.pushK > .4 ? .5 : 1); // 推箱负重/蹲行/爬行减速
       const targetVel = wish.multiplyScalar(maxSpeed);
       const lambda = inputMag > .01 ? 9 : 11; // 起步快、停步干脆
       vel.lerp(targetVel, 1 - Math.exp(-lambda * dt));
@@ -1543,7 +1945,13 @@ export function mountRobot3D(stage, opts = {}) {
         pointerDirty = false; pointerForce = false; lastHoverAt = nowMs; doHoverRaycast();
       }
     }
+    applyActionPose(dt); // 推箱/跨箱姿态叠加（mixer 之后、相机之前，眼位跟随头骨）
     if (camAnim) {
+      if (viewMode === 'fps' && robot && state.mode === 'game') {
+        const h = headWorldPos();
+        camAnim.toPos.copy(h.pos);
+        camAnim.toTgt.copy(h.pos).addScaledVector(h.fwd, 3);
+      }
       camAnim.t += dt / .55;
       const k = Math.min(1, camAnim.t), e = k * k * (3 - 2 * k);
       camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);

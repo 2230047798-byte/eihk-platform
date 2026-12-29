@@ -454,8 +454,8 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册关节序号 0–27（头0–1、左臂2–8、右臂9–15、左腿16–21、右腿22–27）。内部件外形为通用示意，非夸父真实内部构造。',
       motorNote: '编号为乐聚官方手册关节序号。', internalNote: '内部结构为通用示意，非夸父真实构造。',
       variants: [
-        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb' },
-        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb' },
+        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb?v=20261229bonefix', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb?v=20261229bonefix' },
+        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb?v=20261229bonefix', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb?v=20261229bonefix' },
       ],
     },
   },

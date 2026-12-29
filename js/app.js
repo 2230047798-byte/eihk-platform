@@ -487,7 +487,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册 ID 0–28（头0–1、腰2、左臂3–9、右臂10–16、左腿17–22、右腿23–28）。内部件外形为通用示意，非夸父五代真实内部构造。',
       motorNote: '编号为乐聚官方手册电机 ID。', internalNote: '内部结构为通用示意，非夸父五代真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229remodel1', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229remodel1' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229remodel2', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229remodel2' },
       ],
     },
   },

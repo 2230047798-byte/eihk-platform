@@ -454,8 +454,8 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册关节序号 0–27（头0–1、左臂2–8、右臂9–15、左腿16–21、右腿22–27）。内部件外形为通用示意，非夸父真实内部构造。',
       motorNote: '编号为乐聚官方手册关节序号。', internalNote: '内部结构为通用示意，非夸父真实构造。',
       variants: [
-        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb?v=20261229aaa1' },
-        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb?v=20261229aaa1' },
+        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb?v=20261229night1', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb?v=20261229night1' },
+        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb?v=20261229night1', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb?v=20261229night1' },
       ],
     },
   },
@@ -471,7 +471,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为教学编号（乐聚官方未公开 ROBAN 2 关节序号），按头→腰→臂→腿顺序编排。内部件外形为通用示意，非鲁班真实内部构造。',
       motorNote: '编号为教学编号（官方未公开序号）。', internalNote: '内部结构为通用示意，非鲁班真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-roban-2.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-roban-2-explode.glb?v=20261229aaa1' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-roban-2.glb?v=20261229night1', explodeUrl: 'assets/models/leju-roban-2-explode.glb?v=20261229aaa1' },
       ],
     },
   },
@@ -487,7 +487,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册 ID 0–28（头0–1、腰2、左臂3–9、右臂10–16、左腿17–22、右腿23–28）。内部件外形为通用示意，非夸父五代真实内部构造。',
       motorNote: '编号为乐聚官方手册电机 ID。', internalNote: '内部结构为通用示意，非夸父五代真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229remodel2', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229remodel2' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229night1', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229night1' },
       ],
     },
   },
@@ -2292,7 +2292,7 @@ function viewRobot(id) {
     const mount = $('#robot3d-mount');
     r3dBtn.disabled = true; r3dBtn.textContent = '正在加载 3D…';
     try {
-      const { mountRobot3D } = await import('./robot3d.js?v=20261229act2');
+      const { mountRobot3D } = await import('./robot3d.js?v=20261229act3');
       if (!document.body.contains(mount)) return; // 已切走页面
       mount.innerHTML = '';
       currentRobot3D = mountRobot3D(mount, { robot: ROBOT3D[r.id].robot });

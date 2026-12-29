@@ -471,7 +471,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为教学编号（乐聚官方未公开 ROBAN 2 关节序号），按头→腰→臂→腿顺序编排。内部件外形为通用示意，非鲁班真实内部构造。',
       motorNote: '编号为教学编号（官方未公开序号）。', internalNote: '内部结构为通用示意，非鲁班真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-roban-2.glb?v=20261229v2', explodeUrl: 'assets/models/leju-roban-2-explode.glb?v=20261229v2' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-roban-2.glb?v=20261229v3', explodeUrl: 'assets/models/leju-roban-2-explode.glb?v=20261229v3' },
       ],
     },
   },
@@ -488,6 +488,20 @@ const ROBOT3D = {
       motorNote: '编号为乐聚官方手册电机 ID。', internalNote: '内部结构为通用示意，非夸父五代真实构造。',
       variants: [
         { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229blender', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229blender' },
+      ],
+    },
+  },
+  'westlake-titan-o1': {
+    intro: '在浏览器里操控泰坦 o1（西湖机器人）：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 336 个部件、点选零件。Blender 逐件建模模型约 8MB，点开才加载。',
+    foot: '公开参数：身高约 134cm · 重约 34kg · 29 个自研一体关节 · 单臂负载约 3kg · 快拆电池约 2h（来源：公开报道，待官方手册核）。模型为 Blender 逐关节/逐部件单独建模，依据真机照片还原橙黑银外观；电机编号为教学编号（官方顺序未公开）；内部件外形为通用示意。',
+    robot: {
+      name: '泰坦 o1（西湖机器人）', loading: '正在加载泰坦 o1 模型（约 8MB）…', draco: true,
+      centerY: .67, headY: 1.24, camDist: 3.4,
+      specsHtml: `<b>泰坦 o1（公开参数）</b><br>身高约 134cm · 重约 34kg · 29 自由度<br>单臂负载约 3kg · 快拆电池续航约 2h<br><span style="color:#8fb3d9">来源：公开报道（待官方手册核）；Blender 逐件建模，依据真机照片还原</span>`,
+      noteHtml: '电机编号为教学编号（官方顺序未公开），按腰→臂→腿顺序编排。内部件外形为通用示意，非泰坦真实内部构造。',
+      motorNote: '编号为教学编号（官方未公开序号）。', internalNote: '内部结构为通用示意，非泰坦真实构造。',
+      variants: [
+        { key: 'default', label: '', modelUrl: 'assets/models/westlake-titan-o1.glb?v=20261229titan1', explodeUrl: 'assets/models/westlake-titan-o1-explode.glb?v=20261229titan1' },
       ],
     },
   },

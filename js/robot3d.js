@@ -18,7 +18,7 @@ const ROBOT_DEFAULTS = {
   noteHtml: '电机编号为宇树官方 SDK 关节索引（左腿0–5、右腿6–11、腰12、左臂15–19、右臂22–26；13/14/20/21/27/28 为 29 自由度版才有）。内部件外形为通用示意，非 G1 真实内部构造。',
   motorNote: '编号为宇树官方 SDK 关节索引。', internalNote: '内部结构为通用示意，非 G1 真实构造。',
   centerY: .66, headY: 1.24, camDist: 3.1, draco: false,
-  variants: [{ key: 'default', label: '', modelUrl: 'assets/models/unitree-g1.glb?v=20261229wave2', explodeUrl: 'assets/models/unitree-g1-explode.glb' }],
+  variants: [{ key: 'default', label: '', modelUrl: 'assets/models/unitree-g1.glb?v=20261229aaa1', explodeUrl: 'assets/models/unitree-g1-explode.glb' }],
 };
 
 const CSS = `

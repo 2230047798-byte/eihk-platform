@@ -438,15 +438,15 @@ let currentRobot3D = null; // 机器人详情 3D 操控/拆解（js/robot3d.js�
 // 已接入 3D 操控/拆解的机器人配置（新机器人建好模型后在此加一条）
 const ROBOT3D = {
   'unitree-g1': {
-    intro: '在浏览器里操控宇树 G1：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、按官方电机编号点选零件。模型约 4.3MB，点开才加载。',
+    intro: '在浏览器里操控宇树 G1：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、按官方电机编号点选零件。模型约 11MB，点开才加载。',
     foot: '官方规格：身高 132cm · 重约 35kg · 23 自由度 · 膝关节扭矩 90N·m · 手臂负载约 2kg · 电池 9000mAh 快拆续航约 2h · 深度相机+3D 激光雷达 · 行走约 2m/s（来源：宇树官网 G1 产品页）。模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修；内部件外形为通用示意。',
     robot: null, // robot3d.js 默认即 G1
   },
   'leju-kuavo-4pro': {
-    intro: '在浏览器里操控乐聚夸父 Kuavo 4Pro：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；末端可在「二指夹爪 / 五指灵巧手」间自由更换；切到拆解模式可爆炸拆开、按官方关节序号点选零件。模型约 2.7MB，点开才加载。',
+    intro: '在浏览器里操控乐聚夸父 Kuavo 4Pro：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；末端可在「二指夹爪 / 五指灵巧手」间自由更换；切到拆解模式可爆炸拆开、按官方关节序号点选零件。模型约 5.5MB，点开才加载。',
     foot: '官方规格：身高 166cm · 重 55kg · 28 自由度（头2+单臂7×2+单腿6×2）· 电池 60V/6Ah 续航约 1h · D435 深度相机+MID-360 激光雷达（来源：乐聚官方手册《KUAVO_4pro 产品介绍》）。机身网格源自乐聚官方开源 kuavo-ros-opensource biped_s47（MIT License，Copyright 2026 Leju (Shenzhen) Robotics Co.Ltd.），经减面/材质/绑骨精修；灵巧手末端为参数化五指手示意；内部件外形为通用示意。',
     robot: {
-      name: '乐聚夸父 Kuavo 4Pro', loading: '正在加载夸父 Kuavo 4Pro 模型（约 2.7MB）…', draco: true,
+      name: '乐聚夸父 Kuavo 4Pro', loading: '正在加载夸父 Kuavo 4Pro 模型（约 5.5MB）…', draco: true,
       centerY: .83, headY: 1.52, camDist: 3.9,
       specsHtml: `<b>乐聚夸父 Kuavo 4Pro（官方规格）</b><br>身高 166cm · 重 55kg · 28自由度<br>
         头2+单臂7×2+单腿6×2 · 长臂单臂长 790mm<br>电池 60V/6Ah · 续航约1h · 充电 ≤1.5h<br>
@@ -454,16 +454,16 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册关节序号 0–27（头0–1、左臂2–8、右臂9–15、左腿16–21、右腿22–27）。内部件外形为通用示意，非夸父真实内部构造。',
       motorNote: '编号为乐聚官方手册关节序号。', internalNote: '内部结构为通用示意，非夸父真实构造。',
       variants: [
-        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb?v=20261229bonefix', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb?v=20261229bonefix' },
-        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb?v=20261229bonefix', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb?v=20261229bonefix' },
+        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb?v=20261229aaa1' },
+        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb?v=20261229aaa1' },
       ],
     },
   },
   'leju-roban-2': {
-    intro: '在浏览器里操控乐聚小鲁班 ROBAN 2：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、点选零件（背面双电池仓、红急停、USB 接口按真机图精修）。模型约 1.2MB，点开才加载。',
+    intro: '在浏览器里操控乐聚小鲁班 ROBAN 2：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、点选零件（背面双电池仓、红急停、USB 接口按真机图精修）。模型约 7MB，点开才加载。',
     foot: '官方规格：身高 124cm · 重 41kg · 灵动版 23 自由度（头2+腰1+单臂4×2+单腿6×2）· 臂展 1160mm · RK3588（来源：乐聚官方手册）。机身网格源自乐聚官方开源 LejuLab-Train robanS17（Apache-2.0），经减面/材质/绑骨精修并按真机照片修正背面细节；电机编号为教学编号（官方未公开序号）；内部件外形为通用示意。',
     robot: {
-      name: '乐聚小鲁班 ROBAN 2', loading: '正在加载小鲁班 ROBAN 2 模型（约 1.2MB）…', draco: true,
+      name: '乐聚小鲁班 ROBAN 2', loading: '正在加载小鲁班 ROBAN 2 模型（约 7MB）…', draco: true,
       centerY: .62, headY: 1.14, camDist: 3.0,
       specsHtml: `<b>乐聚小鲁班 ROBAN 2（官方规格）</b><br>身高 124cm · 重 41kg · 灵动版 23自由度<br>
         头2+腰1+单臂4×2+单腿6×2 · 臂展 1160mm<br>RK3588 · 站立热插拔电池 · 单臂末端负载 ≥1kg<br>
@@ -471,12 +471,12 @@ const ROBOT3D = {
       noteHtml: '电机编号为教学编号（乐聚官方未公开 ROBAN 2 关节序号），按头→腰→臂→腿顺序编排。内部件外形为通用示意，非鲁班真实内部构造。',
       motorNote: '编号为教学编号（官方未公开序号）。', internalNote: '内部结构为通用示意，非鲁班真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-roban-2.glb?v=20261229v3', explodeUrl: 'assets/models/leju-roban-2-explode.glb?v=20261229v3' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-roban-2.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-roban-2-explode.glb?v=20261229aaa1' },
       ],
     },
   },
   'leju-kuavo-5': {
-    intro: '在浏览器里操控乐聚夸父五代 Kuavo-5：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 313 个部件、按官方电机编号点选。Blender 逐件建模高精模型约 13MB，点开才加载，请耐心等进度条。',
+    intro: '在浏览器里操控乐聚夸父五代 Kuavo-5：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 358 个部件、按官方电机编号点选。Blender 逐件建模高精模型约 13MB，点开才加载，请耐心等进度条。',
     foot: '官方规格：身高 173cm · 重 63.5kg（进阶版）· 29 自由度（头2+腰1+单臂7×2+单腿6×2）· 电池 60V/6Ah 可换 · Gemini 335L 深度相机+MID-360 激光雷达（来源：乐聚官方手册）。模型为 Blender 逐关节/逐部件单独建模装配，关节尺寸源自乐聚官方开源 biped_s50 URDF（MIT License，Copyright Leju (Shenzhen) Robotics Co.Ltd.）；内部件外形为通用示意。',
     robot: {
       name: '乐聚夸父五代 Kuavo-5', loading: '正在加载夸父五代高精模型（约 13MB）…', draco: true,
@@ -487,7 +487,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册 ID 0–28（头0–1、腰2、左臂3–9、右臂10–16、左腿17–22、右腿23–28）。内部件外形为通用示意，非夸父五代真实内部构造。',
       motorNote: '编号为乐聚官方手册电机 ID。', internalNote: '内部结构为通用示意，非夸父五代真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229blender', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229blender' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229aaa1', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229aaa1' },
       ],
     },
   },

@@ -19,7 +19,7 @@ const ROBOT_DEFAULTS = {
   noteHtml: '电机编号为宇树官方 SDK 关节索引（左腿0–5、右腿6–11、腰12、左臂15–19、右臂22–26；13/14/20/21/27/28 为 29 自由度版才有）。内部件外形为通用示意，非 G1 真实内部构造。',
   motorNote: '编号为宇树官方 SDK 关节索引。', internalNote: '内部结构为通用示意，非 G1 真实构造。',
   centerY: .66, headY: 1.24, camDist: 3.1, draco: false,
-  variants: [{ key: 'default', label: '', modelUrl: 'assets/models/unitree-g1.glb?v=20261229aaa1', explodeUrl: 'assets/models/unitree-g1-explode.glb' }],
+  variants: [{ key: 'default', label: '', modelUrl: 'assets/models/unitree-g1.glb?v=20261229night1', explodeUrl: 'assets/models/unitree-g1-explode.glb?v=20261229night1' }],
 };
 
 const CSS = `
@@ -918,9 +918,14 @@ export function mountRobot3D(stage, opts = {}) {
   let robot = null, mixer = null, actions = {}, current = null, currentName = '';
   let headBone = null; // 第一人称眼位锚点
   let bones = {}; // 程序化姿态叠加（推箱/跨箱）
+  let restLeg = {}; // 腿骨静止姿态四元数：姿态叠加前把 walk 摆腿阻尼回静止，防蹲/趴/坐腿还在转
   // 第一人称隐藏头部：单网格蒙皮模型无法单独藏头网格，用 shader 丢弃以 head 骨为主权重的顶点
+  // 小鲁班头壳/书包离眼位更近且头壳多绑 chest/neck：藏头半径加大到 30cm、眼位再前移/上抬，
+  // 否则第一人称被头壳/背部电池仓遮挡看不到场景；其余四台保持 21cm 原参数
+  const FPS_EYE = /鲁班|ROBAN/.test(R.name) ? { up: .05, fwd: .07, radius: .30 }
+                                             : { up: .035, fwd: .04, radius: .21 };
   const fpsHideUniforms = { uHideHead: { value: 0 }, uHeadBone: { value: -1 },
-    uEyePos: { value: new THREE.Vector3(0, -99, 0) } };
+    uEyePos: { value: new THREE.Vector3(0, -99, 0) }, uHideRadius: { value: FPS_EYE.radius } };
   function patchHeadHide(mat) {
     if (!mat || mat.userData.fpsHidePatched) return;
     mat.userData.fpsHidePatched = true;
@@ -928,6 +933,7 @@ export function mountRobot3D(stage, opts = {}) {
       shader.uniforms.uHideHead = fpsHideUniforms.uHideHead;
       shader.uniforms.uHeadBone = fpsHideUniforms.uHeadBone;
       shader.uniforms.uEyePos = fpsHideUniforms.uEyePos;
+      shader.uniforms.uHideRadius = fpsHideUniforms.uHideRadius;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying float vFpsHeadW;\nvarying vec3 vFpsWorldPos;')
         .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -944,9 +950,10 @@ export function mountRobot3D(stage, opts = {}) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vFpsHeadW;\nvarying vec3 vFpsWorldPos;\nuniform float uHideHead;\nuniform vec3 uEyePos;')
         // 小鲁班头壳大量顶点绑 chest/neck 骨，只按 head 骨丢弃藏不干净、眼位在壳内看不到东西；
-        // 再按眼位距离丢弃 21cm 内片段（头壳全清，手臂/胸口在半径外保留）
+        // 再按眼位距离丢弃半径内片段（鲁班 30cm/其余 21cm；头壳+书包全清，双手在半径外保留）
+        .replace('#include <common>', '#include <common>\nuniform float uHideRadius;')
         .replace('#include <clipping_planes_fragment>',
-          'if (uHideHead > 0.5 && (vFpsHeadW > 0.45 || distance(vFpsWorldPos, uEyePos) < 0.21)) discard;\n#include <clipping_planes_fragment>');
+          'if (uHideHead > 0.5 && (vFpsHeadW > 0.45 || distance(vFpsWorldPos, uEyePos) < uHideRadius)) discard;\n#include <clipping_planes_fragment>');
       // 顶点侧骨序号走同一 uniform 对象（uHeadBoneV 别名到 uHeadBone）
       shader.uniforms.uHeadBoneV = fpsHideUniforms.uHeadBone;
     };
@@ -983,6 +990,9 @@ export function mountRobot3D(stage, opts = {}) {
     for (const bn of ['root','pelvis','spine','chest','neck','head','upper_arm.L','forearm.L','hand.L',
       'upper_arm.R','forearm.R','hand.R','thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'])
       bones[bn] = robot.getObjectByName(bn) || robot.getObjectByName(bn.replace('.', '')) || null; // GLTFLoader 会去掉骨名里的点：hand.L→handL
+    restLeg = {};
+    for (const bn of ['thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'])
+      if (bones[bn]) restLeg[bn] = bones[bn].quaternion.clone();
     let casters = 0, meshCount = 0;
     robot.traverse(o => {
       if (o.isSkinnedMesh && o.skeleton) {
@@ -1126,10 +1136,18 @@ export function mountRobot3D(stage, opts = {}) {
     if (state.mode !== 'game' || !robot || interact.dead || state.vaulting) return;
     state.posture = (name === state.posture) ? 'stand' : name; // 再点一次站起
     $$('[data-posture]').forEach(b => b.classList.toggle('on', b.dataset.posture === state.posture));
-    // 趴/坐/躺不可移动：必须切回 idle 并清速度。旧逻辑保留 walk 动画，
-    // 走路中点趴会原地继续迈腿摆臂，看起来抽搐；vel 残留站起还会窜出去
-    if (['prone', 'sit', 'lie'].includes(state.posture)) { vel.set(0, 0, 0); state.speed = 0; play('idle'); }
-    else if (state.posture !== 'stand' && currentName !== 'idle' && currentName !== 'walk') play('idle');
+    // 趴/坐/躺不可移动：硬停 walk/run/表演动作并切 idle、清速度。只 fadeOut 不够：
+    // 走路/舞蹈中点趴，旧动作权重残留期间腿继续摆/转；stop() 立即停用，腿当帧静止。
+    // vel 残留站起还会窜出去，一并清零。
+    if (['prone', 'sit', 'lie'].includes(state.posture)) {
+      vel.set(0, 0, 0); state.speed = 0;
+      for (const n of ['walk', 'run', 'jump', 'wave', 'bow', 'dance']) actions[n]?.stop();
+      play('idle', { fade: .12 });
+    } else if (['crouch', 'crawl'].includes(state.posture)) {
+      // 蹲/爬保留 walk（蹲行/爬行），但表演动作必须停，否则舞蹈/鞠躬的腿部动作叠在姿态上转
+      for (const n of ['jump', 'wave', 'bow', 'dance']) actions[n]?.stop();
+      if (!['idle', 'walk', 'run'].includes(currentName)) play('idle', { fade: .12 });
+    }
   }
   $$('[data-posture]').forEach(b => b.onclick = () => setPosture(b.dataset.posture));
   async function doAction(name) {
@@ -1188,7 +1206,7 @@ export function mountRobot3D(stage, opts = {}) {
           const iv = setInterval(() => {
             const k = (performance.now() - t0) / 1600;
             state.heading = h0 + Math.PI * 2 * Math.min(1, k);
-            if (k >= 1 || state.disposed || interact.dead) { clearInterval(iv); r(); }
+            if (k >= 1 || state.disposed || interact.dead || ['prone','sit','lie'].includes(state.posture)) { clearInterval(iv); r(); }
           }, 16);
         });
       } else {
@@ -1282,8 +1300,18 @@ export function mountRobot3D(stage, opts = {}) {
         if (dir.length() < .05) dir.set(0, .3, 0);
         dir.normalize();
         const isMotor = o.name.startsWith('Motor');
+        let dist = (isMotor ? .55 : .38) + c.distanceTo(center) * .55;
+        // G1 左胸可插拔电池：径向爆炸方向以向上为主，电池出不了仓口；指定滑出方向/距离
+        // （躯干爆炸偏移 (0,0.56,0)*k：电池=躯干偏移+向左滑出，导轨/插槽随躯干留在仓内，
+        //  仓门框/拉手/侧面板左移露出仓口）
+        if (o.name.includes('可插拔电池')) { dir.set(0.636, 0.771, 0); dist = 0.726; }
+        else if (/电池仓(上导轨|下导轨|前导向|后导向|插槽)/.test(o.name)) { dir.set(0, 1, 0); dist = 0.56; }
+        else if (o.name.includes('电池仓') || o.name === 'SidePanel' ||
+                 o.name.startsWith('SideSwitch') || o.name.startsWith('SideLed')) {
+          dir.set(0.44, 0.90, 0); dist = 0.62;
+        }
         parts.push({ obj: o, name: o.name, label: partLabel(o.name), group: classify(o.name),
-          center: c, dir, dist: (isMotor ? .55 : .38) + c.distanceTo(center) * .55, isMotor });
+          center: c, dir, dist, isMotor });
       });
       scene.add(explodeGroup);
       buildPartList(); buildMotorLabels();
@@ -1478,8 +1506,18 @@ export function mountRobot3D(stage, opts = {}) {
     if (footA) pitchBone(bones['foot.' + side], footA);
     pitchBone(bones['thigh.' + side], thighA);
   }
+  function dampLegs(k) { // 腿骨先阻尼回静止姿态再叠姿态角：walk 摆腿残留/蹲行摆幅压到 ~1/5，
+    if (k <= .01) return; // 蹲/趴/坐时腿不再绕着转（五台通用，静止姿态按各自骨骼捕获）
+    for (const bn in restLeg) bones[bn]?.quaternion.slerp(restLeg[bn], Math.min(1, k));
+  }
   function applyActionPose(dt) {
     if (!robot || state.mode !== 'game') return;
+    if (interact.dead) { // 没电时 mixer 无动作写入骨骼，姿态叠加角会逐帧累积成旋转：权重直接清零
+      interact.pushK = 0;
+      for (const pn of POSTURES) interact.postureW[pn] = 0;
+      interact.postureY *= Math.max(0, 1 - dt * 2);
+      if (interact.vault) { interact.vault = null; interact.vaultY = 0; state.vaulting = false; }
+    }
     // 推箱权重平滑进出
     const pushing = !interact.dead && ((elapsed < interact.pushUntil && state.speed > .12) || elapsed < (interact.forcePushUntil || -9));
     interact.pushK += ((pushing ? 1 : 0) - interact.pushK) * Math.min(1, dt * 7);
@@ -1544,6 +1582,7 @@ export function mountRobot3D(stage, opts = {}) {
       interact.postureY = -W.crouch * .45 - W.sit * .42 - W.prone * .4 - W.lie * .41 - W.crawl * .16;
     }
     if (W.crouch > .01) { const k = W.crouch; // 深蹲：屈髋屈膝、躯干前倾、手垂膝前
+      dampLegs(.78 * k); // 蹲行只留小幅步态，walk 大摆腿叠深蹲角看起来像腿在旋转
       pitchBone(bones.spine, .3 * k); pitchBone(bones.chest, .22 * k); pitchBone(bones.head, -.34 * k);
       pitchLeg('L', -1.6 * k, -2.35 * k, -.3 * k);
       pitchLeg('R', -1.6 * k, -2.35 * k, -.3 * k);
@@ -1551,6 +1590,7 @@ export function mountRobot3D(stage, opts = {}) {
       pitchBone(bones['forearm.L'], -.3 * k); pitchBone(bones['forearm.R'], -.3 * k);
     }
     if (W.sit > .01) { const k = W.sit; // 坐：髋膝各屈90°、手搭膝
+      dampLegs(.9 * k);
       pitchBone(bones.spine, .1 * k); pitchBone(bones.head, -.1 * k);
       pitchLeg('L', -1.45 * k, -2.2 * k);
       pitchLeg('R', -1.45 * k, -2.2 * k); // 小腿叠加角经骨骼坐标实测标定（-2.2 时小腿竖直向下）
@@ -1558,12 +1598,14 @@ export function mountRobot3D(stage, opts = {}) {
       pitchBone(bones['forearm.L'], -.5 * k); pitchBone(bones['forearm.R'], -.5 * k);
     }
     if (W.prone > .01) { const k = W.prone; // 趴/卧倒：双臂前伸撑地、抬头
+      dampLegs(.9 * k);
       pitchBone(bones.head, -.6 * k); pitchBone(bones.chest, -.12 * k);
       pitchBone(bones['upper_arm.L'], -.95 * k); pitchBone(bones['upper_arm.R'], -.95 * k);
       pitchBone(bones['forearm.L'], -.35 * k); pitchBone(bones['forearm.R'], -.35 * k);
       pitchBone(bones['shin.L'], -.07 * k); pitchBone(bones['shin.R'], -.07 * k);
     }
     if (W.lie > .01) { const k = W.lie; // 躺：仰卧放松
+      dampLegs(.9 * k);
       pitchBone(bones.head, .12 * k);
       pitchBone(bones['upper_arm.L'], -.14 * k); pitchBone(bones['upper_arm.R'], -.14 * k);
       pitchBone(bones['forearm.L'], -.22 * k); pitchBone(bones['forearm.R'], -.22 * k);
@@ -1573,6 +1615,7 @@ export function mountRobot3D(stage, opts = {}) {
     if (W.crawl > .01) { const k = W.crawl; // 爬行：四肢交替（移动时相位推进）
       if (state.speed > .08) interact.crawlPhase += dt * state.speed * 5.2;
       const ph = Math.sin(interact.crawlPhase);
+      dampLegs(.85 * k); // 爬行腿部动作由下面程序化交替给出，walk 摆腿先压掉
       pitchBone(bones.head, -.55 * k); pitchBone(bones.chest, -.1 * k);
       pitchBone(bones['upper_arm.L'], -(.95 + ph * .42) * k);
       pitchBone(bones['upper_arm.R'], -(.95 - ph * .42) * k);
@@ -1594,13 +1637,13 @@ export function mountRobot3D(stage, opts = {}) {
     // 头部网格由 shader 按 head 骨权重丢弃，只剩双手/身体下部入画——不再是越肩俯瞰
     if (headBone) {
       headBone.getWorldPosition(_eye);
-      _eye.y += .035;
-      _eye.addScaledVector(fwdv, .04);
+      _eye.y += FPS_EYE.up;
+      _eye.addScaledVector(fwdv, FPS_EYE.fwd);
       fpsHideUniforms.uEyePos.value.copy(_eye); // 藏头 shader 按眼距丢弃头壳
       return { pos: _eye.clone(), fwd: fwdv };
     }
     const base = robot ? robot.position.clone() : new THREE.Vector3();
-    const pos = base.add(new THREE.Vector3(0, R.headY, 0)).addScaledVector(fwdv, .04);
+    const pos = base.add(new THREE.Vector3(0, R.headY, 0)).addScaledVector(fwdv, FPS_EYE.fwd);
     fpsHideUniforms.uEyePos.value.copy(pos);
     return { pos, fwd: fwdv };
   }
@@ -1611,7 +1654,7 @@ export function mountRobot3D(stage, opts = {}) {
     state.view = viewMode; state.fpsHeadHidden = viewMode === 'fps';
     $('[data-r3d="viewToggle"]').textContent = viewMode === 'fps' ? '👁 第三人称' : '👁 第一人称';
     $('[data-r3d="viewToggle"]').classList.toggle('on', viewMode === 'fps');
-    lookYaw = 0; lookPitch = viewMode === 'fps' ? -.45 : 0; clearHover(); // 第一人称默认微下倾：地平线在上、双手/身体下部在下
+    lookYaw = 0; lookPitch = viewMode === 'fps' ? (/鲁班|ROBAN/.test(R.name) ? -.25 : -.45) : 0; clearHover(); // 第一人称默认微下倾：地平线在上、双手/身体下部在下；鲁班胸口离眼近，俯角调浅防胸口占满画面
     fpsHideUniforms.uHideHead.value = viewMode === 'fps' ? 1 : 0;
     camera.near = viewMode === 'fps' ? .015 : .05; camera.updateProjectionMatrix(); // 眼位近裁剪：胸口/手臂不被切
     let toPos, toTgt;
@@ -2072,6 +2115,9 @@ export function mountRobot3D(stage, opts = {}) {
         pointerDirty = false; pointerForce = false; lastHoverAt = nowMs; doHoverRaycast();
       }
     }
+    // 兜底：趴/坐/躺期间任何路径（编排转圈/跨箱落地等）把 walk/run 播回来都立即切回 idle
+    if (['prone', 'sit', 'lie'].includes(state.posture) && (currentName === 'walk' || currentName === 'run'))
+      play('idle', { fade: .1 });
     applyActionPose(dt); // 推箱/跨箱姿态叠加（mixer 之后、相机之前，眼位跟随头骨）
     if (camAnim) {
       if (viewMode === 'fps' && robot && state.mode === 'game') {

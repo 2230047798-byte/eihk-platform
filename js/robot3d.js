@@ -52,6 +52,13 @@ const CSS = `
 .r3d-battery{position:absolute;right:12px;bottom:12px;z-index:5;background:rgba(10,18,30,.78);border-radius:10px;padding:7px 11px;font-size:12.5px;color:#cfe4ff}
 .r3d-battery .bar{display:inline-block;vertical-align:middle;width:64px;height:9px;border:1px solid #4a7ca8;border-radius:5px;margin-left:6px;overflow:hidden}
 .r3d-battery .fill{display:block;height:100%;background:linear-gradient(90deg,#2ee66b,#8dff57);transition:width .3s}
+.r3d-battery.low{border:1px solid #ff8c1a;color:#ffd9a8;animation:r3dPulse 1s infinite}
+.r3d-battery.dead{border:1px solid #ff5a3c;color:#ffb3a3}
+.r3d-battery.charging{border:1px solid #2ee66b;color:#b9ffd2}
+.r3d-powerwarn{position:absolute;left:50%;transform:translateX(-50%);top:56px;z-index:8;display:none;align-items:center;gap:10px;background:rgba(60,24,4,.92);border:1.5px solid #ff8c1a;color:#ffe1b8;font-size:14.5px;font-weight:600;border-radius:12px;padding:9px 16px;box-shadow:0 4px 22px rgba(255,120,0,.35);white-space:nowrap;max-width:94%}
+.r3d-powerwarn.dead{background:rgba(56,8,4,.94);border-color:#ff5a3c;color:#ffd2c4;animation:r3dPulse 1.2s infinite}
+.r3d-powerwarn button{background:#1677ff;border-color:#1677ff;color:#fff;font-weight:600}
+@keyframes r3dPulse{0%,100%{opacity:1}50%{opacity:.72}}
 .r3d-mlabel{position:absolute;z-index:4;pointer-events:none;background:#ff8c1a;color:#111;font-weight:700;font-size:11px;border-radius:999px;padding:1px 6px;transform:translate(-50%,-50%);display:none}
 .r3d-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:9;background:#0d1420;font-size:15px;text-align:center;padding:20px}
 @media (max-width:640px){.r3d-stage{height:78vh;min-height:480px}.r3d-explode{width:178px}.r3d-specs,.r3d-keys{display:none}.r3d-seqbar{bottom:8px;padding:7px 8px}.r3d-stage button{padding:6px 9px;font-size:12.5px}}
@@ -80,7 +87,8 @@ export function mountRobot3D(stage, opts = {}) {
       <button data-r3d="modeExplode">🔧 拆解</button>
       <button data-r3d="viewToggle">👁 第一人称</button>${variantBtns}
       <button data-act="wave">挥手</button><button data-act="bow">鞠躬</button>
-      <button data-act="dance">舞蹈</button><button data-act="jump">跳</button></div>
+      <button data-act="dance">舞蹈</button><button data-act="jump">跳</button>
+      <button data-r3d="mute" title="音效开关">🔊</button></div>
     <div class="r3d-hint r3d-specs">${R.specsHtml}</div>
     <div class="r3d-hint r3d-keys">点一下舞台后：W/A/S/D 按视角方向移动 · Shift 疾跑 · 空格 跳 · E 交互（充电桩/全息牌/踢球）· 1/2/3 挥手/鞠躬/舞蹈<br>推箱子滚球、站上传送带、走上台阶试试 · 拖动旋转视角 · 滚轮缩放</div>
     <div class="r3d-seqbar">
@@ -93,6 +101,7 @@ export function mountRobot3D(stage, opts = {}) {
     </div>
     <div class="r3d-tip"></div>
     <div class="r3d-prompt"></div>
+    <div class="r3d-powerwarn" data-r3d="powerWarn"><span data-r3d="powerWarnText"></span><button data-r3d="dragCharge" style="display:none">拖到充电桩</button></div>
     <div class="r3d-battery">🔋 电量 <span data-r3d="battVal">68%</span><span class="bar"><span class="fill" data-r3d="battFill" style="width:68%"></span></span></div>
     <div class="r3d-joy"><div class="r3d-stick"></div></div>
     <div class="r3d-touch"><button data-r3d="tInteract">交互</button><button data-r3d="tRun">跑</button><button data-r3d="tJump">跳</button><button data-r3d="tWave">挥手</button></div>
@@ -104,6 +113,150 @@ export function mountRobot3D(stage, opts = {}) {
       <button data-r3d="showAll">显示全部</button>
       <div class="r3d-partlist"></div>
     </div>`;
+  // ---------- 音效系统：WebAudio 程序合成，首次交互后启动 ----------
+  // 按重量/体型分音色：G1 轻快、夸父沉重、五代更沉、鲁班小步高频、泰坦中音
+  const SFX_PROFILE = /五代|Kuavo-5/.test(R.name)
+    ? { label: 'kuavo5-heavy', stride: .78, stepHz: 62, stepGain: .5, servoHz: 210, servoGain: .028, bpm: 96 }
+    : /夸父|Kuavo/.test(R.name)
+    ? { label: 'kuavo-heavy', stride: .72, stepHz: 70, stepGain: .46, servoHz: 240, servoGain: .026, bpm: 100 }
+    : /鲁班|ROBAN/.test(R.name)
+    ? { label: 'roban-small', stride: .4, stepHz: 128, stepGain: .3, servoHz: 520, servoGain: .02, bpm: 132 }
+    : /泰坦|Titan/.test(R.name)
+    ? { label: 'titan-mid', stride: .54, stepHz: 92, stepGain: .38, servoHz: 340, servoGain: .024, bpm: 112 }
+    : { label: 'g1-light', stride: .56, stepHz: 108, stepGain: .34, servoHz: 430, servoGain: .022, bpm: 120 };
+  const SFX = (() => {
+    let ctx = null, master = null, servoOsc = null, servoGain = null, servoFilter = null;
+    let beltSrc = null, beltGain = null, danceTimer = null;
+    let muted = false;
+    try { muted = localStorage.getItem('r3d-muted') === '1'; } catch (e) {}
+    const info = { profile: SFX_PROFILE.label, ready: false, muted, steps: 0, last: '' };
+    function ensure() {
+      if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        master = ctx.createGain(); master.gain.value = muted ? 0 : .9; master.connect(ctx.destination);
+        // 电机伺服声：持续振荡器，增益/频率随速度与动作调制
+        servoOsc = ctx.createOscillator(); servoOsc.type = 'sawtooth'; servoOsc.frequency.value = SFX_PROFILE.servoHz;
+        servoFilter = ctx.createBiquadFilter(); servoFilter.type = 'bandpass'; servoFilter.frequency.value = SFX_PROFILE.servoHz * 2.2; servoFilter.Q.value = 6;
+        servoGain = ctx.createGain(); servoGain.gain.value = 0;
+        servoOsc.connect(servoFilter).connect(servoGain).connect(master); servoOsc.start();
+        // 传送带嗡鸣：循环噪声低通
+        const len = ctx.sampleRate, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        beltSrc = ctx.createBufferSource(); beltSrc.buffer = buf; beltSrc.loop = true;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
+        beltGain = ctx.createGain(); beltGain.gain.value = 0;
+        beltSrc.connect(lp).connect(beltGain).connect(master); beltSrc.start();
+        info.ready = true;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return true;
+      } catch (e) { info.error = String(e && e.message || e); return false; }
+    }
+    function tone(f0, f1, dur, type = 'sine', gain = .18, delay = 0, pan = 0) {
+      if (!ensure() || muted) return;
+      const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+      g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      let out = g;
+      if (pan && ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; g.connect(pn); out = pn; }
+      o.connect(g); out.connect(master); o.start(t); o.stop(t + dur + .02);
+    }
+    function noise(dur, freq, gain = .2, type = 'lowpass', delay = 0, pan = 0) {
+      if (!ensure() || muted) return;
+      const t = ctx.currentTime + delay, len = Math.max(1, ctx.sampleRate * dur | 0);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+      const g = ctx.createGain(); g.gain.value = gain;
+      let out = g;
+      if (pan && ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; g.connect(pn); out = pn; }
+      src.connect(f).connect(g); out.connect(master); src.start(t);
+    }
+    const mark = (n) => { info.last = n; };
+    let stepDist = 0, stepSide = 1;
+    return {
+      info, ensure,
+      get muted() { return muted; },
+      toggleMute() {
+        muted = !muted; info.muted = muted;
+        try { localStorage.setItem('r3d-muted', muted ? '1' : '0'); } catch (e) {}
+        if (master) master.gain.value = muted ? 0 : .9;
+        if (!muted) { ensure(); tone(880, 1320, .09, 'sine', .12); }
+        return muted;
+      },
+      click() { mark('click'); tone(1250, 900, .05, 'triangle', .08); },
+      step(speed) { // 脚步：低频踩踏+地面噪声，左右交替声像，音高随机器人
+        stepSide = -stepSide; info.steps++; mark('step');
+        const run = speed > 2.7, f = SFX_PROFILE.stepHz * (run ? 1.18 : 1) * (stepSide > 0 ? 1 : .93);
+        tone(f, f * .45, run ? .1 : .13, 'sine', SFX_PROFILE.stepGain * (run ? 1.15 : .9), 0, stepSide * .28);
+        noise(.06, 900, .1, 'lowpass', 0, stepSide * .28);
+      },
+      accumulateStep(dist, speed, airborne) {
+        if (airborne || speed < .25) { stepDist = 0; return; }
+        stepDist += dist;
+        const stride = SFX_PROFILE.stride * (speed > 2.7 ? 1.45 : 1);
+        while (stepDist >= stride) { stepDist -= stride; this.step(speed); }
+      },
+      servo(speed, performing) {
+        if (!ctx || !servoGain) return;
+        const on = !muted && (speed > .2 || performing);
+        const target = on ? SFX_PROFILE.servoGain * (performing ? 1.5 : .6 + Math.min(1, speed / 4.6)) : 0;
+        servoGain.gain.setTargetAtTime(target, ctx.currentTime, .08);
+        servoOsc.frequency.setTargetAtTime(
+          SFX_PROFILE.servoHz * (1 + Math.min(1, speed / 4.6) * .9 + (performing ? .35 : 0)), ctx.currentTime, .1);
+      },
+      conveyor(on) { if (beltGain) beltGain.gain.setTargetAtTime(!muted && on ? .05 : 0, ctx.currentTime, .15); },
+      crate() { mark('crate'); noise(.22, 420, .16); tone(96, 60, .18, 'triangle', .12); },
+      kick() { mark('kick'); tone(150, 52, .16, 'sine', .4); noise(.08, 1400, .12); },
+      ballBounce() { mark('ball'); tone(210, 90, .1, 'sine', .16); },
+      gate() { mark('gate'); tone(1046, 1046, .12, 'sine', .14); tone(1568, 1568, .16, 'sine', .12, .09); },
+      holo(on) { mark('holo'); tone(on ? 520 : 1180, on ? 1420 : 460, .22, 'sine', .12); tone(on ? 1040 : 590, on ? 2840 : 230, .22, 'triangle', .05); },
+      chargeBeep(pct) { mark('charge'); tone(660 + pct * 5, 660 + pct * 5, .09, 'sine', .07); },
+      chargeFull() { mark('full'); [880, 1174, 1568].forEach((f, i) => tone(f, f, .18, 'sine', .13, i * .11)); },
+      lowWarn() { mark('low'); tone(988, 988, .11, 'square', .045); tone(740, 740, .13, 'square', .045, .14); },
+      powerDown() { mark('powerDown'); tone(720, 68, .85, 'sawtooth', .1); tone(360, 42, .9, 'sine', .16); },
+      thud() { mark('thud'); tone(84, 38, .3, 'sine', .5); noise(.18, 300, .22); },
+      powerUp() { mark('powerUp'); [392, 587, 880, 1174].forEach((f, i) => tone(f, f, .16, 'triangle', .13, i * .1)); },
+      drag() { mark('drag'); noise(.5, 520, .14); },
+      action(name, dur = 1) {
+        mark(name);
+        if (name === 'wave') { tone(500, 980, .3, 'sine', .07); tone(980, 520, .3, 'sine', .07, .32); }
+        else if (name === 'bow') { tone(420, 190, .55, 'sine', .09); tone(190, 430, .5, 'sine', .08, Math.max(.3, dur - .55)); }
+        else if (name === 'jump') {
+          noise(.28, 1800, .1, 'bandpass'); tone(300, 760, .26, 'sine', .08);
+          setTimeout(() => { mark('land'); tone(SFX_PROFILE.stepHz, SFX_PROFILE.stepHz * .4, .16, 'sine', .42); noise(.09, 700, .14); },
+            Math.max(200, dur * 820));
+        } else if (name === 'dance') {
+          this.stopDance();
+          const beatMs = 60000 / SFX_PROFILE.bpm; let beat = 0;
+          const tickBeat = () => {
+            mark('danceBeat');
+            tone(beat % 4 === 0 ? 130 : 98, 48, .14, 'sine', .34); // 底鼓
+            noise(.04, 6000, .06, 'highpass', beatMs / 2000); // 踩镲
+            if (beat % 2 === 1) noise(.09, 1900, .1, 'bandpass'); // 军鼓
+            tone([440, 523, 659, 784][beat % 4], [440, 523, 659, 784][beat % 4], .12, 'triangle', .06);
+            beat++;
+          };
+          tickBeat(); danceTimer = setInterval(tickBeat, beatMs);
+          setTimeout(() => this.stopDance(), dur * 1000);
+        }
+      },
+      stopDance() { if (danceTimer) { clearInterval(danceTimer); danceTimer = null; } },
+      dispose() {
+        this.stopDance();
+        try { servoOsc?.stop(); beltSrc?.stop(); ctx?.close(); } catch (e) {}
+        ctx = null; info.ready = false;
+      },
+    };
+  })();
+  stage.addEventListener('pointerdown', () => SFX.ensure(), { passive: true });
+  stage.addEventListener('click', (e) => { if (e.target.closest('button')) SFX.click(); });
+  const muteBtn = stage.querySelector('[data-r3d="mute"]');
+  const syncMuteBtn = () => { muteBtn.textContent = SFX.muted ? '🔇' : '🔊'; muteBtn.classList.toggle('on', SFX.muted); };
+  muteBtn.onclick = () => { SFX.toggleMute(); syncMuteBtn(); };
+  syncMuteBtn();
   const $ = (s) => stage.querySelector(s);
   const $$ = (s) => [...stage.querySelectorAll(s)];
   const loading = $('.r3d-loading');
@@ -268,6 +421,7 @@ export function mountRobot3D(stage, opts = {}) {
   // ---------- 可交互场景（推箱子/滚球/充电桩/全息牌/传送带/台阶/感应门） ----------
   const interact = {
     battery: 68, charging: false, holoOn: false, gateCount: 0, gateInside: false,
+    dead: false, deadK: 0, power: 'normal', // normal|low|dead|recovering；deadK 0站立→1倒地
     crates: [], ball: null, prompt: '', groundY: 0, onConveyor: false,
   };
   const colliders = []; // {x,z,r} 静态圆形碰撞
@@ -483,6 +637,7 @@ export function mountRobot3D(stage, opts = {}) {
   function play(name, { loop = true, fade = .22, timeScale = 1 } = {}) {
     const a = actions[name]; if (!a) return null;
     if (currentName === name && loop) { a.timeScale = timeScale; return a; }
+    if (!loop) SFX.action(name, a.getClip().duration / timeScale);
     a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
     a.clampWhenFinished = !loop; a.timeScale = timeScale; a.enabled = true;
     a.fadeIn(fade); a.play();
@@ -508,6 +663,7 @@ export function mountRobot3D(stage, opts = {}) {
         mats.forEach(m => { if (m && 'envMapIntensity' in m) m.envMapIntensity = .85; });
       }
     });
+    robot.rotation.order = 'YXZ'; // 先朝向再前倾倒地，倒地方向跟随朝向
     if (keep) { robot.position.copy(keep.pos); robot.rotation.y = state.heading; }
     robot.visible = state.mode === 'game';
     scene.add(robot);
@@ -515,9 +671,12 @@ export function mountRobot3D(stage, opts = {}) {
     actions = {}; current = null; currentName = '';
     for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
     state.clips = Object.keys(actions);
-    const a = play(keep?.anim && actions[keep.anim] ? keep.anim : 'idle',
-      { loop: !(keep?.anim && ['wave', 'bow', 'dance', 'jump'].includes(keep.anim)), fade: .05 });
-    if (a && keep?.time) a.time = keep.time % a.getClip().duration;
+    if (interact.dead) { currentName = 'dead'; state.anim = 'dead'; } // 没电倒地中换末端不复活
+    else {
+      const a = play(keep?.anim && actions[keep.anim] ? keep.anim : 'idle',
+        { loop: !(keep?.anim && ['wave', 'bow', 'dance', 'jump'].includes(keep.anim)), fade: .05 });
+      if (a && keep?.time) a.time = keep.time % a.getClip().duration;
+    }
   }
   function loadVariantModel(v) {
     if (variantCache[v.key]) return Promise.resolve(variantCache[v.key]);
@@ -605,7 +764,7 @@ export function mountRobot3D(stage, opts = {}) {
   $('[data-r3d="tWave"]').onclick = () => doAction('wave');
 
   async function doAction(name) {
-    if (state.mode !== 'game' || state.performing || !robot || state.disposed) return;
+    if (state.mode !== 'game' || state.performing || !robot || state.disposed || interact.dead) return;
     if (name === 'jump') { // 跳跃不锁移动：边跑边跳，落地自动回 locomotion
       if (state.jumping) return;
       state.jumping = true;
@@ -617,7 +776,7 @@ export function mountRobot3D(stage, opts = {}) {
     state.performing = true;
     await playOnce(name);
     state.performing = false;
-    if (!state.disposed) play('idle');
+    if (!state.disposed && !interact.dead) play('idle');
   }
   function doJump() { doAction('jump'); }
   $$('[data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
@@ -633,10 +792,10 @@ export function mountRobot3D(stage, opts = {}) {
   $$('[data-add]').forEach(b => b.onclick = () => { seq.push(b.dataset.add); renderSeq(); });
   $('[data-r3d="clearSeq"]').onclick = () => { seq = []; renderSeq(); };
   $('[data-r3d="playSeq"]').onclick = async () => {
-    if (!seq.length || state.performing || state.mode !== 'game') return;
+    if (!seq.length || state.performing || state.mode !== 'game' || interact.dead) return;
     state.performing = true; state.seqPlaying = true;
     for (const s of seq) {
-      if (state.disposed) break;
+      if (state.disposed || interact.dead) break; // 表演中没电：停演倒地
       if (s === 'turn') {
         play('walk');
         const t0 = performance.now(), h0 = state.heading;
@@ -644,7 +803,7 @@ export function mountRobot3D(stage, opts = {}) {
           const iv = setInterval(() => {
             const k = (performance.now() - t0) / 1600;
             state.heading = h0 + Math.PI * 2 * Math.min(1, k);
-            if (k >= 1 || state.disposed) { clearInterval(iv); r(); }
+            if (k >= 1 || state.disposed || interact.dead) { clearInterval(iv); r(); }
           }, 16);
         });
       } else {
@@ -654,7 +813,7 @@ export function mountRobot3D(stage, opts = {}) {
       }
     }
     state.performing = false; state.seqPlaying = false;
-    if (!state.disposed) play('idle');
+    if (!state.disposed && !interact.dead) play('idle');
   };
 
   // ---------- 拆解模式 ----------
@@ -818,7 +977,7 @@ export function mountRobot3D(stage, opts = {}) {
       if (robot) robot.visible = true;
       explodeUI.style.display = 'none';
       motorLabels.forEach(l => l.el.style.display = 'none');
-      play('idle');
+      if (!interact.dead) play('idle');
     }
   }
   $('[data-r3d="modeGame"]').onclick = () => setMode('game');
@@ -897,10 +1056,12 @@ export function mountRobot3D(stage, opts = {}) {
   // ---------- 第一/第三人称切换（按钮 + V 键，平滑过渡） ----------
   let viewMode = 'tps', lookYaw = 0, lookPitch = 0, lookDrag = null, camAnim = null;
   state.view = 'tps';
+  const FPS_FOV = 96, TPS_FOV = 48;
   function headWorldPos() {
     const fwdv = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
     const base = robot ? robot.position.clone() : new THREE.Vector3();
-    return { pos: base.add(new THREE.Vector3(0, R.headY, 0)).addScaledVector(fwdv, .1), fwd: fwdv };
+    // 相机后移 0.3m + 高于头顶俯瞰，配合下倾视角与 96° FOV，走路摆臂的双手与身体下部入画
+    return { pos: base.add(new THREE.Vector3(0, R.headY + .2, 0)).addScaledVector(fwdv, -.3), fwd: fwdv };
   }
   function toggleView() {
     if (state.mode !== 'game' || !robot) return;
@@ -909,7 +1070,7 @@ export function mountRobot3D(stage, opts = {}) {
     state.view = viewMode;
     $('[data-r3d="viewToggle"]').textContent = viewMode === 'fps' ? '👁 第三人称' : '👁 第一人称';
     $('[data-r3d="viewToggle"]').classList.toggle('on', viewMode === 'fps');
-    lookYaw = 0; lookPitch = 0; clearHover();
+    lookYaw = 0; lookPitch = viewMode === 'fps' ? -.52 : 0; clearHover(); // 第一人称默认下倾，看得到手
     let toPos, toTgt;
     if (viewMode === 'fps') {
       const h = headWorldPos(); toPos = h.pos; toTgt = h.pos.clone().addScaledVector(h.fwd, 3);
@@ -920,7 +1081,8 @@ export function mountRobot3D(stage, opts = {}) {
       toPos = toTgt.clone().addScaledVector(back, -R.camDist).add(new THREE.Vector3(0, 1.0, 0));
       controls.enabled = true;
     }
-    camAnim = { t: 0, fromPos, fromTgt, toPos, toTgt };
+    camAnim = { t: 0, fromPos, fromTgt, toPos, toTgt,
+      fromFov: camera.fov, toFov: viewMode === 'fps' ? FPS_FOV : TPS_FOV };
   }
   $('[data-r3d="viewToggle"]').onclick = toggleView;
 
@@ -940,9 +1102,23 @@ export function mountRobot3D(stage, opts = {}) {
   let raf = 0, elapsed = 0;
   // ---------- 交互逻辑（物理/触发/HUD） ----------
   const promptEl = $('.r3d-prompt'), battVal = $('[data-r3d="battVal"]'), battFill = $('[data-r3d="battFill"]');
+  const battBox = $('.r3d-battery'), powerWarn = $('[data-r3d="powerWarn"]'),
+    powerWarnText = $('[data-r3d="powerWarnText"]'), dragBtn = $('[data-r3d="dragCharge"]');
+  const onChargerPad = () => robot && Math.hypot(robot.position.x - charger.x, robot.position.z - charger.z) < charger.r;
+  function dragToCharger() { // 没电倒地走不动：拖到充电垫上充电（否则死局）
+    if (!robot || !interact.dead) return;
+    robot.position.x = charger.x; robot.position.z = charger.z;
+    state.heading = Math.atan2(-charger.x, -charger.z);
+    vel.set(0, 0, 0); state.speed = 0;
+  }
+  dragBtn.onclick = () => { SFX.drag(); dragToCharger(); };
   function nearestAction() {
     if (!robot || state.mode !== 'game') return null;
     const p = robot.position;
+    if (interact.dead)
+      return onChargerPad()
+        ? { id: 'charge', text: `⚡ 充电中 ${Math.floor(interact.battery)}%… 充到 20% 站起来` }
+        : { id: 'drag', text: '🪫 电量耗尽，去充电桩充电（按 E 拖过去）' };
     if (Math.hypot(p.x - holo.x, p.z - holo.z) < 2.4)
       return { id: 'holo', text: interact.holoOn ? 'E 关闭全息信息牌' : 'E 打开全息信息牌（机器人规格）' };
     const b = interact.ball;
@@ -955,11 +1131,12 @@ export function mountRobot3D(stage, opts = {}) {
   function doInteract() {
     const a = nearestAction();
     if (!a) return false;
-    if (a.id === 'holo') { interact.holoOn = !interact.holoOn; return true; }
+    if (a.id === 'drag') { SFX.drag(); dragToCharger(); return true; }
+    if (a.id === 'holo') { interact.holoOn = !interact.holoOn; SFX.holo(interact.holoOn); return true; }
     if (a.id === 'kick') {
       const b = interact.ball;
       b.vx = Math.sin(state.heading) * 4.6; b.vz = Math.cos(state.heading) * 4.6;
-      return true;
+      SFX.kick(); return true;
     }
     return false;
   }
@@ -979,22 +1156,23 @@ export function mountRobot3D(stage, opts = {}) {
     const hits = hoverRay.intersectObjects(propGroup.children, true);
     if (!hits.length) return;
     let o = hits[0].object;
-    if (o === holoScreen) { interact.holoOn = !interact.holoOn; return; }
+    if (o === holoScreen) { interact.holoOn = !interact.holoOn; SFX.holo(interact.holoOn); return; }
     if (o === interact.ball.obj || o.parent === interact.ball.obj) {
       const b = interact.ball, d = hits[0].point;
       const dx = b.x - d.x, dz = b.z - d.z, l = Math.hypot(dx, dz) || 1;
-      b.vx = dx / l * 3.6; b.vz = dz / l * 3.6; return;
+      b.vx = dx / l * 3.6; b.vz = dz / l * 3.6; SFX.kick(); return;
     }
     for (const c of interact.crates) {
       let n = o; while (n && n !== c.obj) n = n.parent;
       if (n === c.obj) {
         const d = hits[0].point, dx = c.x - d.x, dz = c.z - d.z, l = Math.hypot(dx, dz) || 1;
-        c.vx += dx / l * 1.6; c.vz += dz / l * 1.6; return;
+        c.vx += dx / l * 1.6; c.vz += dz / l * 1.6; SFX.crate(); return;
       }
     }
   });
   stage.__r3dDebug = {
     setPos(x, z, heading) { if (robot) { robot.position.x = x; robot.position.z = z; if (heading !== undefined) state.heading = heading; } },
+    setBattery(v) { interact.battery = Math.max(0, Math.min(100, v)); },
     doInteract, interact,
   };
   function updateInteract(dt) {
@@ -1008,22 +1186,49 @@ export function mountRobot3D(stage, opts = {}) {
       }
       interact.onConveyor = groundHeightAt(p.x, p.z) === conveyor.h &&
         p.x >= conveyor.x0 && p.x <= conveyor.x1 && Math.abs(p.z - conveyor.z) <= conveyor.halfW;
-      if (interact.onConveyor && !state.performing) p.x = Math.min(p.x + conveyor.speed * dt, conveyor.x1 + .6);
+      if (interact.onConveyor && !state.performing && !interact.dead) p.x = Math.min(p.x + conveyor.speed * dt, conveyor.x1 + .6);
       const gh = groundHeightAt(p.x, p.z);
       interact.groundY += (gh - interact.groundY) * Math.min(1, dt * 10);
-      p.y = interact.groundY;
+      p.y = interact.groundY + interact.deadK * .1; // 倒地时抬高一点，身体厚度不穿地面
       // 静态碰撞（充电桩立柱/全息台/感应门柱）
       for (const c of colliders) {
         const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + .3;
         if (d > .001 && d < min) { p.x = c.x + dx / d * min; p.z = c.z + dz / d * min; }
       }
-      // 充电
-      interact.charging = Math.hypot(p.x - charger.x, p.z - charger.z) < charger.r && interact.battery < 100;
+      // 充电 / 耗电 / 低电 / 耗尽倒地 / 充电恢复站起
+      interact.charging = onChargerPad() && interact.battery < 100;
       if (interact.charging) interact.battery = Math.min(100, interact.battery + dt * 7);
-      else interact.battery = Math.max(0, interact.battery - dt * (state.speed > .3 ? .3 : .03));
+      else if (!interact.dead) interact.battery = Math.max(0, interact.battery - dt * (state.speed > .3 ? .3 : .03));
+      if (!interact.dead && interact.battery <= 0) { // 耗尽：停动作、倒地待机、不可操控
+        interact.dead = true; state.performing = false; state.seqPlaying = false; state.jumping = false;
+        vel.set(0, 0, 0); state.speed = 0;
+        if (current) current.fadeOut(.18);
+        current = null; currentName = 'dead'; state.anim = 'dead';
+        SFX.stopDance(); SFX.powerDown();
+      }
+      if (interact.dead && interact.battery >= 20) { // 充到 20% 恢复站起
+        interact.dead = false;
+        SFX.powerUp();
+        if (robot) play('idle', { fade: .3 });
+      }
+      if (interact.charging && interact.battery >= 100 && !interact._fullSfx) {
+        interact._fullSfx = true; SFX.chargeFull();
+      }
+      if (interact.battery < 98) interact._fullSfx = false;
+      interact.deadK = THREE.MathUtils.clamp(
+        interact.deadK + (interact.dead ? dt / 1.1 : -dt / .9), 0, 1);
+      interact.power = interact.dead ? 'dead'
+        : interact.deadK > .02 ? 'recovering'
+        : interact.battery < 20 ? 'low' : 'normal';
+      state.power = interact.power; state.dead = interact.dead;
+      { // 倒地姿态：身体前倾下沉到躺倒，站起反向
+        const k = interact.deadK, e = k * k * (3 - 2 * k);
+        robot.rotation.y = state.heading;
+        robot.rotation.x = e * 1.42;
+      }
       // 感应门计数
       const inGate = Math.abs(p.x - gate.x) < gate.halfW && Math.abs(p.z - gate.z) < .4;
-      if (inGate && !interact.gateInside) interact.gateCount++;
+      if (inGate && !interact.gateInside) { interact.gateCount++; SFX.gate(); }
       interact.gateInside = inGate;
     } else {
       interact.charging = false; interact.onConveyor = false;
@@ -1037,6 +1242,7 @@ export function mountRobot3D(stage, opts = {}) {
           const push = Math.max(state.speed * 1.05, .8);
           c.vx = dx / d * push + vel.x * .35; c.vz = dz / d * push + vel.z * .35;
           c.spin = (Math.random() - .5) * 1.4;
+          if (state.speed > .5 && elapsed - (c._sfxT || -9) > .45) { c._sfxT = elapsed; SFX.crate(); }
           c.x = p.x + dx / d * min; c.z = p.z + dz / d * min;
         }
       }
@@ -1068,6 +1274,7 @@ export function mountRobot3D(stage, opts = {}) {
       if (d > .001 && d < min) {
         const push = Math.max(state.speed * 1.25, 1.1);
         b.vx = dx / d * push + vel.x * .4; b.vz = dz / d * push + vel.z * .4;
+        if (state.speed > .8 && elapsed - (b._sfxT || -9) > .5) { b._sfxT = elapsed; SFX.ballBounce(); }
         b.x = p.x + dx / d * min; b.z = p.z + dz / d * min;
       }
     }
@@ -1109,9 +1316,39 @@ export function mountRobot3D(stage, opts = {}) {
       battFill.style.width = pct + '%';
       battFill.style.background = pct < 20 ? 'linear-gradient(90deg,#ff5a3c,#ffb84d)' : '';
     }
+    battBox.classList.toggle('low', interact.power === 'low' && !interact.charging);
+    battBox.classList.toggle('dead', interact.dead);
+    battBox.classList.toggle('charging', interact.charging);
+    battBox.firstChild.textContent = interact.dead ? '🪫 电量 ' : interact.charging ? '⚡ 充电 ' : '🔋 电量 ';
+    let warn = '', warnDead = false, showDrag = false;
+    if (state.mode === 'game' && interact.dead) {
+      warnDead = true;
+      warn = onChargerPad() ? `⚡ 电量耗尽，充电中 ${pct}%… 充到 20% 站起来` : '🪫 电量耗尽，去充电桩充电';
+      showDrag = !onChargerPad();
+    } else if (state.mode === 'game' && interact.power === 'recovering') {
+      warn = `⚡ 充电恢复中 ${pct}%… 正在站起来`;
+    } else if (state.mode === 'game' && interact.power === 'low') {
+      warn = interact.charging ? `⚡ 电量低（${pct}%），充电中…` : `⚠️ 电量低（${pct}%），去充电桩充电`;
+    }
+    if (powerWarnText.textContent !== warn) powerWarnText.textContent = warn;
+    powerWarn.style.display = warn ? 'flex' : 'none';
+    powerWarn.classList.toggle('dead', warnDead);
+    dragBtn.style.display = showDrag ? '' : 'none';
+    // 周期音效
+    interact._sfxAcc = (interact._sfxAcc || 0) + dt;
+    if (interact._sfxAcc > 1) {
+      interact._sfxAcc = 0;
+      if (state.mode === 'game' && interact.charging && interact.battery < 100) SFX.chargeBeep(pct);
+      else if (state.mode === 'game' && interact.power === 'low' && !interact.charging) SFX.lowWarn();
+    }
+    if (interact.dead && interact.deadK >= 1 && !interact._thudSfx) { interact._thudSfx = true; SFX.thud(); }
+    if (!interact.dead) interact._thudSfx = false;
+    SFX.conveyor(state.mode === 'game' && interact.onConveyor && !interact.dead);
+    state.audio = SFX.info;
     state.pos = { x: +p.x.toFixed(2), z: +p.z.toFixed(2) };
     state.interact = {
       battery: +interact.battery.toFixed(1), charging: interact.charging, holoOn: interact.holoOn,
+      power: interact.power, dead: interact.dead, deadK: +interact.deadK.toFixed(2),
       gateCount: interact.gateCount, onConveyor: interact.onConveyor, groundY: +interact.groundY.toFixed(2),
       prompt: interact.prompt,
       crates: interact.crates.map(c => [+c.x.toFixed(2), +c.z.toFixed(2)]),
@@ -1126,7 +1363,7 @@ export function mountRobot3D(stage, opts = {}) {
     elapsed += dt;
     for (const a of animated) a.fn(elapsed, dt);
     if (mixer && state.mode === 'game') mixer.update(dt);
-    if (robot && state.mode === 'game' && !state.performing) {
+    if (robot && state.mode === 'game' && !state.performing && !interact.dead && interact.deadK <= .02) {
       // 相机相对方向：W 朝视角前方，A/D 横移转向（主流第三人称手感）
       let ix = 0, iz = 0;
       if (keys.KeyW || keys.ArrowUp) iz += 1;
@@ -1143,11 +1380,17 @@ export function mountRobot3D(stage, opts = {}) {
         camRight.crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).negate();
         wish.addScaledVector(camFwd, iz).addScaledVector(camRight, -ix);
         if (wish.lengthSq() > 0) wish.normalize();
-        // 朝向平滑转向移动方向（灵敏但不瞬移）
+        // 朝向平滑转向移动方向（指数阻尼，帧率无关、不超调打转）
         const targetHeading = Math.atan2(wish.x, wish.z);
         let dh = targetHeading - state.heading;
         dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-        state.heading += dh * Math.min(1, dt * 11);
+        if (Math.abs(dh) > .0015) {
+          const dHeading = dh * (1 - Math.exp(-11 * dt));
+          state.heading = Math.atan2(Math.sin(state.heading + dHeading), Math.cos(state.heading + dHeading));
+          // 第一人称相机朝向=heading+lookYaw：把转身量从 lookYaw 扣掉，
+          // 相机世界方向保持稳定，机器人转正后直行——否则目标方向每帧跟着转，永远追不上、一直打转
+          if (viewMode === 'fps') lookYaw -= dHeading;
+        }
       }
       const maxSpeed = (run ? RUN : WALK) * inputMag;
       const targetVel = wish.multiplyScalar(maxSpeed);
@@ -1155,6 +1398,7 @@ export function mountRobot3D(stage, opts = {}) {
       vel.lerp(targetVel, 1 - Math.exp(-lambda * dt));
       if (vel.lengthSq() < .0004 && inputMag <= .01) vel.set(0, 0, 0);
       state.speed = vel.length();
+      SFX.accumulateStep(state.speed * dt, state.speed, state.jumping);
       state._px = robot.position.x; state._pz = robot.position.z;
       robot.position.addScaledVector(vel, dt);
       const r = Math.hypot(robot.position.x, robot.position.z);
@@ -1184,7 +1428,8 @@ export function mountRobot3D(stage, opts = {}) {
       sun.position.set(robot.position.x + 4, 6.5, robot.position.z + 3);
       sun.target.position.copy(robot.position);
     }
-    if (robot && state.performing) robot.rotation.y = state.heading;
+    if (robot && (state.performing || interact.dead || interact.deadK > .02)) robot.rotation.y = state.heading;
+    SFX.servo(interact.dead ? 0 : state.speed, state.performing && !interact.dead);
     updateInteract(dt);
     if (pointerDirty && !lookDrag) { pointerDirty = false; doHoverRaycast(); }
     if (camAnim) {
@@ -1192,6 +1437,8 @@ export function mountRobot3D(stage, opts = {}) {
       const k = Math.min(1, camAnim.t), e = k * k * (3 - 2 * k);
       camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
       controls.target.lerpVectors(camAnim.fromTgt, camAnim.toTgt, e);
+      camera.fov = camAnim.fromFov + (camAnim.toFov - camAnim.fromFov) * e;
+      camera.updateProjectionMatrix(); state.fov = Math.round(camera.fov);
       camera.lookAt(controls.target);
       if (k >= 1) camAnim = null;
     } else if (viewMode === 'fps' && robot && state.mode === 'game') {
@@ -1223,6 +1470,7 @@ export function mountRobot3D(stage, opts = {}) {
     state, switchVariant,
     dispose() {
       state.disposed = true;
+      SFX.dispose();
       cancelAnimationFrame(raf);
       ro.disconnect();
       removeEventListener('keydown', onKeyDown);

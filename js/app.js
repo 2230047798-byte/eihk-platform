@@ -2292,7 +2292,7 @@ function viewRobot(id) {
     const mount = $('#robot3d-mount');
     r3dBtn.disabled = true; r3dBtn.textContent = '正在加载 3D…';
     try {
-      const { mountRobot3D } = await import('./robot3d.js?v=20261229scene2');
+      const { mountRobot3D } = await import('./robot3d.js?v=20261229batt1');
       if (!document.body.contains(mount)) return; // 已切走页面
       mount.innerHTML = '';
       currentRobot3D = mountRobot3D(mount, { robot: ROBOT3D[r.id].robot });

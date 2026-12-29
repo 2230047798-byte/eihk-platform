@@ -434,11 +434,14 @@ function applyLang() {
 
 /* ---------------- 路由 ---------------- */
 let currentViewer = null;
+let currentRobot3D = null; // 机器人详情 3D 操控/拆解（js/robot3d.js，懒加载）
 let tfRunToken = 0; // 触觉课演示动画的运行令牌：切走标签页后旧动画回调直接退出
 function disposeViewer() { if (currentViewer) { try { currentViewer.dispose(); } catch (e) {} currentViewer = null; } }
+function disposeRobot3D() { if (currentRobot3D) { try { currentRobot3D.dispose(); } catch (e) {} currentRobot3D = null; } }
 
 function route() {
   disposeViewer();
+  disposeRobot3D();
   const hash = location.hash.replace(/^#\/?/, '');
   const [path, query] = hash.split('?');
   const seg = path.split('/').filter(Boolean);
@@ -2197,6 +2200,12 @@ function viewRobot(id) {
         </div>
       </div>
     </div>
+    ${r.id === 'unitree-g1' ? `<section class="section" id="robot3d-section">
+      <h2>3D 操控 / 拆解</h2>
+      <p class="search-meta">在浏览器里操控宇树 G1：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、按官方电机编号点选零件。模型约 4.3MB，点开才加载。</p>
+      <div id="robot3d-mount"><button type="button" class="btn" id="robot3d-open">🎮 进入 3D 操控 / 拆解</button></div>
+      <p class="search-meta">官方规格：身高 132cm · 重约 35kg · 23 自由度 · 膝关节扭矩 90N·m · 手臂负载约 2kg · 电池 9000mAh 快拆续航约 2h · 深度相机+3D 激光雷达 · 行走约 2m/s（来源：宇树官网 G1 产品页）。模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修；内部件外形为通用示意。</p>
+    </section>` : ''}
     ${comparable ? robotCrossLinks(r) : ''}
     ${sameCo.length ? `<section class="section"><h2>${tf('otherModels', { co: esc(r.companyShort) })}</h2><div class="robot-grid">${sameCo.map(robotCard).join('')}</div></section>` : ''}
     ${isArm || isPart ? '' : `<section class="section"><h2>${t('armsSection')}</h2><p class="search-meta">${tf('armsNote', { n: D.arms.length })}<a href="#/robots">${t('goArmsList')}</a></p></section>`}
@@ -2207,6 +2216,20 @@ function viewRobot(id) {
     e.target.textContent = isFav('robot:' + r.id) ? t('favdThis') : '♡ ' + t('favThis');
   });
   bindCompareButtons(app);
+  const r3dBtn = $('#robot3d-open');
+  if (r3dBtn) r3dBtn.addEventListener('click', async () => {
+    const mount = $('#robot3d-mount');
+    r3dBtn.disabled = true; r3dBtn.textContent = '正在加载 3D…';
+    try {
+      const { mountRobot3D } = await import('./robot3d.js?v=20261229g1a');
+      if (!document.body.contains(mount)) return; // 已切走页面
+      mount.innerHTML = '';
+      currentRobot3D = mountRobot3D(mount);
+      mount.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {
+      r3dBtn.disabled = false; r3dBtn.textContent = '🎮 进入 3D 操控 / 拆解（加载失败，点此重试）';
+    }
+  });
 }
 
 /* ---------------- 了解 AI 大模型 ---------------- */

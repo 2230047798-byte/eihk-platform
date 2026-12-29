@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { DRACOLoader } from 'three/addons/DRACOLoader.js';
+import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
 const ROBOT_DEFAULTS = {
   name: '宇树 G1', loading: '正在加载宇树 G1 模型（约 4.3MB）…',
@@ -59,7 +60,7 @@ const CSS = `
 .r3d-powerwarn.dead{background:rgba(56,8,4,.94);border-color:#ff5a3c;color:#ffd2c4;animation:r3dPulse 1.2s infinite}
 .r3d-powerwarn button{background:#1677ff;border-color:#1677ff;color:#fff;font-weight:600}
 @keyframes r3dPulse{0%,100%{opacity:1}50%{opacity:.72}}
-.r3d-mlabel{position:absolute;z-index:4;pointer-events:none;background:#ff8c1a;color:#111;font-weight:700;font-size:11px;border-radius:999px;padding:1px 6px;transform:translate(-50%,-50%);display:none}
+.r3d-mlabel{position:absolute;left:0;top:0;will-change:transform;z-index:4;pointer-events:none;background:#ff8c1a;color:#111;font-weight:700;font-size:11px;border-radius:999px;padding:1px 6px;transform:translate(-50%,-50%);display:none}
 .r3d-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:9;background:#0d1420;font-size:15px;text-align:center;padding:20px}
 @media (max-width:640px){.r3d-stage{height:78vh;min-height:480px}.r3d-explode{width:178px}.r3d-specs,.r3d-keys{display:none}.r3d-seqbar{bottom:8px;padding:7px 8px}.r3d-stage button{padding:6px 9px;font-size:12.5px}}
 `;
@@ -261,9 +262,14 @@ export function mountRobot3D(stage, opts = {}) {
   const $$ = (s) => [...stage.querySelectorAll(s)];
   const loading = $('.r3d-loading');
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // 流畅性优化（模型精度不变：不减面/不降贴图/不改几何，只调渲染参数）：
+  // pixelRatio 封顶（手机 1.75 / 桌面 2）+ 帧率自适应动态分辨率，掉帧自动降档、流畅自动升回。
+  const IS_MOBILE = (matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth < 820;
+  const PR_CAP = Math.min(devicePixelRatio || 1, IS_MOBILE ? 1.75 : 2);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false });
+  renderer.setPixelRatio(PR_CAP);
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // 阴影隔帧更新（见 tick），影子肉眼无差、省一半阴影通道
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -299,9 +305,11 @@ export function mountRobot3D(stage, opts = {}) {
   scene.add(new THREE.HemisphereLight(0xd8ecff, 0x51606f, .75));
   const sun = new THREE.DirectionalLight(0xfff2df, 2.6);
   sun.position.set(4, 6.5, 3); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -5; sun.shadow.camera.right = 5; sun.shadow.camera.top = 5; sun.shadow.camera.bottom = -5;
-  sun.shadow.bias = -0.0004;
+  const SHADOW0 = IS_MOBILE ? 1024 : 2048;
+  sun.shadow.mapSize.set(SHADOW0, SHADOW0);
+  sun.shadow.camera.left = -4; sun.shadow.camera.right = 4; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 18;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = .02;
   scene.add(sun); scene.add(sun.target);
   const fill = new THREE.DirectionalLight(0xbfe0ff, .8); fill.position.set(-4, 3, 4); scene.add(fill);
   const rim = new THREE.DirectionalLight(0x7fc4ff, 1.1); rim.position.set(-3, 3.5, -4); scene.add(rim);
@@ -309,6 +317,28 @@ export function mountRobot3D(stage, opts = {}) {
   // ---------- 科幻展厅场景（全程序化，无外部资源） ----------
   const ARENA_R = 11;
   const animated = []; // {obj, fn(t)}
+  let dustPoints = null, dustTotal = 0;
+  // 静态物合并：同材质几何烘焙变换后合并成一个 Mesh，减少 draw call（外观/精度不变）
+  const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _sc = new THREE.Vector3(1, 1, 1);
+  function mergeStatic(items, parent = scene) {
+    const byMat = new Map();
+    for (const it of items) {
+      const g = it.geo.clone();
+      _e.set(it.rx || 0, it.ry || 0, it.rz || 0); _q.setFromEuler(_e);
+      _v.set(it.x || 0, it.y || 0, it.z || 0);
+      _m4.compose(_v, _q, _sc); g.applyMatrix4(_m4);
+      if (!byMat.has(it.mat)) byMat.set(it.mat, []);
+      byMat.get(it.mat).push(g);
+    }
+    for (const [mat, geos] of byMat) {
+      const merged = mergeGeometries(geos, false);
+      geos.forEach(g => g.dispose());
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.matrixAutoUpdate = false;
+      parent.add(mesh);
+    }
+  }
   { // 天空渐变穹顶
     const c = document.createElement('canvas'); c.width = 4; c.height = 256;
     const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
@@ -356,33 +386,32 @@ export function mountRobot3D(stage, opts = {}) {
     const ring2 = new THREE.Mesh(new THREE.RingGeometry(ARENA_R - .55, ARENA_R - .48, 96), glowMat(0x7fd8ff, .9));
     ring2.rotation.x = -Math.PI / 2; ring2.position.y = .01; scene.add(ring2);
     animated.push({ fn: t => { const s = 1.25 + Math.sin(t * 2.2) * .35; ring1.material.color.setHex(0x35b6ff).multiplyScalar(s); } });
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * Math.PI * 2;
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_R - 1.2, .07), glowMat(0x54c8ff, .75));
-      strip.rotation.x = -Math.PI / 2; strip.rotation.z = -a;
-      strip.position.set(Math.cos(a) * (ARENA_R / 2 + .4), .008, Math.sin(a) * (ARENA_R / 2 + .4));
-      scene.add(strip);
-    }
+    { const stripMat = glowMat(0x54c8ff, .75), items = [];
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2;
+        items.push({ geo: new THREE.PlaneGeometry(ARENA_R - 1.2, .07), mat: stripMat,
+          rx: -Math.PI / 2, rz: -a,
+          x: Math.cos(a) * (ARENA_R / 2 + .4), y: .008, z: Math.sin(a) * (ARENA_R / 2 + .4) });
+      }
+      mergeStatic(items); }
     const center = new THREE.Mesh(new THREE.RingGeometry(.95, 1.05, 64), glowMat(0x35b6ff, 1.1));
     center.rotation.x = -Math.PI / 2; center.position.y = .01; scene.add(center);
   }
   { // 环形立柱 + 灯带、远景建筑剪影（窗格发光纹理）、漂浮全息环、尘埃粒子
     const pillarMat = new THREE.MeshStandardMaterial({ color: 0xe4edf5, roughness: .35, metalness: .25, envMapIntensity: .8 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x39506b, roughness: .5, metalness: .4 });
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * Math.PI * 2 + Math.PI / 12;
-      const x = Math.cos(a) * (ARENA_R + 1.7), z = Math.sin(a) * (ARENA_R + 1.7);
-      const p = new THREE.Mesh(new THREE.BoxGeometry(.42, 5.6, .42), pillarMat);
-      p.position.set(x, 2.8, z); p.rotation.y = -a; p.castShadow = true; scene.add(p);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(.07, 5.2, .07), glowMat(0x54c8ff, 1.6));
-      strip.position.set(Math.cos(a) * (ARENA_R + 1.44), 2.7, Math.sin(a) * (ARENA_R + 1.44)); scene.add(strip);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(.8, .35, .8), darkMat);
-      base.position.set(x, .17, z); base.rotation.y = -a; scene.add(base);
-    }
-    const beam = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.7, .09, 10, 96), darkMat);
-    beam.rotation.x = Math.PI / 2; beam.position.y = 5.6; scene.add(beam);
-    const beamGlow = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.7, .035, 8, 96), glowMat(0x54c8ff, 1.4));
-    beamGlow.rotation.x = Math.PI / 2; beamGlow.position.y = 5.45; scene.add(beamGlow);
+    { const stripMat = glowMat(0x54c8ff, 1.6), items = [];
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2 + Math.PI / 12;
+        const x = Math.cos(a) * (ARENA_R + 1.7), z = Math.sin(a) * (ARENA_R + 1.7);
+        items.push({ geo: new THREE.BoxGeometry(.42, 5.6, .42), mat: pillarMat, x, y: 2.8, z, ry: -a });
+        items.push({ geo: new THREE.BoxGeometry(.07, 5.2, .07), mat: stripMat,
+          x: Math.cos(a) * (ARENA_R + 1.44), y: 2.7, z: Math.sin(a) * (ARENA_R + 1.44) });
+        items.push({ geo: new THREE.BoxGeometry(.8, .35, .8), mat: darkMat, x, y: .17, z, ry: -a });
+      }
+      items.push({ geo: new THREE.TorusGeometry(ARENA_R + 1.7, .09, 10, 96), mat: darkMat, rx: Math.PI / 2, y: 5.6 });
+      items.push({ geo: new THREE.TorusGeometry(ARENA_R + 1.7, .035, 8, 96), mat: glowMat(0x54c8ff, 1.4), rx: Math.PI / 2, y: 5.45 });
+      mergeStatic(items); } // 立柱在阴影相机范围外，不投阴影（原 castShadow 纯浪费）
 
     const wc = document.createElement('canvas'); wc.width = 128; wc.height = 256;
     const wg = wc.getContext('2d');
@@ -393,12 +422,14 @@ export function mountRobot3D(stage, opts = {}) {
     }
     const wtex = new THREE.CanvasTexture(wc); wtex.colorSpace = THREE.SRGBColorSpace;
     const bMat = new THREE.MeshStandardMaterial({ map: wtex, roughness: .8, emissive: 0x8899aa, emissiveMap: wtex, emissiveIntensity: .35 });
-    for (let i = 0; i < 26; i++) {
-      const a = i / 26 * Math.PI * 2 + (i % 3) * .06;
-      const r = 24 + (i * 53 % 9), h = 5 + (i * 37 % 11), w = 2.6 + (i * 29 % 3);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
-      b.position.set(Math.cos(a) * r, h / 2 - .1, Math.sin(a) * r); b.rotation.y = -a; scene.add(b);
-    }
+    { const items = [];
+      for (let i = 0; i < 26; i++) {
+        const a = i / 26 * Math.PI * 2 + (i % 3) * .06;
+        const r = 24 + (i * 53 % 9), h = 5 + (i * 37 % 11), w = 2.6 + (i * 29 % 3);
+        items.push({ geo: new THREE.BoxGeometry(w, h, w), mat: bMat,
+          x: Math.cos(a) * r, y: h / 2 - .1, z: Math.sin(a) * r, ry: -a });
+      }
+      mergeStatic(items); }
     for (let i = 0; i < 3; i++) { // 全息环
       const holo = new THREE.Mesh(new THREE.TorusGeometry(1.5 + i * .55, .014, 8, 80),
         new THREE.MeshBasicMaterial({ color: 0x54c8ff, transparent: true, opacity: .5 - i * .12 }));
@@ -415,6 +446,7 @@ export function mountRobot3D(stage, opts = {}) {
     const dust = new THREE.Points(dg, new THREE.PointsMaterial({
       color: 0xcfeaff, size: .035, transparent: true, opacity: .55, depthWrite: false }));
     scene.add(dust);
+    dustPoints = dust; dustTotal = N;
     animated.push({ fn: t => { dust.rotation.y = t * .02; } });
   }
 
@@ -628,11 +660,13 @@ export function mountRobot3D(stage, opts = {}) {
   if (R.draco) {
     const draco = new DRACOLoader();
     draco.setDecoderPath('vendor/draco/');
+    draco.setWorkerLimit(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))); // 解码走 Worker 池，不堵主线程
     loader.setDRACOLoader(draco);
   }
   let robot = null, mixer = null, actions = {}, current = null, currentName = '';
   const state = { mode: 'game', heading: 0, speed: 0, performing: false, jumping: false, ready: false, disposed: false, variant: variant.key };
   stage.__r3dState = state;
+  stage.__r3dRenderer = renderer; stage.__r3dScene = scene; stage.__r3dCamera = camera; // 性能调试/审计用
 
   function play(name, { loop = true, fade = .22, timeScale = 1 } = {}) {
     const a = actions[name]; if (!a) return null;
@@ -656,13 +690,21 @@ export function mountRobot3D(stage, opts = {}) {
   const variantCache = {}; // key -> gltf（操控模型，切换不重复下载）
   function installRobot(gltf, keep) {
     robot = gltf.scene;
+    let casters = 0, meshCount = 0;
     robot.traverse(o => {
       if (o.isMesh) {
-        o.castShadow = true; o.frustumCulled = false;
+        meshCount++;
+        // 微小零件（螺丝/标签等）不进阴影通道：影子肉眼无差，省大量 shadow draw call；几何/材质不动
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        o.castShadow = (o.geometry.boundingSphere?.radius || 0) > .035;
+        if (o.castShadow) casters++;
+        o.frustumCulled = false;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach(m => { if (m && 'envMapIntensity' in m) m.envMapIntensity = .85; });
       }
     });
+    state.perf = { ...(state.perf || {}), robotMeshes: meshCount, shadowCasters: casters };
+    hoverCache = null;
     robot.rotation.order = 'YXZ'; // 先朝向再前倾倒地，倒地方向跟随朝向
     if (keep) { robot.position.copy(keep.pos); robot.rotation.y = state.heading; }
     robot.visible = state.mode === 'game';
@@ -721,6 +763,12 @@ export function mountRobot3D(stage, opts = {}) {
     installRobot(gltf, null);
     state.ready = true;
     loading.style.display = 'none';
+    // 空闲预加载拆解模型（省流量/慢网不预载），切拆解不卡顿等待
+    const conn = navigator.connection;
+    if (!conn?.saveData && !/2g/.test(conn?.effectiveType || '')) {
+      const idle = window.requestIdleCallback || (fn => setTimeout(fn, 2500));
+      idle(() => { if (!state.disposed) loadExplode().catch(() => {}); }, { timeout: 6000 });
+    }
   }).catch(e => { loading.textContent = '模型加载失败，请检查网络后刷新页面重试。'; state.error = String(e && e.message || e); });
 
   // ---------- 操控（键盘仅舞台激活时接管，避免劫持页面滚动/搜索） ----------
@@ -887,7 +935,9 @@ export function mountRobot3D(stage, opts = {}) {
       const center = new THREE.Vector3(0, R.centerY, 0);
       explodeGroup.traverse(o => {
         if (!o.isMesh) return;
-        o.material = o.material.clone(); o.castShadow = true;
+        o.material = o.material.clone();
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        o.castShadow = (o.geometry.boundingSphere?.radius || 0) > .035;
         const box = new THREE.Box3().setFromObject(o);
         const c = box.getCenter(new THREE.Vector3());
         let dir = c.clone().sub(center);
@@ -989,6 +1039,7 @@ export function mountRobot3D(stage, opts = {}) {
   const raycaster = new THREE.Raycaster();
   const pointerNDC = new THREE.Vector2();
   let hoverMesh = null, hoverOutline = null, pointerDirty = false, pointerClient = { x: 0, y: 0 };
+  let hoverCache = null, lastHoverAt = 0, pointerForce = false; // 射线节流：高面数网格逐帧射线是卡顿大头
   const outlineMat = new THREE.MeshBasicMaterial({ color: 0x35c8ff, side: THREE.BackSide, depthTest: true });
   outlineMat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
@@ -1019,10 +1070,12 @@ export function mountRobot3D(stage, opts = {}) {
     tip.textContent = label; tip.style.display = 'block'; state.hover = label;
   }
   function hoverTargets() {
-    if (state.mode === 'explode') return explodeGroup && explodeGroup.visible ? parts.map(p => p.obj) : [];
-    const arr = [];
-    if (robot && robot.visible) robot.traverse(o => { if (o.isMesh) arr.push(o); });
-    return arr;
+    if (hoverCache && hoverCache.mode === state.mode) return hoverCache.list;
+    let list;
+    if (state.mode === 'explode') list = explodeGroup && explodeGroup.visible ? parts.map(p => p.obj) : [];
+    else { list = []; if (robot && robot.visible) robot.traverse(o => { if (o.isMesh) list.push(o); }); }
+    hoverCache = { mode: state.mode, list };
+    return list;
   }
   function doHoverRaycast() {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -1047,7 +1100,7 @@ export function mountRobot3D(stage, opts = {}) {
     }
   });
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerClient = { x: e.clientX, y: e.clientY }; pointerDirty = true; // 手机点选同样高亮
+    pointerClient = { x: e.clientX, y: e.clientY }; pointerDirty = true; pointerForce = true; // 手机点选同样高亮
     if (viewMode === 'fps') lookDrag = { x: e.clientX, y: e.clientY };
   });
   addEventListener('pointerup', () => { lookDrag = null; });
@@ -1095,9 +1148,56 @@ export function mountRobot3D(stage, opts = {}) {
   resize();
   const ro = new ResizeObserver(resize); ro.observe(stage);
 
+  // 帧率自适应质量：只调 pixelRatio/阴影贴图/粒子数/阴影类型，模型精度永不动
+  const TIERS = [
+    { pr: 1, shadow: SHADOW0, dust: 1, soft: true },
+    { pr: .85, shadow: 1024, dust: .7, soft: true },
+    { pr: .7, shadow: 1024, dust: .45, soft: true },
+    { pr: .55, shadow: 512, dust: .25, soft: false },
+    { pr: .42, shadow: 512, dust: .12, soft: false },
+  ];
+  let tier = 0, tierCooldownUntil = performance.now() + 2500, frameAcc = 0, frameCnt = 0, goodStreak = 0, lastFrameAt = performance.now(); // 加载期不误判降档
+  let stageVisible = true;
+  const io = new IntersectionObserver(es => { stageVisible = es[0].isIntersecting; }, { threshold: .02 });
+  io.observe(stage);
+  function applyTier(t) {
+    tier = t;
+    const cfg = TIERS[t];
+    renderer.setPixelRatio(Math.max(.6, PR_CAP * cfg.pr));
+    resize();
+    if (sun.shadow.mapSize.x !== cfg.shadow) {
+      sun.shadow.mapSize.set(cfg.shadow, cfg.shadow);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+    const wantType = cfg.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (renderer.shadowMap.type !== wantType) {
+      renderer.shadowMap.type = wantType;
+      scene.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m) m.needsUpdate = true; }); });
+    }
+    if (dustPoints) dustPoints.geometry.setDrawRange(0, Math.floor(dustTotal * cfg.dust));
+    state.perf = { ...(state.perf || {}), tier, pixelRatio: +renderer.getPixelRatio().toFixed(2), shadow: cfg.shadow };
+  }
+  function adaptQuality(now) {
+    let dtMs = now - lastFrameAt; lastFrameAt = now;
+    if (dtMs > 500) dtMs = 500; // 超长帧按500ms计（极慢设备也要降档；切后台由可见性暂停处理）
+    frameAcc += dtMs; frameCnt++;
+    if ((frameCnt < 45 && frameAcc < 1500) || now < tierCooldownUntil) return; // 极慢设备不等满45帧
+    const avg = frameAcc / frameCnt;
+    frameAcc = 0; frameCnt = 0;
+    state.perf = { ...(state.perf || {}), tier, fps: Math.round(1000 / avg), frameMs: +avg.toFixed(1),
+      pixelRatio: +renderer.getPixelRatio().toFixed(2), drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles };
+    if (avg > 21 && tier < TIERS.length - 1) { // 掉帧降档（很卡直接降两档）
+      applyTier(Math.min(TIERS.length - 1, tier + (avg > 36 ? 2 : 1)));
+      tierCooldownUntil = now + 1600; goodStreak = 0;
+    } else if (avg < 11.5 && tier > 0) { // 持续流畅才升回，避免来回跳
+      if (++goodStreak >= 3) { applyTier(tier - 1); tierCooldownUntil = now + 2500; goodStreak = 0; }
+    } else goodStreak = 0;
+  }
   const clock = new THREE.Clock();
   const vel = new THREE.Vector3();
   const camFwd = new THREE.Vector3(), camRight = new THREE.Vector3(), wish = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0), _want = new THREE.Vector3(), _dir = new THREE.Vector3(), _axis = new THREE.Vector3(), _lbl = new THREE.Vector3();
   const WALK = 2.2, RUN = 4.6; // m/s：游戏手感（真机约2m/s，操控演示提速）
   let raf = 0, elapsed = 0;
   // ---------- 交互逻辑（物理/触发/HUD） ----------
@@ -1298,11 +1398,13 @@ export function mountRobot3D(stage, opts = {}) {
     }
     const bs = Math.hypot(b.vx, b.vz);
     if (bs > .01) {
-      const axis = new THREE.Vector3(b.vz / bs, 0, -b.vx / bs);
-      b.obj.rotateOnWorldAxis(axis, bs * dt / b.r);
+      b.obj.rotateOnWorldAxis(_axis.set(b.vz / bs, 0, -b.vx / bs), bs * dt / b.r);
     }
     b.obj.position.set(b.x, groundHeightAt(b.x, b.z) + b.r, b.z);
-    // HUD
+    // HUD（DOM 更新节流到 ~8Hz，物理仍逐帧；逐帧写 DOM 是移动端掉帧源）
+    interact._hudAcc = (interact._hudAcc || 0) + dt;
+    if (interact._hudAcc < .12) { state.pos = { x: +p.x.toFixed(2), z: +p.z.toFixed(2) }; return; }
+    interact._hudAcc = 0;
     const act = nearestAction();
     const txt = act ? act.text : '';
     if (txt !== interact.prompt) {
@@ -1319,7 +1421,8 @@ export function mountRobot3D(stage, opts = {}) {
     battBox.classList.toggle('low', interact.power === 'low' && !interact.charging);
     battBox.classList.toggle('dead', interact.dead);
     battBox.classList.toggle('charging', interact.charging);
-    battBox.firstChild.textContent = interact.dead ? '🪫 电量 ' : interact.charging ? '⚡ 充电 ' : '🔋 电量 ';
+    const battLabel = interact.dead ? '🪫 电量 ' : interact.charging ? '⚡ 充电 ' : '🔋 电量 ';
+    if (battBox.firstChild.textContent !== battLabel) battBox.firstChild.textContent = battLabel;
     let warn = '', warnDead = false, showDrag = false;
     if (state.mode === 'game' && interact.dead) {
       warnDead = true;
@@ -1359,6 +1462,8 @@ export function mountRobot3D(stage, opts = {}) {
   function tick() {
     if (state.disposed) return;
     raf = requestAnimationFrame(tick);
+    if (!stageVisible || document.hidden) { clock.getDelta(); lastFrameAt = performance.now(); return; } // 不可见不渲染
+    adaptQuality(performance.now());
     const dt = Math.min(clock.getDelta(), .5); // 低帧率不慢动作：指数阻尼公式大步长仍稳定
     elapsed += dt;
     for (const a of animated) a.fn(elapsed, dt);
@@ -1377,7 +1482,7 @@ export function mountRobot3D(stage, opts = {}) {
       wish.set(0, 0, 0);
       if (inputMag > .01) {
         camera.getWorldDirection(camFwd); camFwd.y = 0; camFwd.normalize();
-        camRight.crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).negate();
+        camRight.crossVectors(camFwd, UP).negate();
         wish.addScaledVector(camFwd, iz).addScaledVector(camRight, -ix);
         if (wish.lengthSq() > 0) wish.normalize();
         // 朝向平滑转向移动方向（指数阻尼，帧率无关、不超调打转）
@@ -1419,7 +1524,7 @@ export function mountRobot3D(stage, opts = {}) {
       robot.rotation.y = state.heading;
       state.pos = { x: +robot.position.x.toFixed(2), z: +robot.position.z.toFixed(2) };
       // 相机跟随（平滑，不抢视角方向）
-      const want = new THREE.Vector3(robot.position.x, R.centerY, robot.position.z);
+      const want = _want.set(robot.position.x, R.centerY, robot.position.z);
       const delta = want.sub(controls.target);
       if (delta.lengthSq() > 0.000001) {
         const step = delta.multiplyScalar(1 - Math.exp(-7 * dt));
@@ -1431,7 +1536,13 @@ export function mountRobot3D(stage, opts = {}) {
     if (robot && (state.performing || interact.dead || interact.deadK > .02)) robot.rotation.y = state.heading;
     SFX.servo(interact.dead ? 0 : state.speed, state.performing && !interact.dead);
     updateInteract(dt);
-    if (pointerDirty && !lookDrag) { pointerDirty = false; doHoverRaycast(); }
+    if (pointerDirty && !lookDrag) {
+      const nowMs = performance.now();
+      // 节流 ~14Hz；机器人高速移动时跳过（点选 pointerForce 不受限）
+      if (pointerForce || (nowMs - lastHoverAt > 70 && state.speed < .6)) {
+        pointerDirty = false; pointerForce = false; lastHoverAt = nowMs; doHoverRaycast();
+      }
+    }
     if (camAnim) {
       camAnim.t += dt / .55;
       const k = Math.min(1, camAnim.t), e = k * k * (3 - 2 * k);
@@ -1445,22 +1556,29 @@ export function mountRobot3D(stage, opts = {}) {
       const h = headWorldPos();
       const bob = state.speed > .3 ? Math.sin(elapsed * (state.speed > 2.7 ? 11 : 8)) * .012 : 0;
       camera.position.copy(h.pos); camera.position.y += bob;
-      const dir = new THREE.Vector3(
+      const dir = _dir.set(
         Math.sin(state.heading + lookYaw) * Math.cos(lookPitch),
         Math.sin(lookPitch),
         Math.cos(state.heading + lookYaw) * Math.cos(lookPitch));
-      camera.lookAt(camera.position.clone().add(dir));
       controls.target.copy(camera.position).add(dir);
+      camera.lookAt(controls.target);
     } else controls.update();
-    if (state.mode === 'explode' && explodeK > .12) {
-      const v = new THREE.Vector3();
+    if (state.mode === 'explode' && explodeK > .12 && (tick._lblAcc = (tick._lblAcc || 0) + dt) > .033) {
+      tick._lblAcc = 0; // 标签 ~30Hz + transform（不触发布局）
       const w = stage.clientWidth, h = stage.clientHeight;
       for (const l of motorLabels) {
-        v.copy(l.part.center).addScaledVector(l.part.dir, l.part.dist * explodeK).project(camera);
-        const vis = v.z < 1;
+        _lbl.copy(l.part.center).addScaledVector(l.part.dir, l.part.dist * explodeK).project(camera);
+        const vis = _lbl.z < 1;
         l.el.style.display = vis ? 'block' : 'none';
-        if (vis) { l.el.style.left = (v.x * .5 + .5) * w + 'px'; l.el.style.top = (-v.y * .5 + .5) * h + 'px'; }
+        if (vis) l.el.style.transform = `translate(${((_lbl.x * .5 + .5) * w).toFixed(1)}px,${((-_lbl.y * .5 + .5) * h).toFixed(1)}px) translate(-50%,-50%)`;
       }
+    }
+    // 阴影更新节流：操控模式按档位隔 1/2/3 帧，拆解模式仅爆炸程度变化时更新
+    tick._frameNo = (tick._frameNo || 0) + 1;
+    if (state.mode === 'explode') {
+      if (tick._shadowK !== explodeK) { tick._shadowK = explodeK; renderer.shadowMap.needsUpdate = true; }
+    } else if (tier === 0 || tick._frameNo % (tier >= 3 ? 3 : 2) === 0) {
+      renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(scene, camera);
   }
@@ -1472,7 +1590,7 @@ export function mountRobot3D(stage, opts = {}) {
       state.disposed = true;
       SFX.dispose();
       cancelAnimationFrame(raf);
-      ro.disconnect();
+      ro.disconnect(); io.disconnect();
       removeEventListener('keydown', onKeyDown);
       removeEventListener('keyup', onKeyUp);
       controls.dispose();

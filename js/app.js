@@ -459,6 +459,38 @@ const ROBOT3D = {
       ],
     },
   },
+  'leju-roban-2': {
+    intro: '在浏览器里操控乐聚小鲁班 ROBAN 2：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、点选零件（背面双电池仓、红急停、USB 接口按真机图精修）。模型约 1.2MB，点开才加载。',
+    foot: '官方规格：身高 124cm · 重 41kg · 灵动版 23 自由度（头2+腰1+单臂4×2+单腿6×2）· 臂展 1160mm · RK3588（来源：乐聚官方手册）。机身网格源自乐聚官方开源 LejuLab-Train robanS17（Apache-2.0），经减面/材质/绑骨精修并按真机照片修正背面细节；电机编号为教学编号（官方未公开序号）；内部件外形为通用示意。',
+    robot: {
+      name: '乐聚小鲁班 ROBAN 2', loading: '正在加载小鲁班 ROBAN 2 模型（约 1.2MB）…', draco: true,
+      centerY: .62, headY: 1.14, camDist: 3.0,
+      specsHtml: `<b>乐聚小鲁班 ROBAN 2（官方规格）</b><br>身高 124cm · 重 41kg · 灵动版 23自由度<br>
+        头2+腰1+单臂4×2+单腿6×2 · 臂展 1160mm<br>RK3588 · 站立热插拔电池 · 单臂末端负载 ≥1kg<br>
+        <span style="color:#8fb3d9">来源：乐聚官方手册；机身网格源自乐聚开源 LejuLab-Train robanS17（Apache-2.0），经精修并按真机照片修正</span>`,
+      noteHtml: '电机编号为教学编号（乐聚官方未公开 ROBAN 2 关节序号），按头→腰→臂→腿顺序编排。内部件外形为通用示意，非鲁班真实内部构造。',
+      motorNote: '编号为教学编号（官方未公开序号）。', internalNote: '内部结构为通用示意，非鲁班真实构造。',
+      variants: [
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-roban-2.glb?v=20261229v2', explodeUrl: 'assets/models/leju-roban-2-explode.glb?v=20261229v2' },
+      ],
+    },
+  },
+  'leju-kuavo-5': {
+    intro: '在浏览器里操控乐聚夸父五代 Kuavo-5：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 313 个部件、按官方电机编号点选。Blender 逐件建模高精模型约 13MB，点开才加载，请耐心等进度条。',
+    foot: '官方规格：身高 173cm · 重 63.5kg（进阶版）· 29 自由度（头2+腰1+单臂7×2+单腿6×2）· 电池 60V/6Ah 可换 · Gemini 335L 深度相机+MID-360 激光雷达（来源：乐聚官方手册）。模型为 Blender 逐关节/逐部件单独建模装配，关节尺寸源自乐聚官方开源 biped_s50 URDF（MIT License，Copyright Leju (Shenzhen) Robotics Co.Ltd.）；内部件外形为通用示意。',
+    robot: {
+      name: '乐聚夸父五代 Kuavo-5', loading: '正在加载夸父五代高精模型（约 13MB）…', draco: true,
+      centerY: .87, headY: 1.6, camDist: 4.0,
+      specsHtml: `<b>乐聚夸父五代 Kuavo-5（官方规格）</b><br>身高 173cm · 重 63.5kg（进阶版）· 29自由度<br>
+        头2+腰1+单臂7×2+单腿6×2 · 膝扭矩 90N·m<br>电池 60V/6Ah 可换 · Gemini 335L+MID-360+6MIC<br>
+        <span style="color:#8fb3d9">来源：乐聚官方手册；Blender 逐件建模，关节尺寸源自乐聚开源 biped_s50 URDF（MIT，Copyright Leju (Shenzhen) Robotics Co.Ltd.）</span>`,
+      noteHtml: '电机编号为乐聚官方手册 ID 0–28（头0–1、腰2、左臂3–9、右臂10–16、左腿17–22、右腿23–28）。内部件外形为通用示意，非夸父五代真实内部构造。',
+      motorNote: '编号为乐聚官方手册电机 ID。', internalNote: '内部结构为通用示意，非夸父五代真实构造。',
+      variants: [
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261229blender', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261229blender' },
+      ],
+    },
+  },
 };
 let tfRunToken = 0; // 触觉课演示动画的运行令牌：切走标签页后旧动画回调直接退出
 function disposeViewer() { if (currentViewer) { try { currentViewer.dispose(); } catch (e) {} currentViewer = null; } }

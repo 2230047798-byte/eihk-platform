@@ -71,6 +71,10 @@ const CSS = `
 .r3d-loadbadge{position:absolute;left:50%;transform:translateX(-50%);top:104px;z-index:8;display:none;align-items:center;gap:9px;background:rgba(10,18,30,.88);border:1px solid #33507a;border-radius:999px;padding:7px 14px;font-size:12.5px;color:#cfe4ff;font-variant-numeric:tabular-nums;white-space:nowrap;max-width:94%}
 .r3d-loadbadge .r3d-loadbar{width:110px;height:7px}
 @media (max-width:640px){.r3d-stage{height:78vh;min-height:480px}.r3d-explode{width:178px}.r3d-specs,.r3d-keys{display:none}.r3d-seqbar{bottom:8px;padding:7px 8px}.r3d-stage button{padding:6px 9px;font-size:12.5px}}
+/* 拆解模式只留模式/变体/静音：动作/姿态/第一人称/摇杆在拆解里点了会被静默吞掉，直接隐藏不留死按钮 */
+.r3d-stage.r3d-explode-mode [data-act],.r3d-stage.r3d-explode-mode [data-posture],
+.r3d-stage.r3d-explode-mode [data-r3d="viewToggle"],.r3d-stage.r3d-explode-mode .r3d-joy,
+.r3d-stage.r3d-explode-mode .r3d-touch{display:none!important}
 `;
 
 export function mountRobot3D(stage, opts = {}) {
@@ -148,10 +152,13 @@ export function mountRobot3D(stage, opts = {}) {
   const SFX = (() => {
     let ctx = null, master = null, servoOsc = null, servoGain = null, servoFilter = null;
     let beltSrc = null, beltGain = null, danceTimer = null;
+    let disposed = false, danceToken = 0; const pendingTimers = new Set();
+    const later = (fn, ms) => { const id = setTimeout(() => { pendingTimers.delete(id); if (!disposed) fn(); }, ms); pendingTimers.add(id); return id; };
     let muted = false;
     try { muted = localStorage.getItem('r3d-muted') === '1'; } catch (e) {}
     const info = { profile: SFX_PROFILE.label, ready: false, muted, steps: 0, last: '' };
     function ensure() {
+      if (disposed) return false; // dispose 后定时器/残留监听不得复活 AudioContext
       if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
       try {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -247,7 +254,7 @@ export function mountRobot3D(stage, opts = {}) {
         else if (name === 'bow') { tone(420, 190, .55, 'sine', .09); tone(190, 430, .5, 'sine', .08, Math.max(.3, dur - .55)); }
         else if (name === 'jump') {
           noise(.28, 1800, .1, 'bandpass'); tone(300, 760, .26, 'sine', .08);
-          setTimeout(() => { mark('land'); tone(SFX_PROFILE.stepHz, SFX_PROFILE.stepHz * .4, .16, 'sine', .42); noise(.09, 700, .14); },
+          later(() => { mark('land'); tone(SFX_PROFILE.stepHz, SFX_PROFILE.stepHz * .4, .16, 'sine', .42); noise(.09, 700, .14); },
             Math.max(200, dur * 820));
         } else if (name === 'dance') {
           this.stopDance();
@@ -261,11 +268,15 @@ export function mountRobot3D(stage, opts = {}) {
             beat++;
           };
           tickBeat(); danceTimer = setInterval(tickBeat, beatMs);
-          setTimeout(() => this.stopDance(), dur * 1000);
+          const tok = danceToken; // 旧舞蹈的停乐定时器不得掐掉后开的新舞蹈
+          later(() => { if (tok === danceToken) this.stopDance(); }, dur * 1000);
         }
       },
-      stopDance() { if (danceTimer) { clearInterval(danceTimer); danceTimer = null; } },
+      stopDance() { danceToken++; if (danceTimer) { clearInterval(danceTimer); danceTimer = null; } },
       dispose() {
+        disposed = true;
+        for (const id of pendingTimers) clearTimeout(id);
+        pendingTimers.clear();
         this.stopDance();
         try { servoOsc?.stop(); beltSrc?.stop(); ctx?.close(); } catch (e) {}
         ctx = null; info.ready = false;
@@ -273,7 +284,10 @@ export function mountRobot3D(stage, opts = {}) {
     };
   })();
   stage.addEventListener('pointerdown', () => SFX.ensure(), { passive: true });
-  stage.addEventListener('click', (e) => { if (e.target.closest('button')) SFX.click(); });
+  stage.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn) { SFX.click(); btn.blur(); stage.focus({ preventScroll: true }); } // 点击后焦点回舞台，键盘立即恢复接管
+  });
   const muteBtn = stage.querySelector('[data-r3d="mute"]');
   const syncMuteBtn = () => { muteBtn.textContent = SFX.muted ? '🔇' : '🔊'; muteBtn.classList.toggle('on', SFX.muted); };
   muteBtn.onclick = () => { SFX.toggleMute(); syncMuteBtn(); };
@@ -920,6 +934,11 @@ export function mountRobot3D(stage, opts = {}) {
   let headBone = null; // 第一人称眼位锚点
   let bones = {}; // 程序化姿态叠加（推箱/跨箱）
   let restLeg = {}; // 腿骨静止姿态四元数：姿态叠加前把 walk 摆腿阻尼回静止，防蹲/趴/坐腿还在转
+  const restLegCache = {}; // 变体首次安装（bind 姿态）捕获并缓存：切走再切回时骨骼停在旧动作姿态，重捕获会污染静止姿态
+  let actionToken = 0, jumpToken = 0; // 动作/跳跃令牌：被打断的旧定时器不得杀掉新动作、提前解跳跃锁
+  const beginJump = () => { state.jumping = true; return ++jumpToken; };
+  const endJump = (tok) => { if (tok === jumpToken) state.jumping = false; };
+  const cancelJump = () => { jumpToken++; state.jumping = false; };
   // 第一人称隐藏头部：单网格蒙皮模型无法单独藏头网格，用 shader 丢弃以 head 骨为主权重的顶点
   // 小鲁班头壳/书包离眼位更近且头壳多绑 chest/neck：藏头半径加大到 30cm、眼位再前移/上抬，
   // 否则第一人称被头壳/背部电池仓遮挡看不到场景；其余四台保持 21cm 原参数
@@ -984,6 +1003,11 @@ export function mountRobot3D(stage, opts = {}) {
   }
 
   const variantCache = {}; // key -> gltf（操控模型，切换不重复下载）
+  function disposeObject3D(root) { // 丢弃的拆解组释放几何/材质，防反复切变体攒 GPU 资源
+    root?.traverse(o => {
+      if (o.isMesh) { o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose()); }
+    });
+  }
   function installRobot(gltf, keep) {
     robot = gltf.scene;
     headBone = robot.getObjectByName('head') || null;
@@ -991,9 +1015,13 @@ export function mountRobot3D(stage, opts = {}) {
     for (const bn of ['root','pelvis','spine','chest','neck','head','upper_arm.L','forearm.L','hand.L',
       'upper_arm.R','forearm.R','hand.R','thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'])
       bones[bn] = robot.getObjectByName(bn) || robot.getObjectByName(bn.replace('.', '')) || null; // GLTFLoader 会去掉骨名里的点：hand.L→handL
-    restLeg = {};
-    for (const bn of ['thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'])
-      if (bones[bn]) restLeg[bn] = bones[bn].quaternion.clone();
+    if (restLegCache[variant.key]) restLeg = restLegCache[variant.key]; // 切回旧变体复用首次捕获，防残留姿态污染
+    else {
+      restLeg = {};
+      for (const bn of ['thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'])
+        if (bones[bn]) restLeg[bn] = bones[bn].quaternion.clone();
+      restLegCache[variant.key] = restLeg;
+    }
     let casters = 0, meshCount = 0;
     fpsHideUniforms.uHeadBone.value = -1; // 变体切换先清旧骨序号，防第一人称藏错骨
     robot.traverse(o => {
@@ -1049,12 +1077,14 @@ export function mountRobot3D(stage, opts = {}) {
       variant = v; state.variant = key;
       installRobot(gltf, keep);
       if (explodeGroup) { // 拆解已加载：换变体拆解，保爆炸程度
-        scene.remove(explodeGroup); explodeGroup = null; parts = [];
-        motorLabels.forEach(l => l.el.remove()); motorLabels = []; isolated = null;
+        clearHover();
+        scene.remove(explodeGroup); disposeObject3D(explodeGroup); explodeGroup = null; parts = [];
+        motorLabels.forEach(l => l.el.remove()); motorLabels = []; isolated = null; state.isolated = '';
         if (state.mode === 'explode') {
-          await loadExplode();
+          try { await loadExplode(); } catch (e) { /* 下面统一回退操控，不留空白舞台 */ }
           if (state.disposed) return;
-          explodeGroup.visible = true; applyExplode();
+          if (explodeGroup) { explodeGroup.visible = true; applyExplode(); }
+          else await setMode('game'); // 新变体拆解加载失败：回操控模式，机器人可见
         }
       }
       state.ready = true;
@@ -1088,9 +1118,11 @@ export function mountRobot3D(stage, opts = {}) {
   let stageActive = false;
   const onKeyDown = (e) => {
     if (!stageActive || state.disposed) return;
-    if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName || '')) return; // 焦点在按钮时空格只触发按钮，不叠跳
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return; // 输入框/滑杆聚焦时不接管键盘
+    // 焦点在按钮上只拦空格/回车的按钮激活（防空格重复触发按钮），WASD 等照常接管——
+    // 旧守卫把所有键都挡了，点过任意按钮后键盘全失灵
     keys[e.code] = true;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.code === 'Space' && !e.repeat) doJump();
     if (e.code === 'KeyV' && !e.repeat) toggleView();
     if (e.code === 'KeyE' && !e.repeat) doInteract();
@@ -1139,7 +1171,7 @@ export function mountRobot3D(stage, opts = {}) {
   function setPosture(name, { force = false, fromSeq = false } = {}) {
     if (state.mode !== 'game' || !robot || interact.dead || state.vaulting) return;
     if (!fromSeq) SFX.stopDance();
-    if (!fromSeq && state.performing) { state.performing = false; state.seqPlaying = false; state.seqToken = (state.seqToken || 0) + 1; } // 手动切姿态立即打断表演锁
+    if (!fromSeq && state.performing) { state.performing = false; state.seqPlaying = false; state.seqToken = (state.seqToken || 0) + 1; actionToken++; } // 手动切姿态立即打断表演锁，旧动作定时器作废
     state.posture = (!force && name === state.posture) ? 'stand' : name; // 手动再点一次站起；编排强制到指定姿态
     $$('[data-posture]').forEach(b => b.classList.toggle('on', b.dataset.posture === state.posture));
     // 趴/坐/躺不可移动：硬停 walk/run/表演动作并切 idle、清速度。只 fadeOut 不够：
@@ -1148,10 +1180,12 @@ export function mountRobot3D(stage, opts = {}) {
     if (['prone', 'sit', 'lie'].includes(state.posture)) {
       vel.set(0, 0, 0); state.speed = 0;
       for (const n of ['walk', 'run', 'jump', 'wave', 'bow', 'dance']) actions[n]?.stop();
+      cancelJump();
       play('idle', { fade: .12 });
     } else if (['crouch', 'crawl'].includes(state.posture)) {
       // 蹲/爬保留 walk（蹲行/爬行），但表演动作必须停，否则舞蹈/鞠躬的腿部动作叠在姿态上转
       for (const n of ['jump', 'wave', 'bow', 'dance']) actions[n]?.stop();
+      cancelJump();
       if (!['idle', 'walk', 'run'].includes(currentName)) play('idle', { fade: .12 });
     }
   }
@@ -1166,21 +1200,23 @@ export function mountRobot3D(stage, opts = {}) {
         return;
       }
       if (tryVault()) return; // 面向箱子：撑箱跨越到另一侧
-      state.jumping = true;
+      const jumpTok = beginJump();
       const a = play('jump', { loop: false, fade: .12, timeScale: 1.3 });
       const dur = a ? a.getClip().duration / 1.3 * 1000 : 600;
-      setTimeout(() => { state.jumping = false; }, dur);
+      setTimeout(() => endJump(jumpTok), dur); // 旧跳跃定时器不得提前解新跳跃的锁
       return;
     }
     if (state.jumping || state.vaulting) return; // 跳跃/跨箱中不叠表演动作
     vel.set(0, 0, 0); state.speed = 0; // 表演不残留移动速度，防耗电/音效误判和演完窜出
     state.performing = true;
+    const actTok = ++actionToken;
     if (state.posture !== 'stand') { // 先站稳再表演，防躺着挥手/鞠躬叠姿态穿模
       setPosture('stand', { force: true, fromSeq: true });
       await new Promise(r => setTimeout(r, 480));
-      if (state.disposed || interact.dead || !state.performing) return;
+      if (state.disposed || interact.dead || actTok !== actionToken) return; // 已被打断/新动作接管
     }
     await playOnce(name);
+    if (actTok !== actionToken) return; // 被打断的旧动作不得清新动作的表演锁、不得切 idle 掐掉新动作
     state.performing = false;
     if (!state.disposed && !interact.dead) play('idle');
   }
@@ -1207,7 +1243,7 @@ export function mountRobot3D(stage, opts = {}) {
   $('[data-r3d="clearSeq"]').onclick = () => {
     seq = []; renderSeq();
     if (state.seqPlaying) { // 清空同时停止本轮表演
-      state.seqToken = (state.seqToken || 0) + 1;
+      state.seqToken = (state.seqToken || 0) + 1; actionToken++;
       state.performing = false; state.seqPlaying = false; SFX.stopDance();
       setPosture('stand', { force: true, fromSeq: true });
       if (!interact.dead) play('idle');
@@ -1218,6 +1254,7 @@ export function mountRobot3D(stage, opts = {}) {
     const runSeq = [...seq]; // 播放中增删编排不影响本轮
     vel.set(0, 0, 0); state.speed = 0;
     if (state.posture !== 'stand') setPosture('stand', { force: true, fromSeq: true });
+    cancelJump(); actionToken++;
     state.performing = true; state.seqPlaying = true;
     const seqToken = (state.seqToken = (state.seqToken || 0) + 1);
     for (const s of runSeq) {
@@ -1225,6 +1262,7 @@ export function mountRobot3D(stage, opts = {}) {
       if (POSTURES.includes(s)) {
         setPosture(s, { force: true, fromSeq: true });
         await new Promise(r => setTimeout(r, 1800));
+        if (state.disposed || interact.dead || state.seqToken !== seqToken) break; // 等待中被手动打断：不得把手动姿态覆盖成站起
         setPosture('stand', { force: true, fromSeq: true });
         await new Promise(r => setTimeout(r, 700));
       } else if (s === 'turn') {
@@ -1232,6 +1270,7 @@ export function mountRobot3D(stage, opts = {}) {
         const t0 = performance.now(), h0 = state.heading;
         await new Promise(r => {
           const iv = setInterval(() => {
+            if (state.seqToken !== seqToken) { clearInterval(iv); r(); return; } // 清空/切拆解/手动打断后立即停转
             const k = (performance.now() - t0) / 1600;
             state.heading = h0 + Math.PI * 2 * Math.min(1, k);
             if (k >= 1 || state.disposed || interact.dead || ['prone','sit','lie'].includes(state.posture)) { clearInterval(iv); r(); }
@@ -1243,9 +1282,9 @@ export function mountRobot3D(stage, opts = {}) {
           await new Promise(r => setTimeout(r, 480));
           if (state.disposed || interact.dead || state.seqToken !== seqToken) break;
         }
-        if (s === 'jump') state.jumping = true;
+        const jumpTok = s === 'jump' ? beginJump() : null;
         await playOnce(s);
-        state.jumping = false;
+        if (jumpTok !== null) endJump(jumpTok); // 不得清掉打断后手动跳跃的锁
       }
     }
     if (state.seqToken === seqToken) { state.performing = false; state.seqPlaying = false; }
@@ -1423,13 +1462,16 @@ export function mountRobot3D(stage, opts = {}) {
         : p.group.includes('内部') ? R.internalNote : '已单独居中放大，拖动可旋转查看。');
     state.isolated = p.label;
   }
-  $('[data-r3d="showAll"]').onclick = () => {
+  function clearIsolation() { // 恢复全部零件不透明并清隔离状态（模式切换也调用，防切回拆解其余零件仍幽灵透明）
     isolated = null;
     for (const q of parts) for (const m of matsOf(q.obj)) { m.opacity = 1; m.transparent = false; m.depthWrite = true; }
-    controls.target.set(0, R.centerY, 0); camera.position.set(R.camDist*.55, R.centerY+.6, R.camDist*.85);
     $('.r3d-partinfo').textContent = '点零件清单任意一件，单独居中放大查看。';
     state.isolated = '';
     $$('.r3d-partlist button').forEach(b => b.classList.remove('on'));
+  }
+  $('[data-r3d="showAll"]').onclick = () => {
+    clearIsolation();
+    controls.target.set(0, R.centerY, 0); camera.position.set(R.camDist*.55, R.centerY+.6, R.camDist*.85);
   };
   exSlider.oninput = () => {
     explodeK = exSlider.value / 100;
@@ -1446,19 +1488,30 @@ export function mountRobot3D(stage, opts = {}) {
   }
   async function setMode(mode) {
     if (mode === 'explode' && viewMode === 'fps') toggleView(); // 改 mode 前先退第一人称，否则守卫拦截、拆解无法拖动
+    const modeChanged = state.mode !== mode;
     if (mode === 'explode') {
-      state.seqToken = (state.seqToken || 0) + 1;
+      state.seqToken = (state.seqToken || 0) + 1; actionToken++;
       state.performing = false; state.seqPlaying = false; SFX.stopDance();
       vel.set(0, 0, 0); state.speed = 0;
     }
+    if (modeChanged) clearIsolation(); // 切模式清隔离，防幽灵透明残留到下次进拆解
     state.mode = mode;
+    stage.classList.toggle('r3d-explode-mode', mode === 'explode'); // 拆解时隐藏动作/姿态/第一人称等死按钮
     $('[data-r3d="modeGame"]').classList.toggle('on', mode === 'game');
     $('[data-r3d="modeExplode"]').classList.toggle('on', mode === 'explode');
     $('.r3d-seqbar').style.display = mode === 'game' ? 'flex' : 'none';
     clearHover();
+    if (document.activeElement && stage.contains(document.activeElement)) document.activeElement.blur();
     if (mode === 'explode') {
-      try { await loadExplode(); } catch (e) {
+      try {
+        await loadExplode();
+        // 加载中切了变体：旧变体拆解被丢弃、explodeGroup 为空，按新变体再加载一次（旧代码直接 .visible 抛错空白卡死）
+        if (!explodeGroup && !state.disposed && state.mode === 'explode') await loadExplode();
+        if (!explodeGroup) throw new Error('explode model unavailable');
+      } catch (e) {
+        if (state.disposed) return;
         state.mode = 'game';
+        stage.classList.remove('r3d-explode-mode');
         $('[data-r3d="modeGame"]').classList.add('on'); $('[data-r3d="modeExplode"]').classList.remove('on');
         $('.r3d-seqbar').style.display = 'flex'; explodeUI.style.display = 'none';
         if (robot) robot.visible = true;
@@ -1476,6 +1529,12 @@ export function mountRobot3D(stage, opts = {}) {
       if (robot) robot.visible = true;
       explodeUI.style.display = 'none';
       motorLabels.forEach(l => l.el.style.display = 'none');
+      if (robot && modeChanged) { // 相机对回机器人（边缘趴下进拆解再回来，相机跟随在趴姿下不工作、会找不到机器人）
+        const offset = camera.position.clone().sub(controls.target);
+        if (offset.length() < .8 || offset.length() > 8) offset.set(R.camDist * .55, .7, R.camDist * .85);
+        controls.target.set(robot.position.x, R.centerY, robot.position.z);
+        camera.position.copy(controls.target).add(offset);
+      }
       if (!interact.dead) play('idle');
     }
   }
@@ -1961,7 +2020,7 @@ export function mountRobot3D(stage, opts = {}) {
       if (onPad && interact.battery >= 100 && !interact._fullSfx) { interact._fullSfx = true; SFX.chargeFull(); }
       else if (!interact.dead) interact.battery = Math.max(0, interact.battery - dt * (state.speed > .3 ? .3 : .03));
       if (!interact.dead && interact.battery <= 0) { // 耗尽：停动作、倒地待机、不可操控
-        interact.dead = true; state.performing = false; state.seqPlaying = false; state.jumping = false; state.seqToken = (state.seqToken || 0) + 1;
+        interact.dead = true; state.performing = false; state.seqPlaying = false; cancelJump(); actionToken++; state.seqToken = (state.seqToken || 0) + 1;
         state.posture = 'stand'; // 耗尽时清姿态，充到20%站起后不突然回到趴/坐/躺
         $$('[data-posture]').forEach(b => b.classList.toggle('on', b.dataset.posture === 'stand'));
         if (bones.root) bones.root.position.z = 0;
@@ -1995,9 +2054,10 @@ export function mountRobot3D(stage, opts = {}) {
       interact.charging = false; interact.onConveyor = false;
       p.y += (0 - p.y) * Math.min(1, dt * 8); interact.groundY = p.y;
     }
-    // 箱子物理：摩擦、被机器人推、互撞、边界
+    // 箱子物理：摩擦、被机器人推、互撞、边界（跳跃/跨箱在空中不推箱，防腾空把箱子蹬走）
+    const canPush = state.mode === 'game' && !state.jumping && !state.vaulting;
     for (const c of interact.crates) {
-      if (state.mode === 'game') {
+      if (canPush) {
         const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz), min = c.r + .3;
         if (d > .001 && d < min) {
           const push = Math.max(state.speed * 1.05, .8);
@@ -2029,9 +2089,18 @@ export function mountRobot3D(stage, opts = {}) {
         const tvz = a.vz; a.vz = b.vz * .6; b.vz = tvz * .6;
       }
     }
+    if (canPush) { // 双向最小距离：箱子被边界/障碍/另一箱顶住无处可去时回推机器人，防机器人走进箱体穿模
+      for (const c of interact.crates) {
+        const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + .3;
+        if (d > .001 && d < min) { p.x = c.x + dx / d * min; p.z = c.z + dz / d * min; }
+        else if (d <= .001) { p.x = c.x + min; }
+      }
+      const rr = Math.hypot(p.x, p.z); // 回推不得把机器人推出竞技场
+      if (rr > ARENA_R - .35) { const s = (ARENA_R - .35) / rr; p.x *= s; p.z *= s; }
+    }
     // 球物理：滚动、弹跳、被推
     const b = interact.ball;
-    if (state.mode === 'game') {
+    if (canPush) {
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz), min = b.r + .32;
       if (d > .001 && d < min) {
         const push = Math.max(state.speed * 1.25, 1.1);
@@ -2063,6 +2132,10 @@ export function mountRobot3D(stage, opts = {}) {
       b.obj.rotateOnWorldAxis(_axis.set(b.vz / bs, 0, -b.vx / bs), bs * dt / b.r);
     }
     b.obj.position.set(b.x, groundHeightAt(b.x, b.z) + b.r, b.z);
+    if (canPush) { // 球贴墙/贴箱无处可滚时同样回推机器人，不穿球
+      const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), min = b.r + .32;
+      if (d > .001 && d < min) { p.x = b.x + dx / d * min; p.z = b.z + dz / d * min; }
+    }
     // HUD（DOM 更新节流到 ~8Hz，物理仍逐帧；逐帧写 DOM 是移动端掉帧源）
     interact._hudAcc = (interact._hudAcc || 0) + dt;
     if (interact._hudAcc < .12) { state.pos = { x: +p.x.toFixed(2), z: +p.z.toFixed(2) }; return; }
@@ -2268,6 +2341,7 @@ export function mountRobot3D(stage, opts = {}) {
     state, switchVariant,
     dispose() {
       state.disposed = true;
+      actionToken++; jumpToken++; state.seqToken = (state.seqToken || 0) + 1; // 残留定时器全部作废
       SFX.dispose();
       cancelAnimationFrame(raf);
       ro.disconnect(); io.disconnect();
@@ -2283,8 +2357,9 @@ export function mountRobot3D(stage, opts = {}) {
         if (o.isMesh) { o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose()); }
       });
       renderer.dispose();
+      renderer.forceContextLoss?.(); // 主动释放 WebGL 上下文：反复进出五台详情不攒上下文（浏览器上限约 8-16 个）
       renderer.domElement.remove();
-      stage.innerHTML = ''; stage.classList.remove('r3d-stage');
+      stage.innerHTML = ''; stage.classList.remove('r3d-stage'); stage.classList.remove('r3d-explode-mode');
     },
   };
 }

@@ -501,7 +501,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为教学编号（官方顺序未公开），按腰→臂→腿顺序编排。内部件外形为通用示意，非泰坦真实内部构造。',
       motorNote: '编号为教学编号（官方未公开序号）。', internalNote: '内部结构为通用示意，非泰坦真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/westlake-titan-o1.glb?v=20261229titan2', explodeUrl: 'assets/models/westlake-titan-o1-explode.glb?v=20261229titan2' },
+        { key: 'default', label: '', modelUrl: 'assets/models/westlake-titan-o1.glb?v=20261230titanbow1', explodeUrl: 'assets/models/westlake-titan-o1-explode.glb?v=20261229titan2' },
       ],
     },
   },
@@ -1958,7 +1958,7 @@ function viewReducers(type) {
 /* ---------------- 数据采集 ---------------- */
 const DC_DIAGRAMS = [
   ['assets/dc/data-collection-overview.png', 'dcCapOverview'],
-  ['assets/dc/data-collection-vr-teleop.png', 'dcCapVr'],
+  ['assets/dc/data-collection-vr.png', 'dcCapVr'],
   ['assets/dc/data-collection-leader-follower.png', 'dcCapLeader'],
   ['assets/dc/data-collection-exoskeleton.png', 'dcCapExo'],
   ['assets/dc/data-collection-umi.png', 'dcCapUmi'],
@@ -2292,7 +2292,7 @@ function viewRobot(id) {
     const mount = $('#robot3d-mount');
     r3dBtn.disabled = true; r3dBtn.textContent = '正在加载 3D…';
     try {
-      const { mountRobot3D } = await import('./robot3d.js?v=20261229act3');
+      const { mountRobot3D } = await import('./robot3d.js?v=20261230act4');
       if (!document.body.contains(mount)) return; // 已切走页面
       mount.innerHTML = '';
       currentRobot3D = mountRobot3D(mount, { robot: ROBOT3D[r.id].robot });

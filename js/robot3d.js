@@ -869,7 +869,7 @@ export function mountRobot3D(stage, opts = {}) {
     'leju-kuavo-4pro-dexterous.glb': 5262868, 'leju-kuavo-4pro-dexterous-explode.glb': 6615228,
     'leju-kuavo-5.glb': 402836, 'leju-kuavo-5-explode.glb': 241180,
     'leju-roban-2.glb': 7070888, 'leju-roban-2-explode.glb': 8035772,
-    'westlake-titan-o1.glb': 7819628, 'westlake-titan-o1-explode.glb': 8885736 };
+    'westlake-titan-o1.glb': 7821428, 'westlake-titan-o1-explode.glb': 8885736 };
   async function probeTotal(url) { // Pages 不一定给 content-length：Range 探一次总大小，拿到头就断开
     if (totalCache[url]) return totalCache[url];
     try {

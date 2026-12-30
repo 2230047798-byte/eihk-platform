@@ -438,7 +438,7 @@ let currentRobot3D = null; // 机器人详情 3D 操控/拆解（js/robot3d.js�
 // 已接入 3D 操控/拆解的机器人配置（新机器人建好模型后在此加一条）
 const ROBOT3D = {
   'unitree-g1': {
-    intro: '在浏览器里操控宇树 G1：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、按官方电机编号点选零件。模型约 11MB，点开才加载。',
+    intro: '在浏览器里操控宇树 G1：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开、按官方电机编号点选零件。模型约 12.3MB，点开才加载。',
     foot: '官方规格：身高 132cm · 重约 35kg · 23 自由度 · 膝关节扭矩 90N·m · 手臂负载约 2kg · 电池 9000mAh 快拆续航约 2h · 深度相机+3D 激光雷达 · 行走约 2m/s（来源：宇树官网 G1 产品页）。模型网格源自宇树开源 unitree_ros G1 URDF/STL（BSD-3-Clause，Copyright HangZhou YuShu TECHNOLOGY CO.,LTD.），经减面/材质/绑骨精修；内部件外形为通用示意。',
     robot: null, // robot3d.js 默认即 G1
   },
@@ -454,8 +454,8 @@ const ROBOT3D = {
       noteHtml: '电机编号为乐聚官方手册关节序号 0–27（头0–1、左臂2–8、右臂9–15、左腿16–21、右腿22–27）。内部件外形为通用示意，非夸父真实内部构造。',
       motorNote: '编号为乐聚官方手册关节序号。', internalNote: '内部结构为通用示意，非夸父真实构造。',
       variants: [
-        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb?v=20261229night1', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb?v=20261229night1' },
-        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb?v=20261229night1', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb?v=20261229night1' },
+        { key: 'gripper', label: '✌ 二指夹爪', modelUrl: 'assets/models/leju-kuavo-4pro.glb?v=20261230act5', explodeUrl: 'assets/models/leju-kuavo-4pro-explode.glb?v=20261229night1' },
+        { key: 'dexterous', label: '🖐 五指灵巧手', modelUrl: 'assets/models/leju-kuavo-4pro-dexterous.glb?v=20261230act5', explodeUrl: 'assets/models/leju-kuavo-4pro-dexterous-explode.glb?v=20261229night1' },
       ],
     },
   },
@@ -476,18 +476,18 @@ const ROBOT3D = {
     },
   },
   'leju-kuavo-5': {
-    intro: '在浏览器里操控乐聚夸父五代 Kuavo-5：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 33 个部件。四边形拓扑优化模型约 0.4MB，点开才加载，请耐心等进度条。',
-    foot: '官方规格：身高 173cm · 重 63.5kg（进阶版）· 29 自由度（头2+腰1+单臂7×2+单腿6×2）· 电池 60V/6Ah 可换 · Gemini 335L 深度相机+MID-360 激光雷达（来源：乐聚官方手册）。模型为 Blender 逐关节/逐部件单独建模装配，关节尺寸源自乐聚官方开源 biped_s50 URDF（MIT License，Copyright Leju (Shenzhen) Robotics Co.Ltd.）；内部件外形为通用示意。',
+    intro: '在浏览器里操控乐聚夸父五代 Kuavo-5：WASD/方向键移动、Shift 跑、空格跳，动作编排表演；切到拆解模式可爆炸拆开 33 个外部部件（本版无内部结构、无电机编号）。四边形拓扑优化模型约 0.4MB，点开才加载，请耐心等进度条。',
+    foot: '官方规格：身高 173cm · 重 63.5kg（进阶版）· 29 自由度（头2+腰1+单臂7×2+单腿6×2）· 电池 60V/6Ah 可换 · Gemini 335L 深度相机+MID-360 激光雷达（来源：乐聚官方手册）。当前模型为约一万面四边形拓扑优化版，拆解只显示 33 个外部部件，无内部结构、无电机编号。',
     robot: {
       name: '乐聚夸父五代 Kuavo-5', loading: '正在加载夸父五代模型…', draco: true,
       centerY: .87, headY: 1.6, camDist: 4.0,
       specsHtml: `<b>乐聚夸父五代 Kuavo-5（官方规格）</b><br>身高 173cm · 重 63.5kg（进阶版）· 29自由度<br>
         头2+腰1+单臂7×2+单腿6×2 · 膝扭矩 90N·m<br>电池 60V/6Ah 可换 · Gemini 335L+MID-360+6MIC<br>
-        <span style="color:#8fb3d9">来源：乐聚官方手册；Blender 逐件建模，关节尺寸源自乐聚开源 biped_s50 URDF（MIT，Copyright Leju (Shenzhen) Robotics Co.Ltd.）</span>`,
-      noteHtml: '电机编号为乐聚官方手册 ID 0–28（头0–1、腰2、左臂3–9、右臂10–16、左腿17–22、右腿23–28）。内部件外形为通用示意，非夸父五代真实内部构造。',
-      motorNote: '编号为乐聚官方手册电机 ID。', internalNote: '内部结构为通用示意，非夸父五代真实构造。',
+        <span style="color:#8fb3d9">来源：乐聚官方手册；当前为约一万面四边形拓扑优化版；拆解只显示外部部件</span>`,
+      noteHtml: '本版拆解只显示 33 个外部部件，无内部结构、无电机编号。',
+      motorNote: '本版无电机编号。', internalNote: '本版无内部结构，只显示外部部件。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261230web2', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261230web2' },
+        { key: 'default', label: '', modelUrl: 'assets/models/leju-kuavo-5.glb?v=20261230act5', explodeUrl: 'assets/models/leju-kuavo-5-explode.glb?v=20261230web2' },
       ],
     },
   },
@@ -501,7 +501,7 @@ const ROBOT3D = {
       noteHtml: '电机编号为教学编号（官方顺序未公开），按腰→臂→腿顺序编排。内部件外形为通用示意，非泰坦真实内部构造。',
       motorNote: '编号为教学编号（官方未公开序号）。', internalNote: '内部结构为通用示意，非泰坦真实构造。',
       variants: [
-        { key: 'default', label: '', modelUrl: 'assets/models/westlake-titan-o1.glb?v=20261230titanbow1', explodeUrl: 'assets/models/westlake-titan-o1-explode.glb?v=20261229titan2' },
+        { key: 'default', label: '', modelUrl: 'assets/models/westlake-titan-o1.glb?v=20261230act5', explodeUrl: 'assets/models/westlake-titan-o1-explode.glb?v=20261229titan2' },
       ],
     },
   },
@@ -2292,7 +2292,7 @@ function viewRobot(id) {
     const mount = $('#robot3d-mount');
     r3dBtn.disabled = true; r3dBtn.textContent = '正在加载 3D…';
     try {
-      const { mountRobot3D } = await import('./robot3d.js?v=20261230act4');
+      const { mountRobot3D } = await import('./robot3d.js?v=20261230act5');
       if (!document.body.contains(mount)) return; // 已切走页面
       mount.innerHTML = '';
       currentRobot3D = mountRobot3D(mount, { robot: ROBOT3D[r.id].robot });

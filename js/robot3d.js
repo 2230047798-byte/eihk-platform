@@ -45,7 +45,7 @@ const CSS = `
 .r3d-touch{position:absolute;right:16px;bottom:118px;z-index:6;display:none;flex-direction:column;gap:10px}
 .r3d-touch button{width:62px;height:62px;border-radius:50%;font-size:14px;padding:0}
 @media (pointer:coarse){.r3d-joy{display:block}.r3d-touch{display:flex}.r3d-keys{display:none}.r3d-specs{display:none}}
-.r3d-explode{position:absolute;right:10px;top:54px;z-index:6;width:216px;max-height:calc(100% - 180px);display:none;flex-direction:column;gap:8px;background:rgba(10,18,30,.88);border-radius:14px;padding:11px}
+.r3d-explode{position:absolute;right:10px;top:118px;z-index:6;width:216px;max-height:calc(100% - 240px);display:none;flex-direction:column;gap:8px;background:rgba(10,18,30,.88);border-radius:14px;padding:11px}
 .r3d-explode input[type=range]{width:100%}
 .r3d-partlist{overflow-y:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
 .r3d-partlist button{text-align:left;padding:6px 9px;font-size:12.5px;border-radius:8px}
